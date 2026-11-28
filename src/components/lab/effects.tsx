@@ -20,9 +20,9 @@ export function LabEffects({ q, aoRadius = 0.08, dark = false }: { q: QualityPre
       {q.effects >= 3 && <SoftShadows size={18} samples={12} focus={0.6} />}
       <EffectComposer multisampling={0} enableNormalPass={q.effects >= 2}>
         {q.effects >= 2 ? <N8AO aoRadius={aoRadius} distanceFalloff={0.6} intensity={dark ? 1.6 : 2.2} quality={q.effects >= 3 ? "high" : "medium"} halfRes={q.effects < 3} /> : <></>}
-        <Bloom mipmapBlur intensity={q.effects >= 2 ? 0.9 : 0.5} luminanceThreshold={0.85} luminanceSmoothing={0.2} />
+        <Bloom mipmapBlur intensity={q.effects >= 2 ? 0.6 : 0.35} luminanceThreshold={1} luminanceSmoothing={0.15} />
         {q.effects >= 2 ? <Vignette offset={0.25} darkness={0.45} /> : <></>}
-        <ToneMapping mode={ToneMappingMode.AGX} />
+        <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
         <SMAA />
       </EffectComposer>
     </>

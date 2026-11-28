@@ -66,6 +66,22 @@ export default function LabHome() {
           <span className="mt-4 inline-block font-semibold text-accent group-hover:underline">Laboratoriyaga kirish →</span>
         </Link>
       </div>
+      <div className="mt-5 grid gap-4 md:grid-cols-2">
+        {[
+          ["/lab/molekula", "⚛️", "Molecular Studio", "Molekulani atomdan quring: valentlik tekshiruvi, VSEPR geometriyasi, SMILES, o‘lchashlar, izomerlarni taqqoslash, eksport/import."],
+          ["/lab/titrlash", "🧪", "Titrlash laboratoriyasi", "Byuretka va indikatorlar bilan kislota-asos titrlash; pH zaryad balansi bo‘yicha aniq hisoblanadi, egri chiziq va CSV."],
+        ].map(([href, icon, title, text]) => (
+          <Link key={href} href={href} className="group flex gap-4 rounded-2xl border border-hair bg-card p-5 transition hover:-translate-y-0.5 hover:shadow-lg">
+            <span className="text-3xl" aria-hidden>
+              {icon}
+            </span>
+            <span>
+              <span className="block text-lg font-semibold">{title}</span>
+              <span className="mt-1 block text-sm text-ink-2">{text}</span>
+            </span>
+          </Link>
+        ))}
+      </div>
       <p className="mt-4 text-sm text-ink-2">🔒 Laboratoriyalarga kirish uchun administrator ruxsat berishi kerak. Ruxsatingiz bo‘lmasa, o‘qituvchingiz yoki administrator bilan bog‘laning.</p>
 
       <div className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

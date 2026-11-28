@@ -16,6 +16,7 @@ import { cx } from "@/lib/format-utils";
 import { APPARATUS } from "./catalog";
 import { EquationView, F, StructuralFormula } from "./formula-text";
 import { ApparatusCard, AtomCard, ExplainPanel, FidelityBadge, ResultsPanel, SafetyPanel, Section, SubstanceCard, SubstanceList } from "./lab-panels";
+import { CAMERA_VIEWS, type CameraView } from "./bench-scene-views";
 import { CanvasRegistry, detectDevice, LabClock, QUALITY, type DeviceInfo, type Quality } from "./lab-runtime";
 import type { MolMode, PickedAtom } from "./molecule-scene";
 import "./lab.css";
@@ -92,6 +93,8 @@ export default function ChemLab() {
   const [rightTab, setRightTab] = useState<RightTab>("results");
   const [history, setHistory] = useState<HistoryItem[]>([]);
   const [resetSignal, setResetSignal] = useState(0);
+  const [camView, setCamView] = useState<CameraView>("bench");
+  const [dragMode, setDragMode] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
   const [project, setProject] = useState("Mening tajribam");
   const [toast, setToast] = useState<string | null>(null);
@@ -288,6 +291,8 @@ export default function ChemLab() {
           reduced={reduced}
           resetSignal={resetSignal}
           onCanvas={(c) => canvases.set("bench", c)}
+          view={camView}
+          onMoveObject={dragMode ? (id, dx, dz) => setOffsets((o) => ({ ...o, [id]: { dx, dz, rot: o[id]?.rot ?? 0 } })) : undefined}
         />
       ) : (
         <NoWebGL />
@@ -588,9 +593,31 @@ export default function ChemLab() {
                   <option value={2}>2×</option>
                 </select>
               </label>
+              <button
+                className="btn btn-sm"
+                disabled={!ok}
+                title="0,5 s oldinga (pauzada)"
+                onClick={() => {
+                  pause();
+                  clock.set(clock.t + 0.5);
+                  setUiT(clock.t);
+                }}
+              >
+                ⏭ Qadam
+              </button>
               <button className="btn btn-ghost btn-sm" onClick={() => setResetSignal((n) => n + 1)}>
                 🎥 Kamera
               </button>
+              <select className="field !w-auto !py-0.5 text-xs" value={camView} onChange={(e) => setCamView(e.target.value as CameraView)} aria-label="Kamera ko‘rinishi">
+                {(Object.keys(CAMERA_VIEWS) as CameraView[]).map((k) => (
+                  <option key={k} value={k}>
+                    {CAMERA_VIEWS[k].label}
+                  </option>
+                ))}
+              </select>
+              <label className="flex items-center gap-1 text-xs" title="Tanlangan jihozni stol ustida sichqoncha bilan suring (0,5 cm qadam bilan)">
+                <input type="checkbox" checked={dragMode} onChange={(e) => setDragMode(e.target.checked)} /> Surish rejimi
+              </label>
               <span className="ml-auto font-mono text-xs text-muted tabular-nums">
                 {uiT.toFixed(1)} / {duration.toFixed(1)} s
               </span>

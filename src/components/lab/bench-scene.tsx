@@ -9,7 +9,9 @@ import { LabEffects } from "./effects";
 
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { Environment, Lightformer, OrbitControls } from "@react-three/drei";
+import { ContactShadows, OrbitControls, RoundedBox } from "@react-three/drei";
+import { LabEnvironment } from "./lighting";
+import { CAMERA_VIEWS, type CameraView } from "./bench-scene-views";
 import * as THREE from "three";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import type { Analysis, LabEffect, Species } from "@/lib/lab/analyze";
@@ -63,10 +65,19 @@ export interface BenchProps {
   reduced: boolean;
   resetSignal: number;
   onCanvas?: (c: HTMLCanvasElement) => void;
+  /** predefined camera view; changing it animates the camera */
+  view?: CameraView;
+  /** InteractionManager: drag the selected object on the bench */
+  onMoveObject?: (id: string, dx: number, dz: number) => void;
 }
 
+/** Bench bounds for dragging (m) and the grid used for snapping. */
+const BOUNDS = { x: [-0.78, 0.78], z: [-0.4, 0.26] } as const;
+const SNAP = 0.005;
+
 export default function BenchScene(props: BenchProps) {
-  const ctx: SceneCtx = { q: props.q, selected: props.selected, select: props.select, offsets: props.offsets, reduced: props.reduced };
+  const [drag, setDrag] = useState<{ id: string; base: [number, number, number] } | null>(null);
+  const ctx: SceneCtx = { q: props.q, selected: props.selected, select: props.select, offsets: props.offsets, reduced: props.reduced, startDrag: props.onMoveObject ? (id, base) => setDrag({ id, base }) : undefined };
   return (
     <Canvas flat={props.q.effects > 0}
       shadows={props.q.shadows}
@@ -80,14 +91,43 @@ export default function BenchScene(props: BenchProps) {
       onPointerMissed={() => props.select(null)}
     >
       <LabSceneContext.Provider value={ctx}>
-        <Scene {...props} />
+        <Scene {...props} dragging={!!drag} />
+        {drag && props.onMoveObject && <DragPlane drag={drag} offsets={props.offsets} onMove={props.onMoveObject} onEnd={() => setDrag(null)} />}
       </LabSceneContext.Provider>
       <LabEffects q={props.q} aoRadius={0.05} />
     </Canvas>
   );
 }
 
-function Scene({ analysis, clock, q, resetSignal, qty, amounts }: BenchProps) {
+/** Invisible bench-level plane that receives pointer moves while an object is dragged. */
+function DragPlane({ drag, offsets, onMove, onEnd }: { drag: { id: string; base: [number, number, number] }; offsets: SceneCtx["offsets"]; onMove: (id: string, dx: number, dz: number) => void; onEnd: () => void }) {
+  const snap = (v: number) => Math.round(v / SNAP) * SNAP;
+  return (
+    <mesh
+      rotation={[-Math.PI / 2, 0, 0]}
+      position={[0, 0.001, 0]}
+      onPointerMove={(e) => {
+        e.stopPropagation();
+        const x = Math.max(BOUNDS.x[0], Math.min(BOUNDS.x[1], e.point.x));
+        const z = Math.max(BOUNDS.z[0], Math.min(BOUNDS.z[1], e.point.z));
+        const dx = snap(x - drag.base[0]);
+        const dz = snap(z - drag.base[2]);
+        const prev = offsets[drag.id];
+        if (!prev || prev.dx !== dx || prev.dz !== dz) onMove(drag.id, dx, dz);
+      }}
+      onPointerUp={(e) => {
+        e.stopPropagation();
+        onEnd();
+      }}
+      onPointerLeave={onEnd}
+    >
+      <planeGeometry args={[4, 4]} />
+      <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+    </mesh>
+  );
+}
+
+function Scene({ analysis, clock, q, resetSignal, qty, amounts, view, dragging }: BenchProps & { dragging?: boolean }) {
   const controls = useRef<OrbitControlsImpl>(null);
   const camera = useThree((s) => s.camera);
   const aspect = useThree((s) => s.size.width / Math.max(1, s.size.height));
@@ -102,31 +142,30 @@ function Scene({ analysis, clock, q, resetSignal, qty, amounts }: BenchProps) {
   useEffect(() => {
     if (resetSignal) controls.current?.reset();
   }, [resetSignal]);
+  // CameraController: animate to a predefined view
+  const goal = useRef<{ pos: THREE.Vector3; target: THREE.Vector3 } | null>(null);
+  useEffect(() => {
+    if (!view) return;
+    const v = CAMERA_VIEWS[view];
+    goal.current = { pos: new THREE.Vector3(...v.pos), target: new THREE.Vector3(...v.target) };
+  }, [view]);
+  useFrame(() => {
+    const g = goal.current;
+    const c = controls.current;
+    if (!g || !c) return;
+    camera.position.lerp(g.pos, 0.08);
+    c.target.lerp(g.target, 0.08);
+    c.update();
+    if (camera.position.distanceTo(g.pos) < 0.002) goal.current = null;
+  });
   const reactants = analysis?.species.filter((s) => s.side === "reactant") ?? [];
   return (
     <>
       <color attach="background" args={["#dfe4ea"]} />
       <fog attach="fog" args={["#dfe4ea", 2.5, 6]} />
-      <hemisphereLight args={["#ffffff", "#8a8f99", 0.75]} />
-      <directionalLight
-        position={[1.2, 2.2, 1.4]}
-        intensity={1.6}
-        castShadow={q.shadows}
-        shadow-mapSize={[q.shadowSize, q.shadowSize]}
-        shadow-camera-left={-1}
-        shadow-camera-right={1}
-        shadow-camera-top={1}
-        shadow-camera-bottom={-1}
-        shadow-bias={-0.0004}
-      />
-      {q.env && (
-        <Environment resolution={128} frames={1}>
-          <Lightformer form="rect" intensity={2.5} position={[0, 2, 1]} scale={[3, 1, 1]} />
-          <Lightformer form="rect" intensity={1.2} position={[-2, 1, 0]} rotation-y={Math.PI / 2} scale={[2, 1, 1]} />
-          <Lightformer form="rect" intensity={1.2} position={[2, 1, 0]} rotation-y={-Math.PI / 2} scale={[2, 1, 1]} />
-        </Environment>
-      )}
-      <OrbitControls ref={controls} makeDefault target={[0, 0.06, 0]} minDistance={0.25} maxDistance={2.2} maxPolarAngle={1.48} enableDamping dampingFactor={0.12} />
+      <LabEnvironment preset="chem" q={q} shadows shadowExtent={1} />
+      <ContactShadows position={[0, 0.0005, -0.08]} scale={[1.7, 0.78]} opacity={0.4} blur={2.4} far={0.5} resolution={q.shadowSize >= 2048 ? 1024 : 512} />
+      <OrbitControls ref={controls} makeDefault enabled={!dragging} target={[0, 0.06, 0]} minDistance={0.25} maxDistance={2.2} maxPolarAngle={1.48} enableDamping dampingFactor={0.12} />
 
       <Room />
 
@@ -184,19 +223,34 @@ function Scene({ analysis, clock, q, resetSignal, qty, amounts }: BenchProps) {
 function Room() {
   return (
     <group>
-      {/* bench top + cabinet */}
-      <mesh receiveShadow position={[0, -0.02, -0.08]}>
-        <boxGeometry args={[1.7, 0.04, 0.78]} />
-        <meshStandardMaterial color="#2b2f36" roughness={0.35} metalness={0.1} />
-      </mesh>
-      <mesh position={[0, -0.47, -0.1]}>
-        <boxGeometry args={[1.66, 0.86, 0.72]} />
-        <meshStandardMaterial color="#e6e8eb" roughness={0.8} />
+      {/* epoxy-resin worktop (25 mm, rounded edge, marine edge lip) */}
+      <RoundedBox args={[1.7, 0.03, 0.78]} radius={0.006} smoothness={4} position={[0, -0.015, -0.08]} receiveShadow>
+        <meshPhysicalMaterial color="#1e2227" roughness={0.38} clearcoat={0.5} clearcoatRoughness={0.3} />
+      </RoundedBox>
+      {/* cabinet carcass, three doors with recessed pulls and a plinth */}
+      <mesh position={[0, -0.46, -0.1]} receiveShadow>
+        <boxGeometry args={[1.64, 0.82, 0.7]} />
+        <meshStandardMaterial color="#dfe3e8" roughness={0.75} />
       </mesh>
       {[-0.55, 0, 0.55].map((x) => (
-        <mesh key={x} position={[x, -0.2, 0.262]}>
-          <boxGeometry args={[0.12, 0.012, 0.012]} />
-          <meshStandardMaterial color="#9aa0a8" metalness={0.8} roughness={0.3} />
+        <group key={x}>
+          <RoundedBox args={[0.53, 0.74, 0.018]} radius={0.004} smoothness={3} position={[x, -0.43, 0.253]}>
+            <meshStandardMaterial color="#e9edf1" roughness={0.6} />
+          </RoundedBox>
+          <RoundedBox args={[0.14, 0.014, 0.012]} radius={0.004} position={[x, -0.1, 0.268]}>
+            <meshStandardMaterial color="#a3a9b1" metalness={0.9} roughness={0.25} />
+          </RoundedBox>
+        </group>
+      ))}
+      <mesh position={[0, -0.865, 0.21]}>
+        <boxGeometry args={[1.64, 0.07, 0.02]} />
+        <meshStandardMaterial color="#3a3f47" roughness={0.6} />
+      </mesh>
+      {/* overhead LED panels (emissive, picked up by the bloom pass) */}
+      {[-0.5, 0.5].map((x) => (
+        <mesh key={x} position={[x, 1.4, -0.05]} rotation={[Math.PI / 2, 0, 0]}>
+          <planeGeometry args={[0.6, 0.3]} />
+          <meshBasicMaterial color={[1.6, 1.6, 1.55]} toneMapped={false} />
         </mesh>
       ))}
       {/* floor and walls */}
@@ -317,6 +371,7 @@ function SolutionRig({ analysis, clock, q }: { analysis: Analysis; clock: LabClo
   const solid = useRef<THREE.Group>(null);
   const solidMat = useRef<THREE.MeshStandardMaterial>(null);
   const thermo = useRef<THREE.Mesh>(null);
+  const meniscus = useRef<THREE.Mesh>(null);
   const state = useRef({ level: 0, solidPos: new THREE.Vector3() });
   const { qty } = useContext(QtyContext);
   const qtyRef = useRef(qty);
@@ -365,6 +420,13 @@ function SolutionRig({ analysis, clock, q }: { analysis: Analysis; clock: LabClo
       main.current.scale.set(1, h, 1);
       main.current.position.y = 0.003 + h / 2;
       main.current.visible = level > 0.001;
+      if (meniscus.current) {
+        meniscus.current.visible = level > 0.002;
+        meniscus.current.position.set(0, 0.003 + h - 0.0004, 0);
+        meniscus.current.rotation.x = Math.PI / 2;
+        const rr = flask ? (flaskRadiusAt(0.003 + h) - 0.002) / 0.04 : 1;
+        meniscus.current.scale.set(rr, rr, 1);
+      }
       if (flask) {
         const rTop = flaskRadiusAt(0.003 + h) - 0.002;
         main.current.scale.set(rTop / 0.04, h, rTop / 0.04);
@@ -426,7 +488,12 @@ function SolutionRig({ analysis, clock, q }: { analysis: Analysis; clock: LabClo
         {flask ? <FlaskGlass /> : <BeakerGlass />}
         <mesh ref={main} position={[0, 0.003, 0]}>
           <cylinderGeometry args={flask ? [0.04, 0.04, 1, 40] : [0.0335, 0.0335, 1, 40]} />
-          <meshPhysicalMaterial ref={mainMat} transparent roughness={0.1} depthWrite={false} />
+          <meshPhysicalMaterial ref={mainMat} transparent roughness={0.04} ior={1.333} clearcoat={1} clearcoatRoughness={0.02} specularIntensity={0.8} depthWrite={false} />
+        </mesh>
+        {/* concave meniscus ring at the liquid surface (water wets glass) */}
+        <mesh ref={meniscus} visible={false}>
+          <torusGeometry args={[flask ? 0.04 : 0.0332, 0.0012, 8, 48]} />
+          <meshPhysicalMaterial color="#e8f3fb" transparent opacity={0.55} roughness={0.03} clearcoat={1} depthWrite={false} />
         </mesh>
         {ppt && (
           <Particles

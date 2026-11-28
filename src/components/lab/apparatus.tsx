@@ -11,6 +11,7 @@ import * as THREE from "three";
 import { prettyFormula } from "@/lib/lab/formula";
 import { APPARATUS_BY_ID } from "./catalog";
 import type { QualityPreset } from "./lab-runtime";
+import { wallProfile, type Profile } from "./glass";
 
 export interface SceneCtx {
   q: QualityPreset;
@@ -18,6 +19,8 @@ export interface SceneCtx {
   select: (id: string | null) => void;
   offsets: Record<string, { dx: number; dz: number; rot: number }>;
   reduced: boolean;
+  /** InteractionManager: when set, a selected object can be dragged across the bench */
+  startDrag?: (id: string, base: [number, number, number]) => void;
 }
 export const LabSceneContext = createContext<SceneCtx | null>(null);
 export const useScene = () => useContext(LabSceneContext)!;
@@ -29,9 +32,17 @@ const v2 = (pts: [number, number][]) => pts.map(([x, y]) => new THREE.Vector2(x,
 export function GlassMaterial({ tint = "#ffffff" }: { tint?: string }) {
   const { q } = useScene();
   if (q.transmission) {
-    return <meshPhysicalMaterial color={tint} transmission={1} roughness={0.04} thickness={0.004} ior={1.47} metalness={0} clearcoat={1} side={THREE.DoubleSide} envMapIntensity={1.2} />;
+    return <meshPhysicalMaterial color={tint} transmission={1} roughness={0.03} thickness={0.003} ior={1.474} metalness={0} specularIntensity={1} attenuationColor="#d9f1ea" attenuationDistance={0.35} clearcoat={1} clearcoatRoughness={0.02} side={THREE.FrontSide} envMapIntensity={1.2} />;
   }
-  return <meshPhysicalMaterial color={tint === "#ffffff" ? "#e3f1ff" : tint} transparent opacity={0.22} roughness={0.06} metalness={0} clearcoat={1} side={THREE.DoubleSide} depthWrite={false} />;
+  // closed thick-walled geometry: front faces only, otherwise four stacked transparent surfaces turn milky
+  return <meshPhysicalMaterial color={tint === "#ffffff" ? "#f2f8fc" : tint} transparent opacity={0.1} roughness={0.02} metalness={0} clearcoat={1} clearcoatRoughness={0.02} specularIntensity={1} envMapIntensity={1.25} side={THREE.FrontSide} depthWrite={false} />;
+}
+
+/** Lathe a closed (thick-walled) glass profile once per shape. */
+function useWall(outer: Profile, t: number, segments: number) {
+  const geo = useMemo(() => new THREE.LatheGeometry(wallProfile(outer, t), segments), [outer, t, segments]);
+  useEffect(() => () => geo.dispose(), [geo]);
+  return geo;
 }
 
 /* ---------- text label (canvas sprite; no extra React roots) ---------- */
@@ -94,7 +105,7 @@ export function Selectable({
   label?: string;
   children: React.ReactNode;
 }) {
-  const { selected, select, offsets } = useScene();
+  const { selected, select, offsets, startDrag } = useScene();
   const off = offsets[id] ?? { dx: 0, dz: 0, rot: 0 };
   const on = selected === id;
   const name = label ?? APPARATUS_BY_ID[id.split(":")[0]]?.uz ?? id;
@@ -104,7 +115,13 @@ export function Selectable({
       rotation={[rotation[0], rotation[1] + off.rot, rotation[2]]}
       onClick={(e) => {
         e.stopPropagation();
+        if (e.delta > 4) return; // the pointer moved: it was a drag
         select(on ? null : id);
+      }}
+      onPointerDown={(e) => {
+        if (!on || !startDrag) return;
+        e.stopPropagation();
+        startDrag(id, position);
       }}
       onPointerOver={(e) => {
         e.stopPropagation();
@@ -163,64 +180,67 @@ export function Liquid({
 
 /* ---------- glassware ---------- */
 
-const BEAKER = v2([
-  [0, 0.001],
-  [0.033, 0.001],
-  [0.036, 0.004],
-  [0.036, 0.094],
-  [0.0385, 0.098],
-]);
+// 250 mL Griffin beaker: outer Ø 72 mm, height 96 mm, wall 1.4 mm
+const BEAKER: Profile = [
+  [0, 0],
+  [0.032, 0],
+  [0.0355, 0.003],
+  [0.036, 0.007],
+  [0.036, 0.096],
+];
 
 export function BeakerGlass({ scale = 1 }: { scale?: number }) {
+  const beaker = useWall(BEAKER, 0.0014, 56);
   return (
     <group scale={scale}>
-      <mesh castShadow>
-        <latheGeometry args={[BEAKER, 40]} />
+      <mesh castShadow geometry={beaker}>
         <GlassMaterial />
       </mesh>
-      {[0.03, 0.05, 0.07].map((y) => (
+      {/* printed white enamel graduations */}
+      {[0.024, 0.036, 0.048, 0.06, 0.072, 0.084].map((y, i) => (
         <mesh key={y} position={[0, y, 0.0362]}>
-          <boxGeometry args={[0.012, 0.0012, 0.0005]} />
-          <meshBasicMaterial color="#ffffff" transparent opacity={0.75} />
+          <boxGeometry args={[i % 2 ? 0.006 : 0.012, 0.0008, 0.0003]} />
+          <meshBasicMaterial color="#ffffff" />
         </mesh>
       ))}
     </group>
   );
 }
 
-const FLASK = v2([
-  [0, 0.001],
-  [0.04, 0.001],
-  [0.043, 0.006],
-  [0.014, 0.085],
-  [0.014, 0.12],
-  [0.016, 0.123],
-]);
+const FLASK: Profile = [
+  [0, 0],
+  [0.039, 0],
+  [0.0435, 0.004],
+  [0.0435, 0.009],
+  [0.015, 0.085],
+  [0.015, 0.123],
+];
 export const flaskRadiusAt = (y: number) => (y < 0.006 ? 0.042 : y > 0.085 ? 0.013 : 0.042 - ((y - 0.006) / 0.079) * 0.029);
 
 export function FlaskGlass() {
+  const geo = useWall(FLASK, 0.0015, 56);
   return (
-    <mesh castShadow>
-      <latheGeometry args={[FLASK, 40]} />
+    <mesh castShadow geometry={geo}>
       <GlassMaterial />
     </mesh>
   );
 }
 
-const TUBE = (() => {
+// 16 × 150 mm test tube with a hemispherical bottom
+const TUBE: Profile = (() => {
   const pts: [number, number][] = [];
   for (let i = 0; i <= 8; i++) {
     const a = (i / 8) * (Math.PI / 2);
-    pts.push([Math.sin(a) * 0.009, 0.009 - Math.cos(a) * 0.009]);
+    pts.push([Math.sin(a) * 0.008, 0.008 - Math.cos(a) * 0.008]);
   }
-  pts.push([0.009, 0.15], [0.0105, 0.152]);
-  return v2(pts);
+  pts.push([0.008, 0.15]);
+  return pts;
 })();
 
 export function TubeGlass() {
+  const geo = useWall(TUBE, 0.0009, 32);
   return (
-    <mesh castShadow>
-      <latheGeometry args={[TUBE, 24]} />
+    <mesh castShadow geometry={geo}>
       <GlassMaterial />
     </mesh>
   );

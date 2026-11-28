@@ -22,13 +22,15 @@ const AnatomyScene = dynamic(() => import("./anatomy-scene"), { ssr: false, load
 const BrainScene = dynamic(() => import("./anatomy-scene").then((m) => m.BrainScene), { ssr: false, loading: Loading });
 const MicroscopeView = dynamic(() => import("./microscope-view"), { ssr: false, loading: Loading });
 const NucleicView = dynamic(() => import("./nucleic-view"), { ssr: false, loading: Loading });
+const GeneticsView = dynamic(() => import("./genetics-view"), { ssr: false, loading: Loading });
 const ExperimentView = dynamic(() => import("./experiment-view"), { ssr: false, loading: Loading });
 
-type Tab = "lab" | "cell" | "nucleic" | "microscope" | "anatomy" | "brain" | "experiments";
+type Tab = "lab" | "cell" | "nucleic" | "genetics" | "microscope" | "anatomy" | "brain" | "experiments";
 const TABS: [Tab, string][] = [
   ["lab", "🧫 Laboratoriya"],
   ["cell", "🦠 Hujayra"],
   ["nucleic", "🧬 DNK va RNK"],
+  ["genetics", "🧩 Genetika"],
   ["microscope", "🔬 Mikroskop"],
   ["anatomy", "🫀 Anatomiya"],
   ["brain", "🧠 Miya"],
@@ -199,6 +201,7 @@ export default function BioLab() {
 
       {tab === "microscope" && <MicroscopeView dark={dark} />}
       {tab === "nucleic" && <NucleicView q={q} dark={dark} resetSignal={reset} />}
+      {tab === "genetics" && <GeneticsView />}
 
       {tab === "experiments" && (
         <div className="grid lg:grid-cols-[230px_minmax(0,1fr)]">

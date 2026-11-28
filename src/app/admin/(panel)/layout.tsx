@@ -37,7 +37,7 @@ function isActive(pathname: string | null, href: string): boolean {
 
 function AdminNav({ pathname }: { pathname: string | null }) {
   return (
-    <nav aria-label="Admin menyusi" className="no-scrollbar flex gap-1 overflow-x-auto px-3 pb-3 lg:flex-col lg:px-3 lg:pb-0">
+    <nav aria-label="Admin menyusi" className="no-scrollbar flex gap-1 overflow-x-auto px-3 pb-3 lg:min-h-0 lg:flex-1 lg:flex-col lg:overflow-x-hidden lg:overflow-y-auto lg:px-3 lg:pb-3">
       {NAV.map((n) => {
         const on = isActive(pathname, n.href);
         return (
@@ -71,8 +71,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   };
   return (
     <div className="flex min-h-dvh flex-col lg:flex-row">
-      <aside className="shrink-0 border-b-[1.5px] border-ink bg-ink text-paper lg:sticky lg:top-0 lg:h-dvh lg:w-64 lg:border-b-0 lg:border-r-[1.5px]">
-        <div className="flex items-center justify-between px-4 py-4 lg:block lg:px-5 lg:py-6">
+      <aside className="shrink-0 border-b-[1.5px] border-ink bg-ink text-paper lg:sticky lg:top-0 lg:flex lg:h-dvh lg:w-64 lg:flex-col lg:border-b-0 lg:border-r-[1.5px]">
+        <div className="flex shrink-0 items-center justify-between px-4 py-4 lg:block lg:px-5 lg:py-6">
           <Link href="/admin" className="text-sm [&_*]:!text-paper [&_.ring-ink]:ring-paper">
             <Logo />
           </Link>
@@ -89,7 +89,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         <Suspense fallback={<AdminNav pathname={null} />}>
           <AdminNavWithPath />
         </Suspense>
-        <div className="absolute bottom-0 hidden w-64 border-t border-paper/15 p-4 lg:block">
+        <div className="hidden shrink-0 border-t border-paper/15 bg-ink p-4 lg:block">
           <Link href="/" className="block font-mono text-xs text-paper/60 hover:text-paper">
             ← Saytga qaytish
           </Link>

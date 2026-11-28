@@ -14,9 +14,9 @@ import { classify, formulaPlausibility, oxidationStates, predictProducts, PROFIL
 export type Fidelity = "verified" | "approximate" | "conceptual" | "unsupported";
 
 export const FIDELITY_UZ: Record<Fidelity, { label: string; hint: string }> = {
-  verified: { label: "Tekshirilgan o‘quv modeli", hint: "Reaksiya ma’lumotlar bazasida bor: mahsulotlar, holatlar va kuzatuvlar ma’lumotnoma manbalariga tayanadi." },
-  approximate: { label: "Taxminiy vizualizatsiya", hint: "Barcha moddalar bazada bor, lekin aynan bu reaksiya profili yo‘q. Ko‘rinish moddalar xossalaridan qoidalar asosida hosil qilingan." },
-  conceptual: { label: "Konseptual molekulyar model", hint: "Ayrim moddalar bazada yo‘q. Faqat atomlarning qayta guruhlanishi sxematik ko‘rsatiladi; makroskopik effektlar ko‘rsatilmaydi." },
+  verified: { label: "3-daraja · Tekshirilgan o‘quv modeli", hint: "3-daraja (ma’lumotga asoslangan): reaksiya bazada bor — mahsulotlar, holatlar va kuzatuvlar manbalarga tayanadi, ΔH° va miqdorlar ma’lumotnoma qiymatlaridan hisoblanadi. Molekulyar animatsiya esa 1-daraja (konseptual) tasvir." },
+  approximate: { label: "2-daraja · Qoidaga asoslangan model", hint: "2-daraja: Barcha moddalar bazada bor, lekin aynan bu reaksiya profili yo‘q. Ko‘rinish moddalar xossalaridan qoidalar asosida hosil qilingan." },
+  conceptual: { label: "1-daraja · Konseptual model", hint: "1-daraja (o‘quv vizualizatsiyasi): Ayrim moddalar bazada yo‘q. Faqat atomlarning qayta guruhlanishi sxematik ko‘rsatiladi; makroskopik effektlar ko‘rsatilmaydi." },
   unsupported: { label: "Qo‘llab-quvvatlanmaydi", hint: "Tenglama tahlil qilinmadi yoki tenglashtirib bo‘lmadi — simulyatsiya ishga tushirilmaydi." },
 };
 
