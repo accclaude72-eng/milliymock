@@ -1,5 +1,6 @@
 "use client";
 
+import { LabEffects } from "../effects";
 /* 3D B-DNA double helix from a sequence: 0.34 nm rise, 36° per base pair (≈ 10 bp/turn), radius 1 nm. */
 
 import { useMemo, useRef } from "react";
@@ -15,12 +16,13 @@ export default function DnaScene({ seq, comp, q, dark, spin }: { seq: string; co
   const shown = seq.slice(0, 60);
   const h = shown.length * 0.34;
   return (
-    <Canvas dpr={q.dpr} gl={{ antialias: q.antialias, preserveDrawingBuffer: true }} camera={{ position: [0, 0, Math.max(6, h * 1.1)], fov: 40 }}>
+    <Canvas flat={q.effects > 0} dpr={q.dpr} gl={{ antialias: q.antialias, preserveDrawingBuffer: true }} camera={{ position: [0, 0, Math.max(6, h * 1.1)], fov: 40 }}>
       <color attach="background" args={[dark ? "#0b1220" : "#f3f5f8"]} />
       <ambientLight intensity={0.6} />
       <directionalLight position={[4, 6, 8]} intensity={1.5} />
       <OrbitControls makeDefault enableDamping />
       <Helix seq={shown} comp={comp.slice(0, 60)} spin={spin} />
+      <LabEffects q={q} aoRadius={0.6} dark={dark} />
     </Canvas>
   );
 }

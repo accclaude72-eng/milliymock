@@ -1,5 +1,6 @@
 "use client";
 
+import { LabEffects } from "../effects";
 /* 3D biology workbench: microscope, slides, Petri dishes, specimens and models (procedural). */
 
 import { useEffect, useMemo, useRef } from "react";
@@ -21,10 +22,11 @@ export interface BioBenchProps {
 export default function BioBench(props: BioBenchProps) {
   const ctx: SceneCtx = { q: props.q, selected: props.selected, select: props.select, offsets: {}, reduced: false };
   return (
-    <Canvas shadows={props.q.shadows} dpr={props.q.dpr} gl={{ antialias: props.q.antialias, preserveDrawingBuffer: true }} camera={{ position: [0, 0.42, 0.75], fov: 40, near: 0.01, far: 20 }} onPointerMissed={() => props.select(null)}>
+    <Canvas flat={props.q.effects > 0} shadows={props.q.shadows} dpr={props.q.dpr} gl={{ antialias: props.q.antialias, preserveDrawingBuffer: true }} camera={{ position: [0, 0.42, 0.75], fov: 40, near: 0.01, far: 20 }} onPointerMissed={() => props.select(null)}>
       <LabSceneContext.Provider value={ctx}>
         <Scene {...props} />
       </LabSceneContext.Provider>
+      <LabEffects q={props.q} aoRadius={0.05} />
     </Canvas>
   );
 }

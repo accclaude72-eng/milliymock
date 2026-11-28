@@ -74,13 +74,15 @@ export interface QualityPreset {
   segments: number;
   particles: number;
   env: boolean;
+  /** 0 none · 1 SMAA + bloom · 2 + ambient occlusion · 3 + soft shadows, high-quality AO */
+  effects: 0 | 1 | 2 | 3;
 }
 
 export const QUALITY: Record<Quality, QualityPreset> = {
-  low: { label: "Past", dpr: [1, 1], shadows: false, shadowSize: 512, antialias: false, transmission: false, segments: 12, particles: 0.35, env: false },
-  medium: { label: "O‘rta", dpr: [1, 1.5], shadows: true, shadowSize: 1024, antialias: true, transmission: false, segments: 20, particles: 0.7, env: true },
-  high: { label: "Yuqori", dpr: [1, 2], shadows: true, shadowSize: 2048, antialias: true, transmission: true, segments: 28, particles: 1, env: true },
-  ultra: { label: "Ultra", dpr: [1.5, 2], shadows: true, shadowSize: 4096, antialias: true, transmission: true, segments: 40, particles: 1.4, env: true },
+  low: { label: "Past", dpr: [1, 1], shadows: false, shadowSize: 512, antialias: false, transmission: false, segments: 12, particles: 0.35, env: false, effects: 0 },
+  medium: { label: "O‘rta", dpr: [1, 1.5], shadows: true, shadowSize: 1024, antialias: true, transmission: false, segments: 20, particles: 0.7, env: true, effects: 1 },
+  high: { label: "Yuqori", dpr: [1, 2], shadows: true, shadowSize: 2048, antialias: true, transmission: true, segments: 28, particles: 1, env: true, effects: 2 },
+  ultra: { label: "Ultra", dpr: [1.5, 2], shadows: true, shadowSize: 4096, antialias: true, transmission: true, segments: 40, particles: 1.4, env: true, effects: 3 },
 };
 
 export interface DeviceInfo {

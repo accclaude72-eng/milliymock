@@ -1,7 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { FIDELITY_UZ, SAFETY_UZ, theoreticalYield, type Analysis, type Species } from "@/lib/lab/analyze";
+import { useState } from "react";
+import { FIDELITY_UZ, SAFETY_UZ, type Analysis, type Species } from "@/lib/lab/analyze";
+import { defaultAmount, fmtSig, MOLAR_VOLUME, type Amount, type QuantityResult } from "@/lib/lab/quantities";
 import { CATEGORY_UZ, BY_SYMBOL } from "@/lib/lab/elements";
 import { CLASS_UZ, HAZARD_UZ, SUBSTANCES, type Substance } from "@/lib/lab/compounds";
 import { fmtOx, TYPE_UZ } from "@/lib/lab/reactions";
@@ -36,10 +37,7 @@ export function FidelityBadge({ a }: { a: Analysis }) {
   );
 }
 
-export function ResultsPanel({ a }: { a: Analysis }) {
-  const [masses, setMasses] = useState<Record<string, string>>({});
-  const parsedMasses = useMemo(() => Object.fromEntries(Object.entries(masses).map(([k, v]) => [k, Number(v.replace(",", "."))])), [masses]);
-  const yieldRes = a.status === "ok" ? theoreticalYield(a.species, parsedMasses) : null;
+export function ResultsPanel({ a, amounts, setAmounts, qty }: { a: Analysis; amounts: Record<string, Amount>; setAmounts: (f: (m: Record<string, Amount>) => Record<string, Amount>) => void; qty: QuantityResult | null }) {
   if (a.status !== "ok" || !a.parsed || !a.check) return null;
   const R = a.species.filter((s) => s.side === "reactant");
   const P = a.species.filter((s) => s.side === "product");
@@ -156,46 +154,120 @@ export function ResultsPanel({ a }: { a: Analysis }) {
         )}
       </Section>
 
-      <Section title="Nazariy unum kalkulyatori">
-        <p className="mb-2 text-xs text-muted">Reagentlar massasini kiriting — cheklovchi reagent va mahsulotlarning nazariy massasi hisoblanadi.</p>
-        <div className="space-y-1.5">
-          {R.map((s) => (
-            <label key={s.id} className="flex items-center gap-2 text-sm">
-              <span className="w-20 shrink-0 font-mono">
-                <F text={s.formula.text} />
-              </span>
-              <input inputMode="decimal" className="field !py-1 text-sm" placeholder="g" value={masses[s.id] ?? ""} onChange={(e) => setMasses((m) => ({ ...m, [s.id]: e.target.value }))} aria-label={`${s.formula.text} massasi, gramm`} />
-              <span className="text-xs text-muted">g</span>
-            </label>
-          ))}
-        </div>
-        {yieldRes && (
-          <div className="mt-3 rounded-lg bg-paper-2 p-3 text-sm">
-            <p>
-              Cheklovchi reagent:{" "}
-              <b>
-                <F text={a.species.find((s) => s.id === yieldRes.limiting)!.formula.text} />
-              </b>
+      {qty && <QuantitiesSection a={a} amounts={amounts} setAmounts={setAmounts} q={qty} />}
+    </div>
+  );
+}
+
+function NumField({ value, onChange, unit, label }: { value: number; onChange: (v: number) => void; unit: string; label: string }) {
+  const [txt, setTxt] = useState(String(value).replace(".", ","));
+  return (
+    <label className="flex items-center gap-1 text-xs">
+      <input
+        inputMode="decimal"
+        className="field !w-20 !py-1 text-sm"
+        value={txt}
+        aria-label={label}
+        onChange={(e) => {
+          setTxt(e.target.value);
+          const v = Number(e.target.value.replace(",", "."));
+          if (Number.isFinite(v) && v > 0 && v < 1e5) onChange(v);
+        }}
+      />
+      <span className="text-muted">{unit}</span>
+    </label>
+  );
+}
+
+const KIND_UZ = { solution: "eritma", solid: "qattiq modda", gas: "gaz", liquid: "suyuqlik" } as const;
+
+function QuantitiesSection({ a, amounts, setAmounts, q }: { a: Analysis; amounts: Record<string, Amount>; setAmounts: (f: (m: Record<string, Amount>) => Record<string, Amount>) => void; q: QuantityResult }) {
+  const R = a.species.filter((s) => s.side === "reactant");
+  const set = (id: string, patch: Partial<Amount>, s: Species) => setAmounts((m) => ({ ...m, [id]: { ...(m[id] ?? defaultAmount(s)), ...patch } }));
+  const name = (id: string) => a.species.find((s) => s.id === id)?.formula.text ?? "";
+  return (
+    <Section title="Miqdorlar va real hisob">
+      <p className="mb-2 text-xs text-muted">Laboratoriyadagi kabi miqdorlarni kiriting. Barcha natijalar shu miqdorlardan hisoblanadi va 3D stolda ham ko‘rsatiladi.</p>
+      <div className="space-y-2">
+        {R.map((s) => {
+          const am = amounts[s.id] ?? defaultAmount(s);
+          return (
+            <div key={s.id} className="rounded-lg border border-hair p-2">
+              <div className="mb-1 flex items-baseline justify-between text-sm">
+                <b className="font-mono">
+                  <F text={s.formula.text} />
+                </b>
+                <span className="text-[11px] text-muted">{KIND_UZ[am.kind]}</span>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {am.kind === "solution" && (
+                  <>
+                    <NumField key={`c${s.id}`} value={am.conc} unit="mol/L" label={`${s.formula.text} konsentratsiyasi`} onChange={(v) => set(s.id, { conc: v }, s)} />
+                    <NumField key={`v${s.id}`} value={am.volume} unit="mL" label={`${s.formula.text} hajmi`} onChange={(v) => set(s.id, { volume: v }, s)} />
+                  </>
+                )}
+                {am.kind === "solid" && <NumField value={am.mass} unit="g" label={`${s.formula.text} massasi`} onChange={(v) => set(s.id, { mass: v }, s)} />}
+                {am.kind === "gas" && <NumField value={am.volume} unit="L (25 °C)" label={`${s.formula.text} hajmi`} onChange={(v) => set(s.id, { volume: v }, s)} />}
+                {am.kind === "liquid" && <NumField value={am.volume} unit="mL" label={`${s.formula.text} hajmi`} onChange={(v) => set(s.id, { volume: v }, s)} />}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      <div className="mt-3 space-y-1 rounded-lg bg-paper-2 p-3 text-sm tabular-nums">
+        <p>
+          Cheklovchi reagent:{" "}
+          <b className="font-mono">
+            <F text={name(q.limiting ?? "")} />
+          </b>{" "}
+          <span className="text-xs text-muted">(reaksiya darajasi ξ = {fmtSig(q.extent)} mol)</span>
+        </p>
+        {q.reactants
+          .filter((r) => r.left > 1e-9)
+          .map((r) => (
+            <p key={r.id} className="text-xs text-muted">
+              Ortib qoladi: <F text={r.formula} /> — {fmtSig(r.left)} mol
             </p>
-            <ul className="mt-1 space-y-0.5 tabular-nums">
-              {yieldRes.products.map((p) => (
-                <li key={p.id}>
-                  <F text={p.formula} />: {p.grams.toFixed(2)} g ({p.moles.toFixed(3)} mol)
-                </li>
-              ))}
-              {yieldRes.leftovers
-                .filter((l) => l.grams > 1e-6)
-                .map((l) => (
-                  <li key={l.id} className="text-muted">
-                    Ortib qoladi: <F text={l.formula} /> {l.grams.toFixed(2)} g
-                  </li>
-                ))}
-            </ul>
-            <p className="mt-1 text-[11px] text-muted">Hisoblangan nazariy qiymat (100% unum). Amaldagi unum odatda kamroq bo‘ladi.</p>
+          ))}
+        <p className="pt-1 text-xs font-semibold text-ink-2">Hosil bo‘ladi:</p>
+        <ul className="space-y-0.5 text-xs">
+          {q.products.map((p) => (
+            <li key={p.id}>
+              <F text={p.formula} />: {fmtSig(p.moles)} mol = {fmtSig(p.grams)} g{p.gasLitres !== null ? ` = ${fmtSig(p.gasLitres)} L gaz` : ""}
+            </li>
+          ))}
+        </ul>
+        {q.gasLitres > 0 && <p className="text-xs">Ajraladigan gaz: <b>{fmtSig(q.gasLitres)} L</b> <span className="text-muted">(ideal gaz, 25 °C, 1 atm: {fmtSig(MOLAR_VOLUME, 4)} L/mol)</span></p>}
+        {q.precipitateGrams > 0 && <p className="text-xs">Cho‘kma massasi: <b>{fmtSig(q.precipitateGrams)} g</b></p>}
+        {q.heatKJ !== null && (
+          <p className="text-xs">
+            Issiqlik: <b>{q.heatKJ > 0 ? "ajraladi" : "yutiladi"} {fmtSig(Math.abs(q.heatKJ))} kJ</b>
+          </p>
+        )}
+        {q.deltaT !== null && q.tEnd !== null && (
+          <p className="text-xs">
+            Eritma harorati: <b>{fmtSig(q.tStart, 3)} → {fmtSig(q.tEnd, 3)} °C</b> (ΔT = {q.deltaT > 0 ? "+" : ""}
+            {fmtSig(q.deltaT, 2)} °C)
+          </p>
+        )}
+        {q.pH && (
+          <div className="text-xs">
+            pH:{" "}
+            {q.pH.before.map((b) => (
+              <span key={b.id} className="mr-2">
+                <F text={b.formula} /> eritmasi {fmtSig(b.pH, 2)}
+              </span>
+            ))}
+            {q.pH.after !== null && (
+              <span>
+                → aralashmada <b>{fmtSig(q.pH.after, 2)}</b>
+              </span>
+            )}
           </div>
         )}
-      </Section>
-    </div>
+        <p className="pt-1 text-[11px] text-muted">Hisoblangan qiymatlar (100 % unum, ideal sharoit, issiqlik yo‘qotilmaydi, eritma zichligi ≈ 1 g/mL, solishtirma issiqlik sig‘imi 4,18 J/(g·K)). Haqiqiy tajribada natija biroz farq qiladi.</p>
+      </div>
+    </Section>
   );
 }
 

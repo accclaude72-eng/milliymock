@@ -1,5 +1,6 @@
 "use client";
 
+import { LabEffects } from "../effects";
 /*
  * Schematic 3D human body and brain built from primitives. Educational orientation model only:
  * shapes and positions are simplified (not anatomically exact, not for diagnosis).
@@ -110,12 +111,13 @@ export interface AnatomyProps {
 
 export default function AnatomyScene(props: AnatomyProps) {
   return (
-    <Canvas dpr={props.q.dpr} gl={{ antialias: props.q.antialias, preserveDrawingBuffer: true }} camera={{ position: [0, 1.15, 2.6], fov: 40, near: 0.01, far: 50 }} onPointerMissed={() => props.onSelect(null)}>
+    <Canvas flat={props.q.effects > 0} dpr={props.q.dpr} gl={{ antialias: props.q.antialias, preserveDrawingBuffer: true }} camera={{ position: [0, 1.15, 2.6], fov: 40, near: 0.01, far: 50 }} onPointerMissed={() => props.onSelect(null)}>
       <color attach="background" args={[props.dark ? "#0b1220" : "#eef2f6"]} />
       <ambientLight intensity={0.7} />
       <directionalLight position={[2, 4, 3]} intensity={1.5} />
       <directionalLight position={[-3, 2, -2]} intensity={0.5} color="#a8c8ff" />
       <Body {...props} />
+      <LabEffects q={props.q} aoRadius={0.08} dark={props.dark} />
     </Canvas>
   );
 }
@@ -500,12 +502,13 @@ export interface BrainProps {
 
 export function BrainScene(props: BrainProps) {
   return (
-    <Canvas dpr={props.q.dpr} gl={{ antialias: props.q.antialias, preserveDrawingBuffer: true }} camera={{ position: [3.2, 1.2, 2.6], fov: 40 }} onPointerMissed={() => props.onSelect(null)}>
+    <Canvas flat={props.q.effects > 0} dpr={props.q.dpr} gl={{ antialias: props.q.antialias, preserveDrawingBuffer: true }} camera={{ position: [3.2, 1.2, 2.6], fov: 40 }} onPointerMissed={() => props.onSelect(null)}>
       <color attach="background" args={[props.dark ? "#0b1220" : "#eef2f6"]} />
       <ambientLight intensity={0.7} />
       <directionalLight position={[3, 5, 4]} intensity={1.4} />
       <directionalLight position={[-4, -1, -3]} intensity={0.5} color="#a8c8ff" />
       <Brain {...props} />
+      <LabEffects q={props.q} aoRadius={0.5} dark={props.dark} />
     </Canvas>
   );
 }

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { RequireLab } from "@/components/lab/lab-guard";
 import BioLab from "@/components/lab/bio/bio-lab";
 
 export const metadata: Metadata = {
@@ -7,5 +8,9 @@ export const metadata: Metadata = {
 };
 
 export default function BioLabPage() {
-  return <BioLab />;
+  return (
+    <RequireLab lab="biology">
+      <BioLab />
+    </RequireLab>
+  );
 }

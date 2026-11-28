@@ -408,6 +408,9 @@ export function Stand({ clampY = 0.16 }: { clampY?: number }) {
 }
 
 export function Flame({ color = "#ffb347", size = 1, intensity = 1, wobble = true }: { color?: string; size?: number; intensity?: number; wobble?: boolean }) {
+  // HDR colours (> 1) so the bloom pass makes the flame glow
+  const hot = useMemo(() => new THREE.Color(color).multiplyScalar(2.2), [color]);
+  const core = useMemo(() => new THREE.Color("#ffffff").multiplyScalar(2.6), []);
   const outer = useRef<THREE.Mesh>(null);
   const inner = useRef<THREE.Mesh>(null);
   const light = useRef<THREE.PointLight>(null);
@@ -423,11 +426,11 @@ export function Flame({ color = "#ffb347", size = 1, intensity = 1, wobble = tru
     <group>
       <mesh ref={outer} position={[0, 0.03, 0]}>
         <coneGeometry args={[0.012, 0.06, 18, 1, true]} />
-        <meshBasicMaterial color={color} transparent opacity={0.55} blending={THREE.AdditiveBlending} depthWrite={false} side={THREE.DoubleSide} />
+        <meshBasicMaterial color={hot} transparent opacity={0.55} blending={THREE.AdditiveBlending} depthWrite={false} side={THREE.DoubleSide} toneMapped={false} />
       </mesh>
       <mesh ref={inner} position={[0, 0.022, 0]}>
         <coneGeometry args={[0.008, 0.04, 14, 1, true]} />
-        <meshBasicMaterial color="#ffffff" transparent opacity={0.45} blending={THREE.AdditiveBlending} depthWrite={false} side={THREE.DoubleSide} />
+        <meshBasicMaterial color={core} transparent opacity={0.45} blending={THREE.AdditiveBlending} depthWrite={false} side={THREE.DoubleSide} toneMapped={false} />
       </mesh>
       <pointLight ref={light} color={color} distance={0.35} decay={2} position={[0, 0.05, 0]} />
     </group>

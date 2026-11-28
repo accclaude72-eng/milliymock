@@ -24,6 +24,7 @@ const NAV = [
   { href: "/admin/videolar", label: "Video darslar", code: "13" },
   { href: "/admin/muhokamalar", label: "Muhokamalar", code: "14" },
   { href: "/admin/sertifikatlar", label: "Sertifikat va bot", code: "15" },
+  { href: "/admin/laboratoriya", label: "Laboratoriyaga ruxsat", code: "16" },
 ];
 
 function isActive(pathname: string | null, href: string): boolean {

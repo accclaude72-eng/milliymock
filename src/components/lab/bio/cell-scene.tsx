@@ -1,5 +1,6 @@
 "use client";
 
+import { LabEffects } from "../effects";
 /*
  * Procedural 3D cells (animal / plant / bacterial). Schematic educational models: shapes and
  * proportions are simplified and not to scale between organelles.
@@ -77,12 +78,13 @@ const OUTER = new Set(["membrane", "cytoplasm", "cell-wall", "bact-wall", "capsu
 
 export default function CellScene(props: CellSceneProps) {
   return (
-    <Canvas dpr={props.q.dpr} gl={{ antialias: props.q.antialias, preserveDrawingBuffer: true, localClippingEnabled: true }} camera={{ position: [0, 2.5, 9], fov: 40 }} onPointerMissed={() => props.onSelect(null)}>
+    <Canvas flat={props.q.effects > 0} dpr={props.q.dpr} gl={{ antialias: props.q.antialias, preserveDrawingBuffer: true, localClippingEnabled: true }} camera={{ position: [0, 2.5, 9], fov: 40 }} onPointerMissed={() => props.onSelect(null)}>
       <color attach="background" args={[props.dark ? "#0b1220" : "#eef3f8"]} />
       <ambientLight intensity={0.6} />
       <directionalLight position={[5, 8, 6]} intensity={1.6} />
       <directionalLight position={[-6, -2, -4]} intensity={0.5} color="#9ec5ff" />
       <Inner {...props} />
+      <LabEffects q={props.q} aoRadius={0.5} dark={props.dark} />
     </Canvas>
   );
 }

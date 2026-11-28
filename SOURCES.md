@@ -53,3 +53,38 @@ Tashqi 3D model, tekstura yoki rasm **ishlatilmagan**. Barcha jihozlar (stakan, 
 | Yurakning daqiqalik hajmi | `experiments.ts` | OpenStax *Anatomy and Physiology 2e*, 19-bob |
 
 Barcha biologik 3D modellar (hujayralar, mikroskop, tana, miya, DNK) va mikroskop preparatlari kodda protsedurali chizilgan **sxematik o‘quv illyustratsiyalari**: tashqi rasm yoki model fayllari ishlatilmagan, ular haqiqiy mikrofotografiya yoki anatomik skan emas. Tajribalardagi raqamlar soddalashtirilgan model hisobidir, o‘lchov natijasi emas.
+
+## Nuklein kislotalar (DNK va RNK)
+
+| Ma’lumot | Fayl | Manba |
+|---|---|---|
+| A-, B-, Z-DNK va A-shakl RNK spiral parametrlari (o‘ram, ko‘tarilish, diametr, qiyalik, shakar burilishi, ariqchalar) | `src/lib/lab/bio/nucleic.ts` | Nelson & Cox, *Lehninger Principles of Biochemistry*; Saenger, *Principles of Nucleic Acid Structure* (o‘rtacha tola qiymatlari) |
+| Nukleosoma (147 juft asos, ≈ 1,65 chap superspiral o‘ram, gistonlar oktameri) | `nucleic.ts`, `nucleic-scene.tsx` | Luger va boshq., *Nature* 389 (1997) |
+| Inson mtDNK xaritasi (16 569 juft asos, 37 gen) | `nucleic.ts` | Revised Cambridge Reference Sequence (rCRS), Andrews va boshq. 1999 |
+| Standart genetik kod, mRNK/tRNK/rRNK/snRNK/miRNK/siRNK/piRNK/lncRNK, CRISPR | `nucleic.ts` | OpenStax *Biology 2e*, 14–16-boblar |
+
+Ribosoma, splaysosoma, Cas9 va boshqa yirik komplekslar — sxematik modellar (aniq atom koordinatalari emas).
+
+## Fizika laboratoriyasi
+
+| Model | Fayl | Manba |
+|---|---|---|
+| Mayatnik (chiziqli bo‘lmagan), prujinali tebranish, qiya tekislik, havo qarshiligi bilan otish, to‘qnashuvlar | `src/lib/lab/phys/models.ts` | OpenStax *University Physics* 1-jild (4, 6, 9, 15-boblar); RK4 sonli integrallash |
+| Arximed qonuni, turg‘un to‘lqinlar | `models.ts` | OpenStax *University Physics* 1-jild (14, 16-boblar) |
+| Om qonuni, RC zanjir | `models.ts` | OpenStax *University Physics* 2-jild (9–10-boblar) |
+| Snellius qonuni, Frenel formulalari, yupqa linza | `models.ts` | OpenStax *University Physics* 3-jild (1–2-boblar) |
+| Ideal gaz jarayonlari, termodinamikaning I qonuni | `models.ts` | OpenStax *University Physics* 2-jild (2–3-boblar) |
+| Materiallar zichligi, sindirish ko‘rsatkichlari | `models.ts` | CRC Handbook of Chemistry and Physics |
+
+## Kimyo: real miqdorlar
+
+| Hisob | Fayl | Asos |
+|---|---|---|
+| Molyar hajm 24,47 L/mol (25 °C, 101,325 kPa), kalorimetriya ΔT = −ΔH·ξ/(m·c), pH (kuchli kislota/asos, sirka kislota Ka = 1,8·10⁻⁵) | `src/lib/lab/quantities.ts` | Ideal gaz qonuni; OpenStax *Chemistry 2e* 5- va 14-boblar |
+
+## Qo‘shimcha kutubxonalar
+
+| Kutubxona | Versiya | Litsenziya | Nima uchun |
+|---|---|---|---|
+| postprocessing | 6.39.6 | Zlib | Bloom, SMAA, tonal xaritalash |
+| @react-three/postprocessing | 3.2.2 | MIT | N8AO ambient occlusion, effektlar zanjiri |

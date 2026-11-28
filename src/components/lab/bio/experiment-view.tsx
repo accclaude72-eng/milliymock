@@ -26,7 +26,33 @@ export interface SavedExperiment {
 const STAGES = ["Kirish va maqsad", "Parametrlar", "Simulyatsiya", "Kuzatuvlar", "Xulosa va saqlash"];
 const fmtNum = (v: number, step: number) => (step < 1 ? v.toFixed(step < 0.1 ? 2 : 1) : String(Math.round(v))).replace(".", ",");
 
-export default function ExperimentView({ exp, q, dark, initial, onSave }: { exp: Experiment; q: QualityPreset; dark: boolean; initial?: SavedExperiment | null; onSave: (s: SavedExperiment) => void }) {
+export interface VizArgs {
+  result: ReturnType<Experiment["run"]>;
+  params: Record<string, number>;
+  clock: LabClock;
+  p: number;
+  t: number;
+}
+
+export default function ExperimentView({
+  exp,
+  q,
+  dark,
+  initial,
+  onSave,
+  renderViz,
+  realtime = false,
+}: {
+  exp: Experiment;
+  q: QualityPreset;
+  dark: boolean;
+  initial?: SavedExperiment | null;
+  onSave: (s: SavedExperiment) => void;
+  /** custom (e.g. 3D) visualisation; defaults to the 2D biology visuals */
+  renderViz?: (a: VizArgs) => React.ReactNode;
+  /** play back in real time: the clock runs for the simulated duration in seconds */
+  realtime?: boolean;
+}) {
   const [params, setParams] = useState<Record<string, number>>(() => initial?.params ?? defaults(exp));
   const [text, setText] = useState(() => initial?.text ?? exp.text?.value ?? "");
   const [notes, setNotes] = useState(initial?.notes ?? "");
@@ -41,6 +67,15 @@ export default function ExperimentView({ exp, q, dark, initial, onSave }: { exp:
   const [touched, setTouched] = useState(false);
   const [saved, setSaved] = useState(false);
   const result = useMemo(() => exp.run(params, text), [exp, params, text]);
+  const simDuration = (result.viz.duration as number | undefined) ?? exp.duration;
+  // real-time experiments: the playback lasts exactly as long as the simulated motion
+  useEffect(() => {
+    if (!realtime) return;
+    clock.rewind(Math.max(0.5, simDuration));
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- keep the UI clock in sync after a parameter change
+    setT(0);
+    setPlaying(false);
+  }, [realtime, simDuration, clock]);
 
   useEffect(() => {
     let raf = 0;
@@ -150,7 +185,7 @@ export default function ExperimentView({ exp, q, dark, initial, onSave }: { exp:
           {exp.id === "dna-structure" ? (
             seq.length ? <DnaScene seq={seq} comp={complement(seq)} q={q} dark={dark} spin={!playing} /> : <p className="grid h-full place-items-center text-sm text-muted">Ketma-ketlik kiriting (A, T, G, C).</p>
           ) : (
-            <ExperimentViz id={exp.id} result={result} params={params} p={p} t={t} duration={exp.duration} />
+            renderViz ? renderViz({ result, params, clock, p, t }) : <ExperimentViz id={exp.id} result={result} params={params} p={p} t={t} duration={exp.duration} />
           )}
           <span className="absolute top-2 left-2 rounded bg-black/55 px-2 py-0.5 text-[10px] text-white">Model asosidagi vizualizatsiya</span>
         </div>
@@ -214,7 +249,7 @@ export default function ExperimentView({ exp, q, dark, initial, onSave }: { exp:
                 <option value={2}>2×</option>
               </select>
               <span className="ml-auto font-mono text-xs text-muted">
-                {exp.timeUnit ? `${fmtNum(p * exp.duration, exp.duration <= 1 ? 0.01 : exp.duration < 20 ? 0.1 : 1)} / ${exp.duration} ${exp.timeUnit}` : ""}
+                {realtime ? `${fmtNum(t, 0.01)} / ${fmtNum(simDuration, 0.01)} s (real vaqt)` : exp.timeUnit ? `${fmtNum(p * exp.duration, exp.duration <= 1 ? 0.01 : exp.duration < 20 ? 0.1 : 1)} / ${exp.duration} ${exp.timeUnit}` : ""}
               </span>
             </div>
             <input

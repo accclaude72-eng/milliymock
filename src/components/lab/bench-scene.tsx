@@ -1,18 +1,21 @@
 "use client";
 
+import { LabEffects } from "./effects";
 /*
  * 3D chemistry bench. The experiment rig is a pure function of the simulation clock (clock.t), so
  * pausing, scrubbing and slow motion are exact and repeatable. Visual effects come only from the
  * analysis (substance data), never from random decoration.
  */
 
-import { useEffect, useMemo, useRef } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Environment, Lightformer, OrbitControls } from "@react-three/drei";
 import * as THREE from "three";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import type { Analysis, LabEffect, Species } from "@/lib/lab/analyze";
 import { BY_SYMBOL } from "@/lib/lab/elements";
+import { prettyFormula } from "@/lib/lab/formula";
+import { defaultAmount, fmtSig, type Amount, type QuantityResult } from "@/lib/lab/quantities";
 import {
   BeakerGlass,
   Burner,
@@ -44,11 +47,14 @@ import {
   WasteBin,
   type SceneCtx,
   Flame,
+  TextSprite,
 } from "./apparatus";
 import { clamp01, smoothstep, type LabClock, type QualityPreset } from "./lab-runtime";
 
 export interface BenchProps {
   analysis: Analysis | null;
+  qty?: QuantityResult | null;
+  amounts?: Record<string, Amount>;
   clock: LabClock;
   q: QualityPreset;
   selected: string | null;
@@ -62,13 +68,13 @@ export interface BenchProps {
 export default function BenchScene(props: BenchProps) {
   const ctx: SceneCtx = { q: props.q, selected: props.selected, select: props.select, offsets: props.offsets, reduced: props.reduced };
   return (
-    <Canvas
+    <Canvas flat={props.q.effects > 0}
       shadows={props.q.shadows}
       dpr={props.q.dpr}
       gl={{ antialias: props.q.antialias, preserveDrawingBuffer: true, powerPreference: "high-performance" }}
       camera={{ position: [0, 0.31, 0.6], fov: 40, near: 0.01, far: 20 }}
       onCreated={({ gl }) => {
-        gl.toneMapping = THREE.ACESFilmicToneMapping;
+        if (props.q.effects === 0) gl.toneMapping = THREE.ACESFilmicToneMapping;
         props.onCanvas?.(gl.domElement);
       }}
       onPointerMissed={() => props.select(null)}
@@ -76,11 +82,12 @@ export default function BenchScene(props: BenchProps) {
       <LabSceneContext.Provider value={ctx}>
         <Scene {...props} />
       </LabSceneContext.Provider>
+      <LabEffects q={props.q} aoRadius={0.05} />
     </Canvas>
   );
 }
 
-function Scene({ analysis, clock, q, resetSignal }: BenchProps) {
+function Scene({ analysis, clock, q, resetSignal, qty, amounts }: BenchProps) {
   const controls = useRef<OrbitControlsImpl>(null);
   const camera = useThree((s) => s.camera);
   const aspect = useThree((s) => s.size.width / Math.max(1, s.size.height));
@@ -165,7 +172,11 @@ function Scene({ analysis, clock, q, resetSignal }: BenchProps) {
         </Selectable>
       ))}
 
-      {analysis?.experiment && <Rig analysis={analysis} clock={clock} q={q} />}
+      {analysis?.experiment && (
+        <QtyContext.Provider value={{ qty: qty ?? null, amounts: amounts ?? {} }}>
+          <Rig analysis={analysis} clock={clock} q={q} />
+        </QtyContext.Provider>
+      )}
     </>
   );
 }
@@ -307,6 +318,11 @@ function SolutionRig({ analysis, clock, q }: { analysis: Analysis; clock: LabClo
   const solidMat = useRef<THREE.MeshStandardMaterial>(null);
   const thermo = useRef<THREE.Mesh>(null);
   const state = useRef({ level: 0, solidPos: new THREE.Vector3() });
+  const { qty } = useContext(QtyContext);
+  const qtyRef = useRef(qty);
+  useEffect(() => {
+    qtyRef.current = qty;
+  }, [qty]);
 
   const radius = (y: number) => (flask ? flaskRadiusAt(y) - 0.002 : 0.0335);
   const pptCount = ppt ? Math.round(160 * q.particles) : 0;
@@ -395,8 +411,10 @@ function SolutionRig({ analysis, clock, q }: { analysis: Analysis; clock: LabClo
       }
     }
     if (thermo.current) {
-      const d = temp ? temp.direction * Math.min(1, Math.abs(temp.dH) / 60) : 0;
-      const s = 0.42 + 0.28 * d * smoothstep(0, 0.7, rp);
+      // 0–100 °C scale; reading from the calorimetry calculation when available
+      const qq = qtyRef.current;
+      const T = qq && qq.tEnd != null ? qq.tStart + (qq.deltaT ?? 0) * smoothstep(0, 0.8, rp) : 25 + (temp ? temp.direction * Math.min(1, Math.abs(temp.dH) / 60) * 15 : 0) * smoothstep(0, 0.7, rp);
+      const s = Math.min(0.98, Math.max(0.02, T / 100));
       thermo.current.scale.y = s;
       thermo.current.position.y = 0.004 + (0.19 * s) / 2;
     }
@@ -483,6 +501,8 @@ function SolutionRig({ analysis, clock, q }: { analysis: Analysis; clock: LabClo
           <Thermometer columnRef={thermo} />
         </Selectable>
       )}
+
+      <SolutionOverlays analysis={analysis} clock={clock} q={q} mainY={0} addedPos={pourer} solidPos={solid} flask={flask} />
 
       {other && exp.setup !== "mix" && (
         <>
@@ -585,6 +605,7 @@ function HeatRig({ analysis, clock, q }: { analysis: Analysis; clock: LabClock; 
       <Selectable id="dish" position={[0.18, 0, 0.08]}>
         <EvaporatingDish fill={startColor} />
       </Selectable>
+      <HeatOverlays analysis={analysis} clock={clock} q={q} mouth={mouth} base={base} />
     </group>
   );
 }
@@ -632,6 +653,7 @@ function BurnRig({ analysis, clock, q }: { analysis: Analysis; clock: LabClock; 
             <Flame color={flame?.color ?? "#ffffff"} size={1.6} />
             <pointLight color="#ffffff" intensity={0.25} distance={0.6} />
           </group>
+          <BurnOverlays analysis={analysis} clock={clock} q={q} flameY={0.08} />
         </>
       ) : (
         <>
@@ -641,6 +663,7 @@ function BurnRig({ analysis, clock, q }: { analysis: Analysis; clock: LabClock; 
               <Flame color={flame?.color ?? "#4f8fff"} size={1.5} />
             </group>
           </Selectable>
+          <BurnOverlays analysis={analysis} clock={clock} q={q} flameY={0.13} />
           {water && (
             <>
               <Selectable id="stand" position={[0.08, 0, -0.04]}>
@@ -704,6 +727,230 @@ function ChamberRig({ analysis, clock, q }: { analysis: Analysis; clock: LabCloc
           />
         ))}
       </Chamber>
+      {analysis.species.map((s, i) => (
+        <FollowTag
+          key={`t${s.id}`}
+          accent={s.side === "product" && s.state === "g"}
+          text={`${s.coef > 1 ? s.coef : ""}${prettyFormula(s.formula.text)}${s.state === "g" ? " (gaz)" : ""}`}
+          clock={clock}
+          at={() => [((i % 3) - 1) * 0.09, 0.32 + Math.floor(i / 3) * 0.025, 0]}
+          visible={(t) => {
+            const rp = prog(analysis, "react", t);
+            return s.side === "reactant" ? rp < 0.3 : rp > 0.75;
+          }}
+        />
+      ))}
     </Selectable>
+  );
+}
+
+/* ---------- names, gas plumes and live readouts ---------- */
+
+const QtyContext = createContext<{ qty: QuantityResult | null; amounts: Record<string, Amount> }>({ qty: null, amounts: {} });
+
+const STATE_TXT: Record<string, string> = { aq: "eritma", s: "qattiq", l: "suyuq", g: "gaz" };
+
+/** Label text for a reagent while it is being added: formula, state and the real amount. */
+function useReagentLabel(sp: Species | undefined) {
+  const { amounts } = useContext(QtyContext);
+  if (!sp) return "";
+  const a = amounts[sp.id] ?? defaultAmount(sp);
+  const amount = a.kind === "solution" ? `${fmtSig(a.conc, 2)} M · ${fmtSig(a.volume, 3)} mL` : a.kind === "gas" ? `${fmtSig(a.volume, 2)} L` : a.kind === "liquid" ? `${fmtSig(a.volume, 3)} mL` : `${fmtSig(a.mass, 3)} g`;
+  return `${prettyFormula(sp.formula.text)} (${STATE_TXT[sp.state ?? "s"] ?? ""}) · ${amount}`;
+}
+
+/**
+ * A name tag that follows a point and is shown only while `visible(t)` is true. Every substance is
+ * labelled while it is being added, the labels disappear once the reagents are mixed, and released
+ * gases get their own tag.
+ */
+function FollowTag({ text, clock, at, visible, height = 0.016, accent }: { text: string; clock: LabClock; at: (t: number) => THREE.Vector3Tuple; visible: (t: number) => boolean; height?: number; accent?: boolean }) {
+  const ref = useRef<THREE.Sprite>(null);
+  useFrame(() => {
+    const sp = ref.current;
+    if (!sp) return;
+    const t = clock.t;
+    sp.visible = visible(t);
+    if (sp.visible) sp.position.set(...at(t));
+  });
+  if (!text) return null;
+  return <TextSprite spriteRef={ref} text={accent ? `↑ ${text}` : text} height={height} />;
+}
+
+/** A gas leaving the vessel as its own visible plume (tinted for coloured gases such as NO₂, Cl₂). */
+function GasPlume({ clock, analysis, origin, color, count, spread = 0.02 }: { clock: LabClock; analysis: Analysis; origin: THREE.Vector3; color: string; count: number; spread?: number }) {
+  return (
+    <Particles
+      count={count}
+      color={color}
+      size={0.006}
+      opacity={0.22}
+      update={(i, out) => {
+        const t = clock.t;
+        const rp = prog(analysis, "react", t);
+        const done = prog(analysis, "done", t);
+        const on = smoothstep(0.08, 0.25, rp) * (1 - 0.7 * done);
+        if (on <= 0.01 || rand(i, 7) > on) return 0;
+        const ph = (t * (0.18 + rand(i) * 0.15) + rand(i, 2)) % 1;
+        const swirl = Math.sin(t * 1.7 + i) * 0.01;
+        out.set(origin.x + (rand(i, 3) - 0.5) * spread * (1 + ph * 3) + swirl, origin.y + ph * 0.16, origin.z + (rand(i, 4) - 0.5) * spread * (1 + ph * 3));
+        return (0.6 + ph * 1.8) * on;
+      }}
+    />
+  );
+}
+
+/** Live numeric readout (temperature, pH) drawn as a sprite; re-rendered only when the shown value changes. */
+function Readout({ clock, analysis, position, value, format }: { clock: LabClock; analysis: Analysis; position: THREE.Vector3Tuple; value: (rp: number) => number; format: (v: number) => string }) {
+  const [shown, setShown] = useState(() => format(value(0)));
+  useFrame(() => {
+    const txt = format(value(prog(analysis, "react", clock.t)));
+    if (txt !== shown) setShown(txt);
+  });
+  return <TextSprite text={shown} position={position} height={0.014} mono />;
+}
+
+/** Labels, gas plumes and readouts for the solution rigs. */
+function SolutionOverlays({ analysis, clock, q, mainY, addedPos, solidPos, flask }: { analysis: Analysis; clock: LabClock; q: QualityPreset; mainY: number; addedPos: React.RefObject<THREE.Group | null>; solidPos: React.RefObject<THREE.Group | null>; flask: boolean }) {
+  const { qty } = useContext(QtyContext);
+  const exp = analysis.experiment!;
+  const R = analysis.species.filter((s) => s.side === "reactant");
+  const mix = exp.setup === "mix";
+  const solutionIdx = exp.vesselReagent ?? 0;
+  const inVessel = mix ? R[0] : undefined;
+  const poured = mix ? R[1] : R[solutionIdx];
+  const solid = mix ? undefined : R.find((_, i) => i !== solutionIdx);
+  const gases = analysis.species.filter((s) => s.side === "product" && s.state === "g");
+  const ppt = analysis.species.find((s) => s.side === "product" && s.state === "s" && s.sub && s.sub.cls !== "element-metal" && (s.sub.sol === "i" || s.sub.sol === "sl"));
+  const metal = analysis.species.find((s) => s.side === "product" && s.state === "s" && s.sub?.cls === "element-metal");
+  const [r0, r1] = exp.reaction;
+  const mixedAt = r0 + (r1 - r0) * 0.12;
+  const lblVessel = useReagentLabel(inVessel);
+  const lblPoured = useReagentLabel(poured);
+  const lblSolid = useReagentLabel(solid);
+  const top = flask ? 0.19 : 0.15;
+  const pos = useMemo(() => new THREE.Vector3(), []);
+  const gasLitres = (id: string) => qty?.products.find((p) => p.id === id)?.gasLitres ?? null;
+  const pptGrams = ppt ? qty?.products.find((p) => p.id === ppt.id)?.grams : undefined;
+  const tempFx = eff(analysis, "temperature");
+  const ph = qty?.pH && qty.pH.after !== null ? qty.pH : null;
+  return (
+    <>
+      {inVessel && <FollowTag text={lblVessel} clock={clock} at={() => [0, top, 0]} visible={(t) => t < mixedAt} />}
+      {poured && (
+        <FollowTag
+          text={lblPoured}
+          clock={clock}
+          at={() => {
+            const g = addedPos.current;
+            if (g) pos.copy(g.position);
+            return [pos.x, pos.y + 0.13, pos.z];
+          }}
+          visible={(t) => t < mixedAt}
+        />
+      )}
+      {solid && (
+        <FollowTag
+          text={lblSolid}
+          clock={clock}
+          at={() => {
+            const g = solidPos.current;
+            if (g) pos.copy(g.position);
+            return [pos.x, pos.y + 0.05, pos.z];
+          }}
+          visible={(t) => t < mixedAt}
+        />
+      )}
+      {gases.map((g, i) => {
+        const L = gasLitres(g.id);
+        return (
+          <group key={g.id}>
+            <GasPlume clock={clock} analysis={analysis} origin={new THREE.Vector3(0.006 * i, mainY + (flask ? 0.12 : 0.1), 0)} color={g.sub?.color.g ?? "#f2f6fa"} count={Math.round(36 * q.particles) + 8} />
+            <FollowTag
+              accent
+              text={`${prettyFormula(g.formula.text)} gazi${L ? ` · ${fmtSig(L, 2)} L` : ""}`}
+              clock={clock}
+              at={(t) => [0.05 + i * 0.02, mainY + (flask ? 0.24 : 0.21) + i * 0.03 + 0.02 * prog(analysis, "react", t), 0]}
+              visible={(t) => t >= r0 + (r1 - r0) * 0.1}
+            />
+          </group>
+        );
+      })}
+      {ppt && <FollowTag text={`${prettyFormula(ppt.formula.text)} ↓ cho‘kma${pptGrams ? ` · ${fmtSig(pptGrams, 2)} g` : ""}`} clock={clock} at={() => [0.06, 0.02, 0.03]} visible={(t) => t >= r0 + (r1 - r0) * 0.35} />}
+      {metal && <FollowTag text={`${prettyFormula(metal.formula.text)} qoplamasi`} clock={clock} at={() => [-0.06, 0.06, 0.03]} visible={(t) => t >= r0 + (r1 - r0) * 0.4} />}
+      {tempFx && qty && qty.tEnd !== null && (
+        <Readout clock={clock} analysis={analysis} position={[0.075, 0.13, -0.016]} value={(rp) => qty.tStart + (qty.deltaT ?? 0) * smoothstep(0, 0.8, rp)} format={(v) => `${v.toFixed(1).replace(".", ",")} °C`} />
+      )}
+      {ph && (
+        <Readout
+          clock={clock}
+          analysis={analysis}
+          position={[-0.075, 0.12, -0.02]}
+          value={(rp) => {
+            const before = ph.before[0]?.pH ?? 7;
+            return before + ((ph.after ?? before) - before) * smoothstep(0, 0.6, rp);
+          }}
+          format={(v) => `pH ${v.toFixed(1).replace(".", ",")}`}
+        />
+      )}
+    </>
+  );
+}
+
+function HeatOverlays({ analysis, clock, q, mouth, base }: { analysis: Analysis; clock: LabClock; q: QualityPreset; mouth: THREE.Vector3; base: THREE.Vector3 }) {
+  const { qty } = useContext(QtyContext);
+  const exp = analysis.experiment!;
+  const R = analysis.species.filter((s) => s.side === "reactant");
+  const lbl = useReagentLabel(R[0]);
+  const gases = analysis.species.filter((s) => s.side === "product" && s.state === "g");
+  const solids = analysis.species.filter((s) => s.side === "product" && s.state === "s");
+  const loadEnd = exp.steps.find((s) => s.id === "load")?.t1 ?? 0;
+  const [r0, r1] = exp.reaction;
+  return (
+    <>
+      <FollowTag text={lbl} clock={clock} at={(t) => (t < loadEnd ? [0.18, 0.06, 0.08] : [base.x + 0.05, base.y + 0.02, base.z + 0.02])} visible={(t) => t < r0 + (r1 - r0) * 0.15} />
+      {gases.map((g, i) => {
+        const L = qty?.products.find((p) => p.id === g.id)?.gasLitres;
+        return (
+          <group key={g.id}>
+            <GasPlume clock={clock} analysis={analysis} origin={mouth} color={g.sub?.color.g ?? "#f2f6fa"} count={Math.round(30 * q.particles) + 6} />
+            <FollowTag accent text={`${prettyFormula(g.formula.text)} gazi${L ? ` · ${fmtSig(L, 2)} L` : ""}`} clock={clock} at={() => [mouth.x + 0.04, mouth.y + 0.12 + i * 0.03, mouth.z]} visible={(t) => t > r0 + (r1 - r0) * 0.15} />
+          </group>
+        );
+      })}
+      {solids.map((p, i) => (
+        <FollowTag key={p.id} text={`${prettyFormula(p.formula.text)} (qattiq qoldiq)`} clock={clock} at={() => [base.x - 0.06, base.y - 0.03 - i * 0.025, base.z + 0.03]} visible={(t) => t > r0 + (r1 - r0) * 0.7} />
+      ))}
+    </>
+  );
+}
+
+function BurnOverlays({ analysis, clock, q, flameY }: { analysis: Analysis; clock: LabClock; q: QualityPreset; flameY: number }) {
+  const { qty } = useContext(QtyContext);
+  const exp = analysis.experiment!;
+  const R = analysis.species.filter((s) => s.side === "reactant");
+  const fuel = R.find((s) => s.formula.text !== "O2");
+  const o2 = R.find((s) => s.formula.text === "O2");
+  const lblFuel = useReagentLabel(fuel);
+  const gases = analysis.species.filter((s) => s.side === "product" && s.state === "g");
+  const others = analysis.species.filter((s) => s.side === "product" && s.state !== "g");
+  const [r0, r1] = exp.reaction;
+  return (
+    <>
+      <FollowTag text={lblFuel} clock={clock} at={() => [0.07, flameY - 0.04, 0.04]} visible={(t) => t < r0 + (r1 - r0) * 0.1} />
+      {o2 && <FollowTag text="O₂ (havodan)" clock={clock} at={() => [-0.07, flameY + 0.03, 0.03]} visible={(t) => t < r0 + (r1 - r0) * 0.1} />}
+      {gases.map((g, i) => {
+        const L = qty?.products.find((p) => p.id === g.id)?.gasLitres;
+        return (
+          <group key={g.id}>
+            <GasPlume clock={clock} analysis={analysis} origin={new THREE.Vector3(0, flameY + 0.06, 0)} color={g.sub?.color.g ?? "#eef3f7"} count={Math.round(30 * q.particles) + 6} spread={0.03} />
+            <FollowTag accent text={`${prettyFormula(g.formula.text)} gazi${L ? ` · ${fmtSig(L, 2)} L` : ""}`} clock={clock} at={() => [0.06 + i * 0.01, flameY + 0.18 + i * 0.03, 0]} visible={(t) => t > r0 + (r1 - r0) * 0.15} />
+          </group>
+        );
+      })}
+      {others.map((p, i) => (
+        <FollowTag key={p.id} text={`${prettyFormula(p.formula.text)}${p.formula.text === "H2O" ? " (bug‘ → tomchilar)" : " (qoldiq)"}`} clock={clock} at={() => [-0.07, flameY + 0.12 - i * 0.03, 0.02]} visible={(t) => t > r0 + (r1 - r0) * 0.5} />
+      ))}
+    </>
   );
 }

@@ -7,7 +7,8 @@
 
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { computeQuantities, type Amount } from "@/lib/lab/quantities";
 import { analyzeEquation, EXAMPLES, FIDELITY_UZ, type Analysis } from "@/lib/lab/analyze";
 import { equationText } from "@/lib/lab/equation";
 import type { Substance } from "@/lib/lab/compounds";
@@ -69,6 +70,8 @@ export default function ChemLab() {
     c.rewind(duration);
     return c;
   });
+  const [amounts, setAmounts] = useState<Record<string, Amount>>({});
+  const qty = useMemo(() => (analysis ? computeQuantities(analysis, amounts) : null), [analysis, amounts]);
   const [undo, setUndo] = useState<{ stack: string[]; i: number }>({ stack: [INITIAL], i: 0 });
   const [uiT, setUiT] = useState(0);
   const [playing, setPlaying] = useState(false);
@@ -149,6 +152,7 @@ export default function ChemLab() {
   const run = (text: string, balanced = false, record = true) => {
       const a = analyzeEquation(text, { useBalanced: balanced });
       setAnalysis(a);
+      setAmounts({});
       clock.rewind(a.experiment?.duration ?? 10);
       setDuration(clock.duration);
       setPlaying(false);
@@ -274,6 +278,8 @@ export default function ChemLab() {
       {supported ? (
         <BenchScene
           analysis={ok ? analysis : null}
+          qty={ok ? qty : null}
+          amounts={amounts}
           clock={clock}
           q={q}
           selected={selected}
@@ -637,7 +643,7 @@ export default function ChemLab() {
               ["safety", "Xavfsizlik"],
             ]}
           />
-          {analysis && rightTab === "results" && (analysis.status === "ok" ? <ResultsPanel key={analysis.input + analysis.fidelity} a={analysis} /> : <p className="p-4 text-sm text-muted">{analysis.message}</p>)}
+          {analysis && rightTab === "results" && (analysis.status === "ok" ? <ResultsPanel key={analysis.input + analysis.fidelity} a={analysis} amounts={amounts} setAmounts={setAmounts} qty={qty} /> : <p className="p-4 text-sm text-muted">{analysis.message}</p>)}
           {analysis && rightTab === "explain" && (analysis.status === "ok" ? <ExplainPanel a={analysis} /> : <p className="p-4 text-sm text-muted">Avval tenglamani to‘g‘rilang.</p>)}
           {rightTab === "inspect" &&
             (selected ? (

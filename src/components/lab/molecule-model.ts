@@ -85,12 +85,22 @@ export function buildReactionModel(analysis: Analysis): ReactionModel {
       if (s.side === side) for (let c = 0; c < copies[si]; c++) inst.push({ si, copy: c });
     });
     const cell = Math.max(...inst.map(({ si }) => radiusOf(mols[si]))) * 2 + 0.9;
-    const cols = inst.length <= 4 ? inst.length : Math.ceil(Math.sqrt(inst.length * 1.6));
-    const rows = Math.ceil(inst.length / cols);
-    extent = Math.max(extent, (cols * cell) / 2, (rows * cell) / 2);
+    // released gases are laid out as a separate group above the rest (they leave the mixture)
+    const isGas = (si: number) => side === "product" && species[si].state === "g" && inst.some((x) => species[x.si].state !== "g");
+    const groupsOf = [inst.filter((x) => !isGas(x.si)), inst.filter((x) => isGas(x.si))];
+    const place = new Map<string, [number, number]>();
+    let lowerRows = 0;
+    groupsOf.forEach((g, gi) => {
+      if (!g.length) return;
+      const cols = g.length <= 4 ? g.length : Math.ceil(Math.sqrt(g.length * 1.6));
+      const rows = Math.ceil(g.length / cols);
+      extent = Math.max(extent, (cols * cell) / 2, (rows * cell) / 2 + (gi ? lowerRows * cell : 0));
+      if (gi === 0) lowerRows = rows;
+      const lift = gi ? ((lowerRows + rows) / 2) * cell + 1.4 : 0;
+      g.forEach((x, k) => place.set(`${x.si}|${x.copy}`, [((k % cols) - (cols - 1) / 2) * cell, -(Math.floor(k / cols) - (rows - 1) / 2) * cell + lift]));
+    });
     inst.forEach(({ si, copy }, k) => {
-      const cx = ((k % cols) - (cols - 1) / 2) * cell;
-      const cy = -(Math.floor(k / cols) - (rows - 1) / 2) * cell;
+      const [cx, cy] = place.get(`${si}|${copy}`)!;
       const cz = ((k * 7) % 3) * 0.25 - 0.25;
       const m = mols[si];
       const ids: number[] = [];

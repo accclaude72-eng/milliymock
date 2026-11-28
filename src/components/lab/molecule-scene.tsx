@@ -1,5 +1,6 @@
 "use client";
 
+import { LabEffects } from "./effects";
 /*
  * Molecular viewer + reaction animation. All atoms are one InstancedMesh and all bonds another, so
  * even large equations stay at two draw calls. Positions are a pure function of the clock.
@@ -43,7 +44,7 @@ export default function MoleculeScene(props: MoleculeProps) {
   const model = useMemo(() => buildReactionModel(props.analysis), [props.analysis]);
   const dist = model.extent * 1.9 + 3;
   return (
-    <Canvas
+    <Canvas flat={props.q.effects > 0}
       dpr={props.q.dpr}
       gl={{ antialias: props.q.antialias, preserveDrawingBuffer: true }}
       camera={{ position: [0, 0, dist], fov: 40, near: 0.1, far: 500 }}
@@ -55,6 +56,7 @@ export default function MoleculeScene(props: MoleculeProps) {
       <directionalLight position={[5, 8, 10]} intensity={1.6} />
       <directionalLight position={[-6, -3, 4]} intensity={0.5} color="#9ec5ff" />
       <Atoms {...props} model={model} dist={dist} />
+      <LabEffects q={props.q} aoRadius={1.2} dark={props.dark} />
     </Canvas>
   );
 }
@@ -192,7 +194,7 @@ function Atoms({ analysis, clock, q, mode, resetSignal, onPick, picked, model, d
         <meshBasicMaterial color="#ffb020" transparent opacity={0.35} depthWrite={false} />
       </mesh>
       {model.molecules.map((m, i) => (
-        <LabelSlot key={i} side={m.side} phase={phaseRef} text={prettyFormula(analysis.species[m.species].formula.text)} position={[m.center[0], m.center[1] - m.radius - 0.45, m.center[2] + 0.5]} />
+        <LabelSlot key={i} side={m.side} phase={phaseRef} text={prettyFormula(analysis.species[m.species].formula.text) + (m.side === "product" && analysis.species[m.species].state === "g" ? " ↑ gaz" : "")} position={[m.center[0], m.center[1] - m.radius - 0.45, m.center[2] + 0.5]} />
       ))}
     </>
   );
