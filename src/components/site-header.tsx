@@ -13,6 +13,7 @@ const NAV = [
   { href: "/fanlar", label: "Fanlar" },
   { href: "/challenge", label: "Challenge ⚡" },
   { href: "/battle", label: "Battle ⚔" },
+  { href: "/lab", label: "Laboratoriya 🧪" },
   { href: "/reyting", label: "Reyting" },
   { href: "/#jarayon", label: "Qanday ishlaydi" },
   { href: "/#savollar", label: "Savollar" },

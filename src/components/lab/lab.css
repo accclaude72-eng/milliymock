@@ -1,0 +1,34 @@
+/* Optional dark "research software" theme for the virtual laboratory (scoped to the workspace). */
+.lab-root {
+  background: var(--color-paper);
+}
+.lab-dark {
+  --color-paper: #0a101d;
+  --color-paper-2: #0f182b;
+  --color-card: #111b30;
+  --color-ink: #e5edf8;
+  --color-ink-2: #b8c4d6;
+  --color-muted: #8494ad;
+  --color-hair: #22314f;
+  --color-hair-2: #2c3d60;
+  --color-accent: #38bdf8;
+  --color-accent-soft: #0c2b44;
+  --color-accent-ink: #04121e;
+  --color-ok: #34d399;
+  --color-ok-soft: #0b2e24;
+  --color-warn: #fbbf24;
+  --color-warn-soft: #33270b;
+  --color-info: #a78bfa;
+  --color-info-soft: #221a3d;
+  color-scheme: dark;
+  background: radial-gradient(1200px 500px at 50% -10%, #12305255, transparent 70%), var(--color-paper);
+  color: var(--color-ink);
+}
+.lab-dark .field {
+  background: #0c1528;
+  color: var(--color-ink);
+}
+.lab-dark aside,
+.lab-dark .bg-card {
+  backdrop-filter: blur(6px);
+}
