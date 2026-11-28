@@ -37,3 +37,19 @@ Hujjatlar: https://threejs.org/docs/, https://r3f.docs.pmnd.rs/
 ## 3D modellar va rasmlar
 
 Tashqi 3D model, tekstura yoki rasm **ishlatilmagan**. Barcha jihozlar (stakan, kolba, probirka, shtativ, gorelka, tarozi, javon va boshqalar) kod ichida protsedurali geometriya (`LatheGeometry`, `CylinderGeometry` va h.k.) bilan yaratilgan: `src/components/lab/apparatus.tsx`. Yorliq va displey yozuvlari brauzerda `canvas` orqali chiziladi. Shuning uchun atribusiya talab qilinadigan uchinchi tomon aktivlari yo‘q.
+
+## Biologiya laboratoriyasi
+
+| Ma’lumot / model | Fayl | Manba |
+|---|---|---|
+| Hujayra tuzilmalari, vazifalari | `src/lib/lab/bio/cells.ts` | OpenStax *Biology 2e* (CC BY 4.0), 4-bob |
+| Inson anatomiyasi, a’zolar haqida faktlar, bosh miya qismlari | `src/lib/lab/bio/anatomy.ts` | OpenStax *Anatomy and Physiology 2e* (CC BY 4.0) |
+| Mikroskop optikasi: ko‘rish maydoni (FN 18 mm), Abbe ajrata olish chegarasi d = λ/(2NA), fokus chuqurligi | `src/lib/lab/bio/microscope.ts` | Standart yorug‘lik mikroskopiyasi formulalari |
+| Osmos (Boyl–Vant-Goff), diffuziya (Fik, Stoks–Eynshteyn; glyukoza D ≈ 6,7·10⁻¹⁰ m²/s), suv qovushqoqligi (Vogel tenglamasi) | `src/lib/lab/bio/experiments.ts` | OpenStax *Biology 2e*, 5-bob; CRC Handbook |
+| Fotosintez (Blekman cheklovchi omillar), nafas olish, fermentlar (Mikaelis–Menten) | `experiments.ts` | OpenStax *Biology 2e*, 6–8-boblar |
+| Mitoz va meyoz bosqichlari, DNK miqdori | `experiments.ts` | OpenStax *Biology 2e*, 10–11-boblar |
+| DNK geometriyasi (0,34 nm, ≈ 10,5 juft/o‘ram), Chargaff qoidasi, Meselson–Stal tajribasi | `src/lib/lab/bio/dna.ts` | OpenStax *Biology 2e*, 14-bob; Meselson & Stahl, PNAS 1958 |
+| Tabiiy tanlanish (Xardi–Vaynberg, tanlanish koeffitsiyenti) | `experiments.ts` | OpenStax *Biology 2e*, 19-bob |
+| Yurakning daqiqalik hajmi | `experiments.ts` | OpenStax *Anatomy and Physiology 2e*, 19-bob |
+
+Barcha biologik 3D modellar (hujayralar, mikroskop, tana, miya, DNK) va mikroskop preparatlari kodda protsedurali chizilgan **sxematik o‘quv illyustratsiyalari**: tashqi rasm yoki model fayllari ishlatilmagan, ular haqiqiy mikrofotografiya yoki anatomik skan emas. Tajribalardagi raqamlar soddalashtirilgan model hisobidir, o‘lchov natijasi emas.

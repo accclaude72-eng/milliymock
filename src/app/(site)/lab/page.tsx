@@ -2,10 +2,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ALL_PROFILES } from "@/lib/lab/analyze";
 import { SUBSTANCES } from "@/lib/lab/compounds";
+import { EXPERIMENTS } from "@/lib/lab/bio/experiments";
 
 export const metadata: Metadata = {
   title: "Virtual laboratoriya",
-  description: "Milliy Mock virtual ilmiy laboratoriyasi: 3D kimyo laboratoriyasi, tenglamalar tahlili va molekulyar simulyatsiya.",
+  description: "Milliy Mock virtual ilmiy laboratoriyasi: 3D kimyo va biologiya laboratoriyalari, tenglamalar tahlili, mikroskop, anatomiya va tajribalar.",
 };
 
 const FEATURES = [
@@ -40,16 +41,17 @@ export default function LabHome() {
           </p>
           <span className="mt-4 inline-block font-semibold text-accent group-hover:underline">Laboratoriyaga kirish →</span>
         </Link>
-        <div className="rounded-2xl border border-dashed border-hair bg-paper-2 p-6" aria-disabled="true">
+        <Link href="/lab/biologiya" className="group rounded-2xl border border-hair bg-card p-6 transition hover:-translate-y-0.5 hover:shadow-lg">
           <div className="flex items-center justify-between">
-            <span className="text-4xl opacity-60" aria-hidden>
+            <span className="text-4xl" aria-hidden>
               🧬
             </span>
-            <span className="chip">Keyingi bosqichda</span>
+            <span className="chip chip-ok">Ishlaydi</span>
           </div>
-          <h2 className="display mt-4 text-3xl text-ink-2">Biologiya laboratoriyasi</h2>
-          <p className="mt-2 text-sm text-muted">3D hujayra, virtual mikroskop, inson anatomiyasi va biologik tajribalar. Hozircha tayyorlanmoqda.</p>
-        </div>
+          <h2 className="display mt-4 text-3xl">Biologiya laboratoriyasi</h2>
+          <p className="mt-2 text-sm text-ink-2">3D hujayralar, virtual mikroskop, inson anatomiyasi va bosh miya, {EXPERIMENTS.length} ta interaktiv tajriba grafiklar bilan.</p>
+          <span className="mt-4 inline-block font-semibold text-accent group-hover:underline">Laboratoriyaga kirish →</span>
+        </Link>
       </div>
 
       <div className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
