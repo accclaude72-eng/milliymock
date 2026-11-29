@@ -2,10 +2,10 @@ import Link from "next/link";
 import { SheetPreview } from "@/components/landing/sheet-preview";
 import { SubjectsGrid } from "@/components/landing/subjects-grid";
 import { TaskTypes } from "@/components/landing/task-types";
-import { FloatingGlyphs } from "@/components/art/floating-glyphs";
 import { SubjectArt } from "@/components/art/subject-art";
-import { CountUp, Reveal } from "@/components/reveal";
+import { Reveal } from "@/components/reveal";
 import { SectionHead } from "@/components/ui";
+import { LabsSection, ScienceHero, StudioSection, ToolsSection } from "@/components/landing/science";
 import { DEFAULT_GRADE_BOUNDARIES } from "@/lib/formats";
 
 const STEPS = [
@@ -43,70 +43,7 @@ const FAQ: [string, React.ReactNode][] = [
 export default function Home() {
   return (
     <>
-      {/* ------------------------------------------------------------ HERO */}
-      <section className="relative overflow-hidden border-b-[1.5px] border-ink">
-        <div className="graph-paper pointer-events-none absolute inset-0 opacity-60 [mask-image:linear-gradient(to_bottom,black,transparent_85%)]" aria-hidden />
-        <FloatingGlyphs />
-        <div className="relative mx-auto grid max-w-7xl gap-12 px-4 pb-16 pt-12 sm:px-6 lg:grid-cols-[1.08fr_1fr] lg:gap-14 lg:pb-24 lg:pt-20">
-          <div className="animate-rise">
-            <p className="eyebrow flex flex-wrap items-center gap-x-3 gap-y-1">
-              <span className="inline-flex items-center gap-1.5 text-accent">
-                <span className="h-2 w-2 rounded-full bg-accent" /> Mustaqil mock-imtihon platformasi
-              </span>
-              <span>Biologiya · Kimyo · Matematika · Fizika · Multilevel (English)</span>
-            </p>
-            <h1 className="display mt-6 text-[2.9rem] sm:text-6xl xl:text-[5.1rem]">
-              Milliy sertifikatga <em className="text-accent">haqiqiy</em> imtihon formatida tayyorlaning
-            </h1>
-            <p className="mt-6 max-w-xl text-lg leading-relaxed text-ink-2">
-              Milliy sertifikat formatidagi testlar va Multilevel (CEFR) ingliz tili mock-imtihonlari: server vaqti bilan ishlaydigan taymer,
-              avtomatik tekshiruv va Writing ishlarini ekspert baholashi — bitta jiddiy platformada.
-            </p>
-            <div className="mt-8 flex flex-wrap gap-3">
-              <Link href="/imtihonlar" className="btn btn-primary !min-h-12 !px-6 !text-base">
-                Mock imtihonni boshlash →
-              </Link>
-              <Link href="/fanlar" className="btn !min-h-12 !px-6 !text-base">
-                Fanlarni ko‘rish
-              </Link>
-              <Link href="/intro" className="btn btn-ghost !min-h-12 !px-4 !text-base">
-                ✦ Tanishuv
-              </Link>
-            </div>
-            <dl className="mt-12 grid max-w-xl grid-cols-2 border-t-[1.5px] border-ink sm:grid-cols-4">
-              {(
-                [
-                  [[40], "topshiriq", "Biologiya, kimyo"],
-                  [[100], "daqiqa", "bitta bosqich"],
-                  [[45], "topshiriq", "Matematika, fizika"],
-                  [[150], "daqiqa", "bitta bosqich"],
-                ] as [number[], string, string][]
-              ).map(([v, u, s]) => (
-                <div key={s} className="border-b border-hair py-4 pr-3 sm:border-b-0">
-                  <dt className="sr-only">{s}</dt>
-                  <dd>
-                    <span className="num text-2xl font-semibold">
-                      {v.map((n, i) => (
-                        <span key={i}>
-                          {i > 0 && "+"}
-                          <CountUp to={n} />
-                        </span>
-                      ))}
-                    </span>{" "}
-                    <span className="text-sm text-muted">{u}</span>
-                    <span className="mt-0.5 block font-mono text-[0.68rem] uppercase tracking-wider text-muted">{s}</span>
-                  </dd>
-                </div>
-              ))}
-            </dl>
-          </div>
-          <div className="animate-rise [animation-delay:120ms] lg:pt-6">
-            <div className="float-y" style={{ animationDuration: "8s" }}>
-              <SheetPreview />
-            </div>
-          </div>
-        </div>
-      </section>
+      <ScienceHero />
 
       {/* ------------------------------------------------------------ RIBBON */}
       <div className="border-b-[1.5px] border-ink bg-ink text-paper">
@@ -127,6 +64,9 @@ export default function Home() {
         </div>
       </div>
 
+      <LabsSection />
+      <StudioSection />
+
       {/* ------------------------------------------------------------ SUBJECTS */}
       <section id="fanlar" className="mx-auto max-w-7xl scroll-mt-20 px-4 py-20 sm:px-6">
         <Reveal>
@@ -138,6 +78,25 @@ export default function Home() {
         <div className="mt-10">
           <SubjectsGrid />
         </div>
+      </section>
+
+      {/* ------------------------------------------------------------ EXAM INTERFACE */}
+      <section className="mx-auto grid max-w-7xl gap-10 px-4 pb-20 sm:px-6 lg:grid-cols-[1fr_1.1fr] lg:items-center">
+        <Reveal>
+          <p className="eyebrow mb-3">Imtihon interfeysi</p>
+          <h2 className="display text-4xl sm:text-5xl">Kitobcha chapda, javoblar varaqasi o‘ngda</h2>
+          <ul className="mt-6 space-y-2 text-ink-2">
+            <li>● Vaqt server soati bo‘yicha — sahifani yangilash taymerni to‘xtatmaydi</li>
+            <li>● Javoblar avtomatik saqlanadi, internet uzilsa navbatga yoziladi</li>
+            <li>● Telefon va planshetga moslashgan navigator</li>
+          </ul>
+          <Link href="/imtihonlar" className="btn btn-primary mt-7">
+            Imtihonni boshlash →
+          </Link>
+        </Reveal>
+        <Reveal delay={100}>
+          <SheetPreview />
+        </Reveal>
       </section>
 
       {/* ------------------------------------------------------------ TASK TYPES */}
@@ -308,6 +267,8 @@ export default function Home() {
       </section>
 
       {/* ------------------------------------------------------------ FAQ */}
+      <ToolsSection />
+
       <section id="savollar" className="scroll-mt-20 border-t-[1.5px] border-ink bg-paper-2/60">
         <div className="mx-auto grid max-w-7xl gap-10 px-4 py-20 sm:px-6 lg:grid-cols-[1fr_1.6fr]">
           <div>

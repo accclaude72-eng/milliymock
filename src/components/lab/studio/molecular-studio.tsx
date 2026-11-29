@@ -68,8 +68,8 @@ const write = (k: string, v: unknown) => {
   }
 };
 
-export default function MolecularStudio() {
-  const [mol, setMol] = useState<SMol>(() => fromSmiles("CCO"));
+export default function MolecularStudio({ seed, embedded = false }: { seed?: { mol: SMol; name: string }; embedded?: boolean }) {
+  const [mol, setMol] = useState<SMol>(() => seed?.mol ?? fromSmiles("CCO"));
   const [history, setHistory] = useState<{ past: SMol[]; future: SMol[] }>({ past: [], future: [] });
   const [tool, setTool] = useState<Tool>("atom");
   const [element, setElement] = useState("C");
@@ -77,10 +77,10 @@ export default function MolecularStudio() {
   const [selected, setSelected] = useState<number[]>([]);
   const [view, setView] = useState<StudioView | "2d">("ball");
   const [labels, setLabels] = useState(false);
-  const [smiles, setSmiles] = useState("CCO");
+  const [smiles, setSmiles] = useState(seed ? "" : "CCO");
   const [formulaQuery, setFormulaQuery] = useState("");
   const [msg, setMsg] = useState<{ tone: "ok" | "err"; text: string } | null>(null);
-  const [name, setName] = useState("Etanol");
+  const [name, setName] = useState(seed?.name ?? "Etanol");
   const [compare, setCompare] = useState<SMol | null>(null);
   const [compareName, setCompareName] = useState("");
   const [projects, setProjects] = useState<{ name: string; smiles: string; at: number }[]>([]);
@@ -216,10 +216,14 @@ export default function MolecularStudio() {
   return (
     <div className={cx("lab-root text-ink", dark && "lab-dark")}>
       <div className="flex flex-wrap items-center gap-2 border-b border-hair bg-card px-3 py-2">
-        <Link href="/lab" className="text-sm font-bold">
-          Milliy Mock <span className="text-muted">·</span> <span className="text-accent">ATLAS LAB</span>
-        </Link>
-        <span className="chip chip-info">Molecular Studio</span>
+        {!embedded && (
+          <>
+            <Link href="/lab" className="text-sm font-bold">
+              Milliy Mock <span className="text-muted">·</span> <span className="text-accent">ATLAS LAB</span>
+            </Link>
+            <span className="chip chip-info">Molecular Studio</span>
+          </>
+        )}
         <input className="field !w-44 !py-1 text-sm" value={name} onChange={(e) => setName(e.target.value)} aria-label="Loyiha nomi" />
         <div className="ml-auto flex flex-wrap items-center gap-1">
           <button className="btn btn-ghost btn-sm" onClick={undo} disabled={!history.past.length} title="Bekor qilish">

@@ -88,3 +88,16 @@ Ribosoma, splaysosoma, Cas9 va boshqa yirik komplekslar — sxematik modellar (a
 |---|---|---|---|
 | postprocessing | 6.39.6 | Zlib | Bloom, SMAA, tonal xaritalash |
 | @react-three/postprocessing | 3.2.2 | MIT | N8AO ambient occlusion, effektlar zanjiri |
+| 3dmol | 2.5.5 | BSD-3-Clause | Molekulyar sirtlar (VDW, SAS, SES) va oqsil/nuklein kislota cartoon ko‘rinishi. Rego & Koes, *Bioinformatics* 31 (2015) 1322, doi:10.1093/bioinformatics/btu829 |
+| three-mesh-bvh | 0.9.18 | MIT | BVH asosida tezlashtirilgan raycast — minglab atomli tuzilmalarda atom/bog‘ni bosish |
+
+## Molecular Studio: ma’lumot manbalari
+
+| Ma’lumot | Manba | Hujjat |
+|---|---|---|
+| Modda identifikatsiyasi (nom, CAS, SMILES, InChI, InChIKey, formula, CID), xossalar, 2D/3D yozuvlar | PubChem PUG REST (NCBI, NIH) | https://pubchem.ncbi.nlm.nih.gov/docs/pug-rest |
+| 3D konformerlar | PubChem3D (OpenEye OMEGA + MMFF94s) | Bolton va b., *J. Cheminform.* 3 (2011) 32 |
+| Imlo takliflari | PubChem autocomplete | https://pubchem.ncbi.nlm.nih.gov/docs/autocomplete |
+| Makromolekulalar: qidiruv, metama’lumot, PDB fayllar | RCSB PDB Search API, Data API (GraphQL), files.rcsb.org | https://search.rcsb.org, https://data.rcsb.org |
+| Namunaviy PDB yozuvlari | 2DN2 (Park va b., 2006), 4HHB (Fermi & Perutz, 1984), 1BNA (Drew va b., 1981), 1EHZ, 4INS, 1MBN, 1LYZ, 1EMA, 1CRN | Har biri RCSB sahifasiga havola bilan ko‘rsatiladi |
+| CPK ranglari, kovalent va van-der-Vaals radiuslari | `src/lib/lab/elements.ts` (Jmol ranglari, Alvarez 2008 / Bondi 1964) | — |

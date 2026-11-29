@@ -2,7 +2,7 @@
  * Site-wide design themes. The admin picks one in /admin/dizayn; it is applied as
  * <html data-theme="…"> and styled in src/app/themes.css. "default" is the original paper design.
  */
-export const THEME_IDS = ["default", "aurora", "samarqand", "minimal", "terminal", "konfet", "okean", "brutal", "sahro", "kiber", "bahor"] as const;
+export const THEME_IDS = ["default", "aurora", "samarqand", "minimal", "terminal", "konfet", "okean", "brutal", "sahro", "kiber", "bahor", "atlas"] as const;
 export type ThemeId = (typeof THEME_IDS)[number];
 
 export interface ThemeInfo {
@@ -128,6 +128,16 @@ export const THEMES: ThemeInfo[] = [
     swatch: ["#effaf3", "#ffffff", "#123524", "#1f9d61", "#ff8fab"],
     themeColor: "#effaf3",
     fonts: "DM Serif Display · Outfit",
+  },
+  {
+    id: "atlas",
+    name: "ATLAS",
+    tagline: "Ilmiy laboratoriya uslubi",
+    description: "Chinni-oq fon, to‘q dengiz-ko‘k matn, bitta aniq firuza urg‘u va nozik molekulyar (olti burchakli) panjara. Animatsiyali bezaksiz, ilmiy dasturiy ta’minotdek toza.",
+    dark: false,
+    swatch: ["#f5f7f9", "#ffffff", "#0e1a2b", "#08788a", "#2453c9"],
+    themeColor: "#f5f7f9",
+    fonts: "Space Grotesk · Manrope · JetBrains Mono",
   },
 ];
 

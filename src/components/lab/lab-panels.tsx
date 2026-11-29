@@ -10,7 +10,8 @@ import { pubchemUrl, SOURCES } from "@/lib/lab/sources";
 import { GEOMETRY_UZ, buildMolecule } from "@/lib/lab/molecule";
 import { cx } from "@/lib/format-utils";
 import { EquationView, F, StructuralFormula } from "./formula-text";
-import { APPARATUS_BY_ID } from "./catalog";
+import { curve, MODEL_UZ, TEXTURE_UZ, type ReactionDynamics } from "@/lib/lab/dynamics";
+import { APPARATUS_BY_ID, CATEGORY_UZ as APPARATUS_CATEGORY_UZ, isFixed } from "./catalog";
 import type { PickedAtom } from "./molecule-scene";
 
 const STATE_UZ: Record<string, string> = { s: "qattiq", l: "suyuq", g: "gaz", aq: "eritma" };
@@ -287,6 +288,7 @@ export function ExplainPanel({ a }: { a: Analysis }) {
           <p className="text-sm leading-relaxed">{text}</p>
         </Section>
       ))}
+      {a.experiment && <DynamicsSection d={a.experiment.dynamics} />}
       <Section title="Kuzatiladigan o‘zgarishlar">
         <ul className="list-disc space-y-1 pl-4 text-sm">
           {a.observations.map((o) => (
@@ -447,17 +449,114 @@ export function AtomCard({ atom, a }: { atom: PickedAtom; a: Analysis }) {
   );
 }
 
+/** How this reaction unfolds: kinetic model, real duration, extent/rate curve, visual signature. */
+function DynamicsSection({ d }: { d: ReactionDynamics }) {
+  const pts = curve(d, 60);
+  const W = 260;
+  const H = 70;
+  const path = (k: 1 | 2) => pts.map(([u, xi, r], i) => `${i ? "L" : "M"}${(u * W).toFixed(1)},${(H - (k === 1 ? xi : r) * (H - 6) - 3).toFixed(1)}`).join(" ");
+  const m = MODEL_UZ[d.model];
+  return (
+    <Section title="Reaksiya dinamikasi">
+      <div className="flex flex-wrap items-center gap-1.5">
+        <span className="chip chip-info">{m.label}</span>
+        <span className={cx("chip", d.source === "curated" ? "chip-ok" : "chip-warn")}>{d.source === "curated" ? "Shu reaksiya uchun profil" : "Qoidalar asosida chiqarilgan"}</span>
+      </div>
+      <p className="mt-2 text-sm">{d.signature}</p>
+      <svg viewBox={`0 0 ${W} ${H}`} className="mt-2 w-full" role="img" aria-label="Reaksiya darajasi va tezligi vaqt bo‘yicha">
+        <rect x={0} y={0} width={W} height={H} rx={6} className="fill-paper-2" />
+        <path d={path(2)} fill="none" stroke="#f59e0b" strokeWidth={1.6} strokeDasharray="4 3" />
+        <path d={path(1)} fill="none" stroke="#2563eb" strokeWidth={2.2} />
+      </svg>
+      <p className="mt-1 flex gap-3 text-[11px] text-muted">
+        <span><span className="text-[#2563eb]">━</span> reaksiya darajasi ξ</span>
+        <span><span className="text-[#f59e0b]">┅</span> tezlik dξ/dt</span>
+      </p>
+      <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
+        <dt className="text-muted">Qonuniyat</dt>
+        <dd>{m.law}</dd>
+        <dt className="text-muted">Haqiqiy davomiylik</dt>
+        <dd>{d.realTime} · sahnada {String(d.window).replace(".", ",")} s ga siqilgan</dd>
+        {d.precipitate && (
+          <>
+            <dt className="text-muted">Cho‘kma</dt>
+            <dd>{TEXTURE_UZ[d.precipitate.texture]}</dd>
+          </>
+        )}
+        {d.gas && (
+          <>
+            <dt className="text-muted">Gaz pufakchalari</dt>
+            <dd>
+              {String(d.gas.size[0]).replace(".", ",")}–{String(d.gas.size[1]).replace(".", ",")} mm, {GAS_SITE_UZ[d.gas.site]}
+              {d.gas.foam >= 0.3 ? ", ko‘pik hosil qiladi" : ""}
+            </dd>
+          </>
+        )}
+        {d.model === "equilibrium" && d.xiEq !== undefined && (
+          <>
+            <dt className="text-muted">Muvozanatda</dt>
+            <dd>≈ {Math.round(d.xiEq * 100)} % aylanish</dd>
+          </>
+        )}
+      </dl>
+      <p className="mt-2 text-[11px] text-muted">Animatsiya tezligi shu modeldan olinadi; vaqt shkalasi ko‘rgazmali qilib siqilgan (1–2-daraja: qoidaga asoslangan model, o‘lchov emas).</p>
+    </Section>
+  );
+}
+
+const GAS_SITE_UZ: Record<string, string> = { metal: "metall sirtidan", solid: "qattiq modda sirtidan", catalyst: "katalizator sirtidan", bulk: "butun hajm bo‘ylab", tube: "probirka og‘zidan chiqadi" };
+
 export function ApparatusCard({ id, onMove, onRotate, onReset }: { id: string; onMove: (dx: number, dz: number) => void; onRotate: () => void; onReset: () => void }) {
   const info = APPARATUS_BY_ID[id.split(":")[0]];
   if (!info) return null;
+  const fixed = isFixed(id);
   return (
     <div>
       <Section title="Tanlangan jihoz">
+        <p className="text-[11px] font-semibold uppercase tracking-wide text-accent">{APPARATUS_CATEGORY_UZ[info.category]}</p>
         <p className="font-semibold">{info.uz}</p>
         <p className="text-xs text-muted">{info.en}</p>
-        <p className="mt-2 text-sm">{info.use}</p>
-        <p className="mt-1 text-xs text-muted">Material: {info.material}</p>
+        <p className="mt-2 text-sm">
+          <b>Nima uchun:</b> {info.use}
+        </p>
+        {info.how && (
+          <p className="mt-1.5 text-sm">
+            <b>Qanday ishlaydi:</b> {info.how}
+          </p>
+        )}
+        <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
+          {info.units && (
+            <>
+              <dt className="text-muted">O‘lchov / birlik</dt>
+              <dd>{info.units}</dd>
+            </>
+          )}
+          {info.size && (
+            <>
+              <dt className="text-muted">Real o‘lcham</dt>
+              <dd>{info.size}</dd>
+            </>
+          )}
+          <dt className="text-muted">Material</dt>
+          <dd>{info.material}</dd>
+        </dl>
+        {info.experiments && info.experiments.length > 0 && (
+          <div className="mt-2">
+            <p className="text-xs text-muted">Qaysi tajribalarda ishlatiladi:</p>
+            <div className="mt-1 flex flex-wrap gap-1">
+              {info.experiments.map((e) => (
+                <span key={e} className="chip chip-info">
+                  {e}
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
+        {info.safety && <p className="mt-2 rounded-md bg-amber-50 px-2 py-1 text-xs text-amber-900">⚠ {info.safety}</p>}
       </Section>
+      {fixed ? (
+        <p className="px-3 pb-3 text-[11px] text-muted">Bu jihoz xonaga o‘rnatilgan — joyi o‘zgarmaydi. Kamera unga yaqinlashdi; atrofni sichqoncha bilan aylantirib ko‘ring.</p>
+      ) : (
       <Section title="Joylashuv">
         <div className="grid w-36 grid-cols-3 gap-1">
           <span />
@@ -484,6 +583,7 @@ export function ApparatusCard({ id, onMove, onRotate, onReset }: { id: string; o
           Joyiga qaytarish
         </button>
       </Section>
+      )}
     </div>
   );
 }

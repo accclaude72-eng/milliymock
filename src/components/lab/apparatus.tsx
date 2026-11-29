@@ -9,7 +9,7 @@ import { createContext, useContext, useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { prettyFormula } from "@/lib/lab/formula";
-import { APPARATUS_BY_ID } from "./catalog";
+import { APPARATUS_BY_ID, FOCUS_RADIUS } from "./catalog";
 import type { QualityPreset } from "./lab-runtime";
 import { wallProfile, type Profile } from "./glass";
 
@@ -98,19 +98,35 @@ export function Selectable({
   rotation = [0, 0, 0],
   label,
   children,
+  fixed = false,
+  labelY = 0.2,
+  ring = 0.064,
+  focusR,
 }: {
   id: string;
   position: [number, number, number];
   rotation?: [number, number, number];
   label?: string;
   children: React.ReactNode;
+  /** room fixtures and installed instruments: inspectable but not draggable */
+  fixed?: boolean;
+  /** height of the name tag above the origin (m) */
+  labelY?: number;
+  /** radius of the selection ring (m) */
+  ring?: number;
+  /** discovery-mode framing radius (m); defaults to the catalogue value */
+  focusR?: number;
 }) {
   const { selected, select, offsets, startDrag } = useScene();
-  const off = offsets[id] ?? { dx: 0, dz: 0, rot: 0 };
+  const off = fixed ? { dx: 0, dz: 0, rot: 0 } : (offsets[id] ?? { dx: 0, dz: 0, rot: 0 });
   const on = selected === id;
-  const name = label ?? APPARATUS_BY_ID[id.split(":")[0]]?.uz ?? id;
+  const base = id.split(":")[0];
+  const name = label ?? APPARATUS_BY_ID[base]?.uz ?? id;
   return (
     <group
+      // discovery mode finds the object by name and frames it with focusR
+      name={`sel:${id}`}
+      userData={{ focusR: focusR ?? FOCUS_RADIUS[base] ?? Math.max(0.16, labelY * 0.7) }}
       position={[position[0] + off.dx, position[1], position[2] + off.dz]}
       rotation={[rotation[0], rotation[1] + off.rot, rotation[2]]}
       onClick={(e) => {
@@ -119,7 +135,7 @@ export function Selectable({
         select(on ? null : id);
       }}
       onPointerDown={(e) => {
-        if (!on || !startDrag) return;
+        if (!on || !startDrag || fixed) return;
         e.stopPropagation();
         startDrag(id, position);
       }}
@@ -135,10 +151,10 @@ export function Selectable({
       {on && (
         <>
           <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.0015, 0]}>
-            <ringGeometry args={[0.06, 0.068, 48]} />
+            <ringGeometry args={[ring * 0.94, ring * 1.06, 48]} />
             <meshBasicMaterial color="#ffb020" transparent opacity={0.9} />
           </mesh>
-          <TextSprite text={name} position={[0, 0.2, 0]} height={0.022} />
+          <TextSprite text={name} position={[0, labelY, 0]} height={Math.max(0.022, labelY * 0.06)} />
         </>
       )}
     </group>
@@ -427,20 +443,20 @@ export function Stand({ clampY = 0.16 }: { clampY?: number }) {
   );
 }
 
-export function Flame({ color = "#ffb347", size = 1, intensity = 1, wobble = true }: { color?: string; size?: number; intensity?: number; wobble?: boolean }) {
-  // HDR colours (> 1) so the bloom pass makes the flame glow
-  const hot = useMemo(() => new THREE.Color(color).multiplyScalar(2.2), [color]);
-  const core = useMemo(() => new THREE.Color("#ffffff").multiplyScalar(2.6), []);
+export function Flame({ color = "#ffb347", size = 1, intensity = 1, wobble = true, brilliance = 1, flicker = 0.1 }: { color?: string; size?: number; intensity?: number; wobble?: boolean; brilliance?: number; flicker?: number }) {
+  // HDR colours (> 1) so the bloom pass makes the flame glow; brilliance scales luminance (Mg ≫ CH₄ ≫ H₂)
+  const hot = useMemo(() => new THREE.Color(color).multiplyScalar(2.2 * brilliance), [color, brilliance]);
+  const core = useMemo(() => new THREE.Color("#ffffff").multiplyScalar(2.6 * brilliance), [brilliance]);
   const outer = useRef<THREE.Mesh>(null);
   const inner = useRef<THREE.Mesh>(null);
   const light = useRef<THREE.PointLight>(null);
   useFrame(({ clock }) => {
     const t = clock.elapsedTime;
-    const f = wobble ? 1 + Math.sin(t * 17) * 0.06 + Math.sin(t * 7.3) * 0.05 : 1;
+    const f = wobble ? 1 + (Math.sin(t * 17) * 0.6 + Math.sin(t * 7.3) * 0.5 + Math.sin(t * 31.7) * 0.3) * flicker : 1;
     const s = Math.max(0.0001, size * intensity);
     outer.current?.scale.set(s, s * f, s);
     inner.current?.scale.set(s * 0.6, s * f * 0.7, s * 0.6);
-    if (light.current) light.current.intensity = 0.06 * intensity * f;
+    if (light.current) light.current.intensity = 0.06 * intensity * f * brilliance;
   });
   return (
     <group>

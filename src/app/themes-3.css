@@ -1,0 +1,156 @@
+/*
+ * ATLAS — scientific theme (light-first).
+ * Porcelain background, deep navy ink, one precise teal accent and cobalt for information.
+ * The only texture is a faint hexagonal "molecular lattice"; no animated decoration.
+ * Laboratory pages keep their own 3D art direction on top of this.
+ */
+html[data-theme="atlas"] {
+  --color-paper: #f5f7f9;
+  --color-paper-2: #eaeef3;
+  --color-card: #ffffff;
+  --color-ink: #0e1a2b;
+  --color-ink-2: #2a3a52;
+  --color-muted: #5b6b82;
+  --color-hair: #d5dce5;
+  --color-hair-2: #e4e9ef;
+  --color-accent: #08788a;
+  --color-accent-ink: #06606e;
+  --color-accent-soft: #d7f0f3;
+  --color-ok: #10805a;
+  --color-ok-soft: #d8efe5;
+  --color-warn: #a86a00;
+  --color-warn-soft: #f6ead0;
+  --color-info: #2453c9;
+  --color-info-soft: #dde6fa;
+  --font-serif: var(--font-grotesk), system-ui, sans-serif;
+  --font-sans: var(--font-manrope), system-ui, sans-serif;
+  --font-mono: var(--font-jet), ui-monospace, monospace;
+  --shadow-hard: 0 18px 40px -22px rgba(14, 26, 43, 0.35);
+  --shadow-hard-sm: 0 6px 16px -10px rgba(14, 26, 43, 0.35);
+  --shadow-hard-accent: 0 0 0 3px rgba(8, 120, 138, 0.25);
+}
+html[data-theme="atlas"] body {
+  background-color: #f5f7f9;
+  background-image:
+    radial-gradient(900px 480px at 8% -8%, rgba(8, 120, 138, 0.1), transparent 70%), radial-gradient(800px 520px at 100% 0%, rgba(36, 83, 201, 0.07), transparent 70%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='97' viewBox='0 0 56 97'%3E%3Cpath d='M28 1 L55 16.5 L55 47.5 L28 63 L1 47.5 L1 16.5 Z M28 63 L28 96' fill='none' stroke='%230e1a2b' stroke-opacity='.045' stroke-width='1'/%3E%3C/svg%3E");
+  background-size:
+    auto,
+    auto,
+    56px 97px;
+  background-attachment: fixed;
+}
+html[data-theme="atlas"] .display {
+  font-weight: 600;
+  letter-spacing: -0.035em;
+  line-height: 1.02;
+}
+html[data-theme="atlas"] .display em,
+html[data-theme="atlas"] .display .text-accent {
+  font-style: normal;
+  color: var(--color-accent);
+}
+html[data-theme="atlas"] .eyebrow {
+  color: var(--color-accent-ink);
+  letter-spacing: 0.16em;
+  font-weight: 700;
+}
+html[data-theme="atlas"] .sheet,
+html[data-theme="atlas"] .sheet-hard {
+  background: #fff;
+  border: 1px solid var(--color-hair);
+  border-radius: 14px;
+}
+html[data-theme="atlas"] .sheet-hard {
+  box-shadow: 0 22px 48px -28px rgba(14, 26, 43, 0.4);
+}
+html[data-theme="atlas"] .crop::before,
+html[data-theme="atlas"] .crop::after {
+  display: none;
+}
+html[data-theme="atlas"] .border-ink {
+  border-color: #c4cdd8;
+}
+html[data-theme="atlas"] .bg-ink {
+  background-color: #0e1a2b;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='97' viewBox='0 0 56 97'%3E%3Cpath d='M28 1 L55 16.5 L55 47.5 L28 63 L1 47.5 L1 16.5 Z M28 63 L28 96' fill='none' stroke='%23ffffff' stroke-opacity='.05' stroke-width='1'/%3E%3C/svg%3E");
+  color: #f5f7f9;
+}
+html[data-theme="atlas"] .bg-ink.text-paper,
+html[data-theme="atlas"] .bg-ink .text-paper {
+  color: #f5f7f9;
+}
+html[data-theme="atlas"] .btn {
+  border-radius: 10px;
+  border: 1px solid var(--color-hair);
+  background: #fff;
+  box-shadow: 0 1px 0 rgba(14, 26, 43, 0.04);
+  transition:
+    transform 0.15s ease,
+    box-shadow 0.15s ease,
+    border-color 0.15s ease,
+    background 0.15s ease;
+}
+html[data-theme="atlas"] .btn:hover {
+  transform: translateY(-1px);
+  border-color: #9fb0c3;
+  box-shadow: 0 8px 20px -14px rgba(14, 26, 43, 0.45);
+}
+html[data-theme="atlas"] .btn-primary {
+  border: 0;
+  background: var(--color-accent);
+  color: #fff;
+}
+html[data-theme="atlas"] .btn-primary:hover {
+  background: var(--color-accent-ink);
+}
+html[data-theme="atlas"] .btn-ink {
+  border: 0;
+  background: #0e1a2b;
+  color: #fff;
+}
+html[data-theme="atlas"] .btn-ghost {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+html[data-theme="atlas"] .field {
+  border: 1px solid var(--color-hair);
+  border-radius: 10px;
+  background: #fff;
+}
+html[data-theme="atlas"] .field:focus {
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 3px rgba(8, 120, 138, 0.18);
+}
+html[data-theme="atlas"] .chip {
+  border-radius: 999px;
+}
+html[data-theme="atlas"] .bubble {
+  border-color: #3d6d8a;
+  color: #24506b;
+}
+html[data-theme="atlas"] .bubble[aria-checked="true"],
+html[data-theme="atlas"] .bubble[data-filled="true"] {
+  background: #0e1a2b;
+  color: #fff;
+  border-color: #0e1a2b;
+}
+html[data-theme="atlas"] .lift:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 22px 44px -26px rgba(14, 26, 43, 0.45);
+}
+html[data-theme="atlas"] [class*="rounded-[2px]"],
+html[data-theme="atlas"] [class*="rounded-[3px]"] {
+  border-radius: 10px;
+}
+html[data-theme="atlas"] .table th {
+  border-bottom: 1px solid var(--color-hair);
+}
+html[data-theme="atlas"] .graph-paper {
+  opacity: 0.35;
+}
+html[data-theme="atlas"] ::selection {
+  background: var(--color-accent);
+  color: #fff;
+}

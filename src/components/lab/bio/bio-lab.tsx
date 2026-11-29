@@ -11,7 +11,7 @@ import { EXPERIMENTS, EXPERIMENT_BY_ID } from "@/lib/lab/bio/experiments";
 import { SOURCES } from "@/lib/lab/sources";
 import { cx } from "@/lib/format-utils";
 import { detectDevice, QUALITY, type DeviceInfo, type Quality } from "../lab-runtime";
-import { BIO_APPARATUS, BIO_APPARATUS_BY_ID } from "./bio-bench-data";
+import { BIO_APPARATUS, BIO_APPARATUS_BY_ID, BIO_CATEGORY_UZ, BIO_VIEWS, type BioCategory, type BioView } from "./bio-bench-data";
 import type { SavedExperiment } from "./experiment-view";
 import "../lab.css";
 
@@ -66,6 +66,12 @@ export default function BioLab() {
   const [fullscreen, setFullscreen] = useState(false);
   // bench
   const [benchSel, setBenchSel] = useState<string | null>(null);
+  const [bioView, setBioView] = useState<BioView>("bench");
+  const [viewNonce, setViewNonce] = useState(0);
+  const pickView = (v: BioView) => {
+    setBioView(v);
+    setViewNonce((n) => n + 1);
+  };
   // cell
   const [cellType, setCellType] = useState<CellType>("animal");
   const [organelle, setOrganelle] = useState<string | null>(null);
@@ -262,17 +268,29 @@ export default function BioLab() {
           <aside className="order-2 border-hair bg-card p-3 text-sm lg:order-1 lg:h-[78vh] lg:overflow-auto lg:border-r">
             {tab === "lab" && (
               <>
-                <p className="label">Jihozlar</p>
-                <ul className="space-y-0.5">
-                  {BIO_APPARATUS.map((a) => (
-                    <li key={a.id}>
-                      <button className={cx("w-full rounded-md px-2 py-1 text-left hover:bg-paper-2", benchSel === a.id && "bg-paper-2 font-semibold")} onClick={() => setBenchSel(a.id)}>
-                        {a.uz}
-                      </button>
-                    </li>
+                <p className="label">Ko‘rinish</p>
+                <div className="mb-3 grid grid-cols-2 gap-1">
+                  {(Object.keys(BIO_VIEWS) as BioView[]).map((v) => (
+                    <button key={v} className={cx("rounded-md border px-2 py-1 text-left text-xs", bioView === v ? "border-ink bg-ink text-paper" : "border-hair hover:bg-paper-2")} onClick={() => pickView(v)}>
+                      {BIO_VIEWS[v].label}
+                    </button>
                   ))}
-                </ul>
-                <p className="mt-3 text-xs text-muted">Stoldagi mikroskop, hujayra modeli, anatomik model yoki ekranni bosing — tegishli bo‘lim ochiladi.</p>
+                </div>
+                <p className="mb-2 text-[11px] text-muted">Kashfiyot rejimi: jihozni ro‘yxatdan yoki sahnadan tanlang — kamera unga uchib boradi, o‘ngda ma’lumot kartasi ochiladi.</p>
+                {(Object.keys(BIO_CATEGORY_UZ) as BioCategory[]).map((cat) => (
+                  <div key={cat} className="mb-2">
+                    <p className="text-[11px] font-semibold uppercase tracking-wide text-muted">{BIO_CATEGORY_UZ[cat]}</p>
+                    <ul className="space-y-0.5">
+                      {BIO_APPARATUS.filter((a) => a.category === cat).map((a) => (
+                        <li key={a.id}>
+                          <button className={cx("w-full rounded-md px-2 py-1 text-left hover:bg-paper-2", benchSel === a.id && "bg-paper-2 font-semibold")} onClick={() => setBenchSel(a.id)}>
+                            {a.uz}
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
               </>
             )}
             {tab === "cell" && (
@@ -429,7 +447,7 @@ export default function BioLab() {
             {!supported
               ? no3d
               : tab === "lab"
-                ? <BioBench q={q} selected={benchSel} select={setBenchSel} resetSignal={reset} />
+                ? <BioBench q={q} selected={benchSel} select={setBenchSel} resetSignal={reset} view={bioView} viewNonce={viewNonce} />
                 : tab === "cell"
                   ? <CellScene type={cellType} q={q} selected={organelle} onSelect={setOrganelle} hidden={hidden} view={cellView} section={section} labels={labels} resetSignal={reset} dark={dark} />
                   : tab === "anatomy"
@@ -442,8 +460,28 @@ export default function BioLab() {
             {tab === "lab" &&
               (benchSel && BIO_APPARATUS_BY_ID[benchSel] ? (
                 <div>
+                  <p className="text-[11px] font-semibold uppercase tracking-wide text-accent">{BIO_CATEGORY_UZ[BIO_APPARATUS_BY_ID[benchSel].category]}</p>
                   <h3 className="font-semibold">{BIO_APPARATUS_BY_ID[benchSel].uz}</h3>
-                  <p className="mt-1 text-ink-2">{BIO_APPARATUS_BY_ID[benchSel].use}</p>
+                  {BIO_APPARATUS_BY_ID[benchSel].en && <p className="text-xs text-muted">{BIO_APPARATUS_BY_ID[benchSel].en}</p>}
+                  <p className="mt-2 text-ink-2">
+                    <b>Nima uchun:</b> {BIO_APPARATUS_BY_ID[benchSel].use}
+                  </p>
+                  {BIO_APPARATUS_BY_ID[benchSel].how && (
+                    <p className="mt-1.5 text-ink-2">
+                      <b>Qanday ishlaydi:</b> {BIO_APPARATUS_BY_ID[benchSel].how}
+                    </p>
+                  )}
+                  {BIO_APPARATUS_BY_ID[benchSel].units && <p className="mt-1.5 text-xs text-muted">O‘lchov / birlik: {BIO_APPARATUS_BY_ID[benchSel].units}</p>}
+                  {BIO_APPARATUS_BY_ID[benchSel].experiments && (
+                    <div className="mt-2 flex flex-wrap gap-1">
+                      {BIO_APPARATUS_BY_ID[benchSel].experiments!.map((e) => (
+                        <span key={e} className="chip chip-info">
+                          {e}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                  {BIO_APPARATUS_BY_ID[benchSel].safety && <p className="mt-2 rounded-md bg-amber-50 px-2 py-1 text-xs text-amber-900">⚠ {BIO_APPARATUS_BY_ID[benchSel].safety}</p>}
                   {BIO_APPARATUS_BY_ID[benchSel].opens && (
                     <button className="btn btn-primary btn-sm mt-3" onClick={() => go(BIO_APPARATUS_BY_ID[benchSel].opens as Tab)}>
                       Ochish →
@@ -453,7 +491,7 @@ export default function BioLab() {
               ) : (
                 <div>
                   <h3 className="font-semibold">Biologiya laboratoriyasi</h3>
-                  <p className="mt-1 text-ink-2">Stolni aylantiring (sichqoncha), yaqinlashtiring (g‘ildirak) va jihozlarni bosing.</p>
+                  <p className="mt-1 text-ink-2">ATLAS BIO xonasi: steril ish shkafi, inkubator, −80 °C muzlatgich, PCR va elektroforez stoli, o‘simliklar javoni, anatomiya burchagi va DNK modeli. Sahnani aylantiring, «Ko‘rinish» tugmalaridan foydalaning va jihozlarni bosing.</p>
                   <ul className="mt-2 list-disc pl-4 text-xs text-ink-2">
                     <li>3D hujayra: hayvon, o‘simlik, bakteriya — {Object.keys(ORGANELLE_BY_ID).length} ta tuzilma</li>
                     <li>Virtual mikroskop: 7 ta preparat, 4 ta obyektiv</li>

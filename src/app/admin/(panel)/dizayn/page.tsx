@@ -26,6 +26,7 @@ const MOCK: Record<ThemeId, { font: string; head: string; radius: number; btnRad
   sahro: { font: "var(--font-outfit)", head: "var(--font-fraunces)", radius: 4, btnRadius: 999, card: "1px solid #d9b98f", extra: { boxShadow: "0 10px 24px -14px rgba(194,86,43,.5)" } },
   kiber: { font: "var(--font-grotesk)", head: "var(--font-grotesk)", radius: 0, btnRadius: 0, card: "1px solid #ff2bd6", extra: { boxShadow: "4px 4px 0 #f9f002" } },
   bahor: { font: "var(--font-outfit)", head: "var(--font-dmserif)", radius: 22, btnRadius: 999, card: "1px solid #cdebd8", extra: { boxShadow: "0 12px 28px -16px rgba(31,157,97,.45)" } },
+  atlas: { font: "var(--font-manrope)", head: "var(--font-grotesk)", radius: 12, btnRadius: 10, card: "1px solid #d5dce5", extra: { boxShadow: "0 12px 28px -18px rgba(14,26,43,.4)" } },
 };
 
 function Mock({ t }: { t: ThemeInfo }) {
@@ -48,7 +49,9 @@ function Mock({ t }: { t: ThemeInfo }) {
                   ? `radial-gradient(circle at 80% -10%, ${second}55, transparent 55%)`
                   : t.id === "kiber"
                     ? `linear-gradient(120deg, ${accent}33, transparent 45%), repeating-linear-gradient(0deg, rgba(255,255,255,.05) 0 1px, transparent 1px 4px)`
-                    : t.id === "bahor"
+                    : t.id === "atlas"
+                      ? `radial-gradient(circle at 8% -8%, ${accent}22, transparent 60%), radial-gradient(circle at 100% 0%, ${second}18, transparent 60%)`
+                      : t.id === "bahor"
                       ? `radial-gradient(circle at 0% 0%, #c9f0d8, transparent 60%), radial-gradient(circle at 100% 100%, ${second}44, transparent 55%)`
                       : t.id === "default"
               ? "linear-gradient(rgba(20,20,18,.06) 1px, transparent 1px), linear-gradient(90deg, rgba(20,20,18,.06) 1px, transparent 1px)"

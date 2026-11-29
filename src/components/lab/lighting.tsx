@@ -19,8 +19,8 @@ import type { QualityPreset } from "./lab-runtime";
 export type LightPreset = "chem" | "bio" | "phys" | "studio";
 
 const PRESETS: Record<LightPreset, { envIntensity: number; hemi: [string, string, number]; key: { pos: [number, number, number]; color: string; intensity: number }; fill: { pos: [number, number, number]; color: string; intensity: number }; exposure: number }> = {
-  chem: { envIntensity: 0.6, hemi: ["#ffffff", "#9aa1ab", 0.35], key: { pos: [1.2, 2.6, 1.4], color: "#ffffff", intensity: 1.9 }, fill: { pos: [-1.6, 1.4, 1.2], color: "#e8f1ff", intensity: 0.45 }, exposure: 1.0 },
-  bio: { envIntensity: 0.75, hemi: ["#fff8ee", "#8f9a92", 0.4], key: { pos: [0.9, 2.4, 1.2], color: "#fff4e3", intensity: 1.7 }, fill: { pos: [-1.4, 1.2, 1], color: "#eaf6ff", intensity: 0.4 }, exposure: 1.0 },
+  chem: { envIntensity: 0.5, hemi: ["#ffffff", "#8d949e", 0.3], key: { pos: [1.2, 2.6, 1.4], color: "#fffaf2", intensity: 1.8 }, fill: { pos: [-1.6, 1.4, 1.2], color: "#e8f1ff", intensity: 0.45 }, exposure: 1.0 },
+  bio: { envIntensity: 0.5, hemi: ["#fff8ee", "#7f8c83", 0.3], key: { pos: [0.9, 2.4, 1.2], color: "#fff4e3", intensity: 1.6 }, fill: { pos: [-1.4, 1.2, 1], color: "#eaf6ff", intensity: 0.4 }, exposure: 1.0 },
   phys: { envIntensity: 0.8, hemi: ["#ffffff", "#8a8f99", 0.4], key: { pos: [2, 4, 3], color: "#ffffff", intensity: 1.8 }, fill: { pos: [-3, 2, 1], color: "#e6eeff", intensity: 0.4 }, exposure: 1.0 },
   studio: { envIntensity: 1.0, hemi: ["#ffffff", "#7d8794", 0.45], key: { pos: [5, 8, 10], color: "#ffffff", intensity: 1.6 }, fill: { pos: [-6, -3, 4], color: "#a8c8ff", intensity: 0.5 }, exposure: 1.0 },
 };

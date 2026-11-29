@@ -25,6 +25,32 @@ Har bir modul o‘z ishonchlilik darajasini ilova ichida ko‘rsatadi.
 ### RDKit haqida
 `@rdkit/rdkit` (MinimalLib) baholandi: hajmi ≈ 7,6 MB (WASM), brauzer API’sida 3D konformer generatsiyasi (ETKDG) yo‘q. Hozircha o‘z modelimiz yetarli va yengil. RDKit kelajakda faqat Studio sahifasida, kanonik SMILES va o‘xshashlik (Tanimoto) uchun dinamik yuklanishi mumkin.
 
+### Reaksiya dinamikasi profillari (`src/lib/lab/dynamics.ts`)
+Har bir reaksiya o‘z kinetik modeli va ko‘rinish imzosiga ega; 3D sahna umumiy silliq egri chiziq emas, reaksiya darajasi ξ(t) va tezlik dξ/dt dan boshqariladi.
+
+| Model | Formula (ko‘rsatilgan oyna u ∈ [0, 1]) | Misollar |
+|---|---|---|
+| Bir zumda | ξ = 1 − e^(−u/0,03) | neytrallanish, cho‘kma hosil bo‘lishi |
+| Birinchi tartibli | ξ = (1 − e^(−ku)) / (1 − e^(−k)) | H₂O₂ + MnO₂, NaHCO₃ + sirka, Fe + CuSO₄ |
+| Kichrayuvchi yadro | ξ = 1 − (1 − u)³ (v ∝ sirt ∝ (1 − ξ)^⅔) | Zn + HCl, marmar + HCl |
+| Termik parchalanish | parchalanish haroratigacha ξ = 0, keyin birinchi tartibli | CaCO₃ (≈ 840 °C), KMnO₄ (≈ 200 °C) |
+| Nol tartibli | ξ ≈ u (yonish fronti o‘zgarmas tezlikda) | alangalar, Mg lentasi |
+| Muvozanat | ξ → ξ_muv | Haber (bir o‘tishda ≈ 18 %), kontakt usuli (≈ 97 %) |
+
+Ko‘rinish: gaz pufakchalari diametri va paydo bo‘lish joyi (metall sirti, qattiq modda, katalizator, butun hajm), ko‘pik, cho‘kma teksturasi (suzmasimon / dirildoqsimon / mayda / kristall) va cho‘kish tezligi (Stoks qonuni bo‘yicha yirik zarrachalar tezroq), metall qoplami yoki «kumush daraxt» ignalari, alanga balandligi va yorqinligi, MgO tutuni, KMnO₄ chirsillashi, natriyning suv ustida yugurishi. 26 ta reaksiya profilining 25 tasi uchun alohida yozuv bor; qolganlari qoidalar asosida chiqariladi va interfeysda shunday belgilanadi. Haqiqiy davomiylik har doim ko‘rsatiladi — sahnadagi vaqt siqilgan. Daraja: 2 (qoidaga asoslangan, sifat jihatdan to‘g‘ri; tezlik konstantalari o‘lchangan qiymatlar emas).
+
+### Molecular Studio qidiruvi (tuzilma manbai va ishonchliligi)
+| Belgi | Ma’nosi | Daraja |
+|---|---|---|
+| Olingan eksperimental tuzilma | RCSB PDB koordinatalari (rentgen / krio-EM / YaMR) | 3 |
+| Olingan hisoblangan tuzilma | PubChem3D konformeri (OMEGA + MMFF94s) | 3 |
+| Shu yerda hisoblangan konformer | PubChem’da 3D yo‘q; bog‘lanishlar PubChem 2D yozuvidan, koordinatalar ATLAS VSEPR kuch maydonidan; stereokimyo kafolatlanmaydi | 2 |
+| To‘liq bo‘lmagan (faqat 2D) | 220 atomdan katta, 3D yozuvi yo‘q modda — tekis koordinatalar | 1 |
+
+Har bir tuzilma tekshiriladi: koordinatalar chekliligi, elementlar, formula (manba formulasiga nisbatan), umumiy zaryad, valentlik (kichik molekulalar), bog‘ uzunligi (kovalent radiuslar yig‘indisining 0,7–1,35 barobari), bog‘lanmagan atomlar to‘qnashuvi, bog‘langan qismlar soni, stereokimyo holati. Hech qanday AI xizmati ishlatilmaydi va topilmagan modda uchun “taxminiy” tuzilma ko‘rsatilmaydi.
+
+Ma’lum cheklovlar: PDB formatida yo‘q (faqat mmCIF’dagi juda katta) yozuvlar ochilmaydi; makromolekulalarda faqat 1-model va A muqobil joylashuvi; standart qoldiqlar ichidagi bog‘lar masofadan aniqlanadi; 2D formulada stereo-pona belgilari chizilmaydi.
+
 ## Biologiya
 
 | Modul | Daraja | Izoh |

@@ -5,11 +5,18 @@ import { LabEffects } from "../effects";
 
 import { useEffect, useMemo, useRef } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { Environment, Lightformer, OrbitControls } from "@react-three/drei";
+import { ContactShadows, OrbitControls } from "@react-three/drei";
 import * as THREE from "three";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import { DigitalScale, Dropper, GlassMaterial, LabSceneContext, Pipette, Selectable, TextSprite, TubeRack, type SceneCtx } from "../apparatus";
 import type { QualityPreset } from "../lab-runtime";
+import { focusGoal, type RoomBounds } from "../discovery";
+import { LabEnvironment } from "../lighting";
+import { BIO_VIEWS, type BioView } from "./bio-bench-data";
+import BioRoom from "./bio-room";
+
+/** walls at x = ±2.7, back wall z = −0.47, ceiling 1.9, floor −0.9 */
+const BIO_BOUNDS: RoomBounds = { x: [-2.55, 2.55], y: [-0.75, 1.75], z: [-0.3, 4.8] };
 
 
 export interface BioBenchProps {
@@ -17,6 +24,8 @@ export interface BioBenchProps {
   selected: string | null;
   select: (id: string | null) => void;
   resetSignal: number;
+  view?: BioView;
+  viewNonce?: number;
 }
 
 export default function BioBench(props: BioBenchProps) {
@@ -31,7 +40,7 @@ export default function BioBench(props: BioBenchProps) {
   );
 }
 
-function Scene({ q, resetSignal }: BioBenchProps) {
+function Scene({ q, resetSignal, selected, view, viewNonce }: BioBenchProps) {
   const controls = useRef<OrbitControlsImpl>(null);
   const camera = useThree((s) => s.camera);
   const aspect = useThree((s) => s.size.width / Math.max(1, s.size.height));
@@ -45,35 +54,40 @@ function Scene({ q, resetSignal }: BioBenchProps) {
   useEffect(() => {
     if (resetSignal) controls.current?.reset();
   }, [resetSignal]);
+  // camera presets and discovery-mode framing, animated in useFrame
+  const goal = useRef<{ pos: THREE.Vector3; target: THREE.Vector3 } | null>(null);
+  useEffect(() => {
+    if (!view) return;
+    const v = BIO_VIEWS[view];
+    const k = Math.min(2, Math.max(1, 1.2 / aspect));
+    const target = new THREE.Vector3(...v.target);
+    goal.current = { pos: new THREE.Vector3(...v.pos).sub(target).multiplyScalar(k).add(target), target };
+    // re-run only when the user picks a view, not on resize
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view, viewNonce]);
+  const scene = useThree((st) => st.scene);
+  useEffect(() => {
+    if (!selected) return;
+    const g = focusGoal(scene, camera as THREE.PerspectiveCamera, selected, BIO_BOUNDS);
+    if (g) goal.current = g;
+  }, [selected, scene, camera]);
+  useFrame(() => {
+    const g = goal.current;
+    const c = controls.current;
+    if (!g || !c) return;
+    camera.position.lerp(g.pos, 0.08);
+    c.target.lerp(g.target, 0.08);
+    c.update();
+    if (camera.position.distanceTo(g.pos) < 0.002) goal.current = null;
+  });
   return (
     <>
-      <color attach="background" args={["#e3e9e4"]} />
-      <hemisphereLight args={["#ffffff", "#8a948d", 0.8]} />
-      <directionalLight position={[1, 2.2, 1.3]} intensity={1.5} castShadow={q.shadows} shadow-mapSize={[q.shadowSize, q.shadowSize]} shadow-camera-left={-1} shadow-camera-right={1} shadow-camera-top={1} shadow-camera-bottom={-1} shadow-bias={-0.0004} />
-      {q.env && (
-        <Environment resolution={128} frames={1}>
-          <Lightformer form="rect" intensity={2.4} position={[0, 2, 1]} scale={[3, 1, 1]} />
-          <Lightformer form="rect" intensity={1} position={[-2, 1, 0]} rotation-y={Math.PI / 2} scale={[2, 1, 1]} />
-        </Environment>
-      )}
-      <OrbitControls ref={controls} makeDefault target={[0, 0.1, 0]} minDistance={0.25} maxDistance={2} maxPolarAngle={1.48} enableDamping />
-      {/* bench and room */}
-      <mesh receiveShadow position={[0, -0.02, -0.05]}>
-        <boxGeometry args={[1.8, 0.04, 0.8]} />
-        <meshStandardMaterial color="#f3f4f1" roughness={0.55} />
-      </mesh>
-      <mesh position={[0, -0.47, -0.05]}>
-        <boxGeometry args={[1.76, 0.86, 0.74]} />
-        <meshStandardMaterial color="#5f7d6a" roughness={0.8} />
-      </mesh>
-      <mesh position={[0, 0.6, -0.46]}>
-        <planeGeometry args={[6, 3]} />
-        <meshStandardMaterial color="#eef2ee" />
-      </mesh>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.9, 0]} receiveShadow>
-        <planeGeometry args={[8, 8]} />
-        <meshStandardMaterial color="#c8cfca" />
-      </mesh>
+      <color attach="background" args={["#e9eee8"]} />
+      <fog attach="fog" args={["#e9eee8", 7, 16]} />
+      <LabEnvironment preset="bio" q={q} shadows shadowExtent={1.6} />
+      <ContactShadows position={[0, 0.0005, -0.06]} scale={[1.8, 0.82]} opacity={0.35} blur={2.4} far={0.5} resolution={512} />
+      <OrbitControls ref={controls} makeDefault target={[0, 0.1, 0]} minDistance={0.2} maxDistance={5.6} maxPolarAngle={1.48} enableDamping />
+      <BioRoom />
 
       <Selectable id="microscope" label="Yorug‘lik mikroskopi" position={[0, 0, 0]}>
         <Microscope />

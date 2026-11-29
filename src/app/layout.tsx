@@ -7,6 +7,7 @@ import { THEME_IDS, THEME_PREVIEW_KEY, themeInfo } from "@/lib/themes";
 import "./globals.css";
 import "./themes.css";
 import "./themes-2.css";
+import "./themes-3.css";
 
 const serif = Newsreader({ variable: "--font-newsreader", subsets: ["latin", "latin-ext"], style: ["normal", "italic"], display: "swap" });
 const sans = IBM_Plex_Sans({ variable: "--font-plex-sans", subsets: ["latin", "latin-ext"], weight: ["400", "500", "600", "700"], display: "swap" });

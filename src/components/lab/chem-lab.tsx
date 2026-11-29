@@ -13,7 +13,7 @@ import { analyzeEquation, EXAMPLES, FIDELITY_UZ, type Analysis } from "@/lib/lab
 import { equationText } from "@/lib/lab/equation";
 import type { Substance } from "@/lib/lab/compounds";
 import { cx } from "@/lib/format-utils";
-import { APPARATUS } from "./catalog";
+import { APPARATUS, CATEGORY_UZ, type ApparatusCategory } from "./catalog";
 import { EquationView, F, StructuralFormula } from "./formula-text";
 import { ApparatusCard, AtomCard, ExplainPanel, FidelityBadge, ResultsPanel, SafetyPanel, Section, SubstanceCard, SubstanceList } from "./lab-panels";
 import { CAMERA_VIEWS, type CameraView } from "./bench-scene-views";
@@ -93,7 +93,8 @@ export default function ChemLab() {
   const [rightTab, setRightTab] = useState<RightTab>("results");
   const [history, setHistory] = useState<HistoryItem[]>([]);
   const [resetSignal, setResetSignal] = useState(0);
-  const [camView, setCamView] = useState<CameraView>("bench");
+  const [camView, setCamView] = useState<CameraView>("overview");
+  const [viewNonce, setViewNonce] = useState(0);
   const [dragMode, setDragMode] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
   const [project, setProject] = useState("Mening tajribam");
@@ -292,6 +293,7 @@ export default function ChemLab() {
           resetSignal={resetSignal}
           onCanvas={(c) => canvases.set("bench", c)}
           view={camView}
+          viewNonce={viewNonce}
           onMoveObject={dragMode ? (id, dx, dz) => setOffsets((o) => ({ ...o, [id]: { dx, dz, rot: o[id]?.rot ?? 0 } })) : undefined}
         />
       ) : (
@@ -491,16 +493,23 @@ export default function ChemLab() {
             </ul>
           )}
           {leftTab === "apparatus" && (
-            <ul className="space-y-0.5 p-2">
-              {APPARATUS.map((ap) => (
-                <li key={ap.id}>
-                  <button className={cx("w-full rounded-md px-2 py-1 text-left text-sm hover:bg-paper-2", selected === ap.id && "bg-paper-2 font-semibold")} onClick={() => selectApparatus(ap.id)}>
-                    {ap.uz}
-                  </button>
-                </li>
+            <div className="p-2">
+              <p className="px-2 pb-2 text-[11px] text-muted">Kashfiyot rejimi: jihozni ro‘yxatdan yoki sahnadan tanlang — kamera unga uchib boradi va ma’lumot kartasi ochiladi.</p>
+              {(Object.keys(CATEGORY_UZ) as ApparatusCategory[]).map((cat) => (
+                <div key={cat} className="mb-2">
+                  <p className="px-2 text-[11px] font-semibold uppercase tracking-wide text-muted">{CATEGORY_UZ[cat]}</p>
+                  <ul className="space-y-0.5">
+                    {APPARATUS.filter((ap) => ap.category === cat).map((ap) => (
+                      <li key={ap.id}>
+                        <button className={cx("w-full rounded-md px-2 py-1 text-left text-sm hover:bg-paper-2", selected === ap.id && "bg-paper-2 font-semibold")} onClick={() => selectApparatus(ap.id)}>
+                          {ap.uz}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
               ))}
-              <li className="px-2 pt-2 text-[11px] text-muted">Sahnadagi jihozni sichqoncha bilan bosib ham tanlash mumkin.</li>
-            </ul>
+            </div>
           )}
           {leftTab === "substances" && (
             <SubstanceList
@@ -608,7 +617,7 @@ export default function ChemLab() {
               <button className="btn btn-ghost btn-sm" onClick={() => setResetSignal((n) => n + 1)}>
                 🎥 Kamera
               </button>
-              <select className="field !w-auto !py-0.5 text-xs" value={camView} onChange={(e) => setCamView(e.target.value as CameraView)} aria-label="Kamera ko‘rinishi">
+              <select className="field !w-auto !py-0.5 text-xs" value={camView} onChange={(e) => (setCamView(e.target.value as CameraView), setViewNonce((n) => n + 1))} aria-label="Kamera ko‘rinishi">
                 {(Object.keys(CAMERA_VIEWS) as CameraView[]).map((k) => (
                   <option key={k} value={k}>
                     {CAMERA_VIEWS[k].label}

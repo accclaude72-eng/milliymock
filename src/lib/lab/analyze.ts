@@ -9,6 +9,7 @@ import { BY_SYMBOL } from "./elements";
 import { CLASS_UZ, defaultState, findSubstance, HAZARD_UZ, molarMass, type Hazard, type Substance } from "./compounds";
 import { autoBalance, checkBalance, parseEquation, type BalanceCheck, type ParsedEquation, type Term } from "./equation";
 import { ChemError, hillKey, parseFormula, type Formula, type StateSymbol } from "./formula";
+import { deriveDynamics, type ReactionDynamics } from "./dynamics";
 import { classify, formulaPlausibility, oxidationStates, predictProducts, PROFILES, TYPE_UZ, type Classified, type ReactionProfile, type SafetyLevel } from "./reactions";
 
 export type Fidelity = "verified" | "approximate" | "conceptual" | "unsupported";
@@ -71,6 +72,8 @@ export interface Experiment {
   duration: number;
   reaction: [number, number];
   apparatus: string[];
+  /** how this particular reaction unfolds in time and what it looks like */
+  dynamics: ReactionDynamics;
 }
 
 export interface Thermo {
@@ -310,6 +313,20 @@ function buildExperiment(species: Species[], types: Classified[], eq: ParsedEqua
   }
   if (thermo.dH !== null && Math.abs(thermo.dH) >= 1) effects.push({ kind: "temperature", direction: thermo.dH < 0 ? 1 : -1, dH: thermo.dH });
 
+  const gasFx = effects.find((e): e is Extract<LabEffect, { kind: "bubbles" }> => e.kind === "bubbles");
+  const pptFx = effects.find((e): e is Extract<LabEffect, { kind: "precipitate" }> => e.kind === "precipitate");
+  const fuel = R.find((s) => s.formula.text !== "O2");
+  const dynamics = deriveDynamics({
+    profileId: profile?.id,
+    setup,
+    reversible: eq.arrow === "reversible",
+    gas: gasFx ? { formula: gasFx.gas, color: P.find((s) => s.formula.text === gasFx.gas)?.sub?.color.g ?? null } : undefined,
+    precipitate: pptFx ? { formula: pptFx.formula, cls: P.find((s) => s.formula.text === pptFx.formula)?.sub?.cls } : undefined,
+    deposit: effects.some((e) => e.kind === "deposit"),
+    fuelIsMetal: setup === "burn" && fuel?.sub?.cls === "element-metal",
+    vigor,
+  });
+
   const vesselReagent = setup === "mix" ? 0 : setup === "metal-solution" || setup === "solid-solution" ? R.findIndex((s) => s.state === "aq" || s.state === "l") : null;
 
   const timeline: Record<SetupKind, [string, string, number][]> = {
@@ -356,8 +373,9 @@ function buildExperiment(species: Species[], types: Classified[], eq: ParsedEqua
   };
   let t = 0;
   const steps = timeline[setup].map(([id, label, d]) => {
-    const s = { id, label, t0: t, t1: t + d };
-    t += d;
+    const dur = id === "react" ? dynamics.window : d;
+    const s = { id, label, t0: t, t1: t + dur };
+    t += dur;
     return s;
   });
   const react = steps.find((s) => s.id === "react")!;
@@ -369,7 +387,7 @@ function buildExperiment(species: Species[], types: Classified[], eq: ParsedEqua
     burn: ["burner", "gasjar", "stand"],
     chamber: ["chamber"],
   };
-  return { setup, vesselReagent, effects, steps, duration: t, reaction: [react.t0, react.t1], apparatus: apparatus[setup] };
+  return { setup, vesselReagent, effects, steps, duration: t, reaction: [react.t0, react.t1], apparatus: apparatus[setup], dynamics };
 }
 
 function conceptualExperiment(species: Species[]): Experiment {
@@ -379,7 +397,7 @@ function conceptualExperiment(species: Species[]): Experiment {
     { id: "react", label: "Atomlar qayta guruhlanadi", t0: 1, t1: 7 },
     { id: "done", label: "Natija", t0: 7, t1: 9 },
   ];
-  return { setup: "chamber", vesselReagent: null, effects: [], steps, duration: 9, reaction: [1, 7], apparatus: ["chamber"] };
+  return { setup: "chamber", vesselReagent: null, effects: [], steps, duration: 9, reaction: [1, 7], apparatus: ["chamber"], dynamics: deriveDynamics({ setup: "chamber", reversible: false }) };
 }
 
 function genericObservations(exp: Experiment, species: Species[]): string[] {

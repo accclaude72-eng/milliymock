@@ -1,16 +1,16 @@
 import type { Metadata } from "next";
 import { RequireLab } from "@/components/lab/lab-guard";
-import MolecularStudio from "@/components/lab/studio/molecular-studio";
+import StudioShell from "@/components/lab/studio/studio-shell";
 
 export const metadata: Metadata = {
   title: "Molecular Studio",
-  description: "Molekulani atomdan quring: valentlik tekshiruvi, VSEPR geometriyasi, SMILES, o‘lchashlar va taqqoslash.",
+  description: "Istalgan moddani nomi, formulasi, SMILES, CAS yoki PDB ID bo‘yicha toping va haqiqiy 3D tuzilmasini ko‘ring; molekulani atomdan quring.",
 };
 
 export default function StudioPage() {
   return (
     <RequireLab lab="chemistry">
-      <MolecularStudio />
+      <StudioShell />
     </RequireLab>
   );
 }

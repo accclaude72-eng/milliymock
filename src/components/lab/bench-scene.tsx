@@ -9,9 +9,14 @@ import { LabEffects } from "./effects";
 
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { ContactShadows, OrbitControls, RoundedBox } from "@react-three/drei";
+import { ContactShadows, OrbitControls } from "@react-three/drei";
 import { LabEnvironment } from "./lighting";
 import { CAMERA_VIEWS, type CameraView } from "./bench-scene-views";
+import ChemRoom from "./chem-room";
+import { focusGoal, type RoomBounds } from "./discovery";
+
+/** walls at x = ±2.7, back wall z = −0.52, ceiling 1.85 */
+const CHEM_BOUNDS: RoomBounds = { x: [-2.55, 2.55], y: [-0.75, 1.7], z: [-0.35, 3.3] };
 import * as THREE from "three";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import type { Analysis, LabEffect, Species } from "@/lib/lab/analyze";
@@ -52,6 +57,7 @@ import {
   TextSprite,
 } from "./apparatus";
 import { clamp01, smoothstep, type LabClock, type QualityPreset } from "./lab-runtime";
+import { extentAt, rateAt, settledAt, type ReactionDynamics } from "@/lib/lab/dynamics";
 
 export interface BenchProps {
   analysis: Analysis | null;
@@ -67,6 +73,8 @@ export interface BenchProps {
   onCanvas?: (c: HTMLCanvasElement) => void;
   /** predefined camera view; changing it animates the camera */
   view?: CameraView;
+  /** bump to re-apply the same camera view (e.g. after discovery mode moved the camera) */
+  viewNonce?: number;
   /** InteractionManager: drag the selected object on the bench */
   onMoveObject?: (id: string, dx: number, dz: number) => void;
 }
@@ -127,7 +135,7 @@ function DragPlane({ drag, offsets, onMove, onEnd }: { drag: { id: string; base:
   );
 }
 
-function Scene({ analysis, clock, q, resetSignal, qty, amounts, view, dragging }: BenchProps & { dragging?: boolean }) {
+function Scene({ analysis, clock, q, resetSignal, qty, amounts, view, viewNonce, selected, dragging }: BenchProps & { dragging?: boolean }) {
   const controls = useRef<OrbitControlsImpl>(null);
   const camera = useThree((s) => s.camera);
   const aspect = useThree((s) => s.size.width / Math.max(1, s.size.height));
@@ -147,8 +155,24 @@ function Scene({ analysis, clock, q, resetSignal, qty, amounts, view, dragging }
   useEffect(() => {
     if (!view) return;
     const v = CAMERA_VIEWS[view];
-    goal.current = { pos: new THREE.Vector3(...v.pos), target: new THREE.Vector3(...v.target) };
-  }, [view]);
+    // narrow viewports (split view, phones) see less horizontally: back the camera off
+    const k = Math.min(2, Math.max(1, 1.2 / aspect));
+    const target = new THREE.Vector3(...v.target);
+    const pos = new THREE.Vector3(...v.pos).sub(target).multiplyScalar(k).add(target);
+    goal.current = { pos, target };
+    // re-run only when the user picks a view, not on every resize
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view, viewNonce]);
+  // Discovery mode: fly to the selected object, keeping the current viewing direction
+  const scene = useThree((st) => st.scene);
+  useEffect(() => {
+    if (!selected || dragging) return;
+    if (!controls.current) return;
+    const g = focusGoal(scene, camera as THREE.PerspectiveCamera, selected, CHEM_BOUNDS);
+    if (g) goal.current = g;
+    // the drag offsets change the object position but should not move the camera again
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selected]);
   useFrame(() => {
     const g = goal.current;
     const c = controls.current;
@@ -162,12 +186,12 @@ function Scene({ analysis, clock, q, resetSignal, qty, amounts, view, dragging }
   return (
     <>
       <color attach="background" args={["#dfe4ea"]} />
-      <fog attach="fog" args={["#dfe4ea", 2.5, 6]} />
-      <LabEnvironment preset="chem" q={q} shadows shadowExtent={1} />
+      <fog attach="fog" args={["#e6eaee", 7, 16]} />
+      <LabEnvironment preset="chem" q={q} shadows shadowExtent={1.6} />
       <ContactShadows position={[0, 0.0005, -0.08]} scale={[1.7, 0.78]} opacity={0.4} blur={2.4} far={0.5} resolution={q.shadowSize >= 2048 ? 1024 : 512} />
-      <OrbitControls ref={controls} makeDefault enabled={!dragging} target={[0, 0.06, 0]} minDistance={0.25} maxDistance={2.2} maxPolarAngle={1.48} enableDamping dampingFactor={0.12} />
+      <OrbitControls ref={controls} makeDefault enabled={!dragging} target={[0, 0.06, 0]} minDistance={0.2} maxDistance={5.6} maxPolarAngle={1.48} enableDamping dampingFactor={0.12} />
 
-      <Room />
+      <ChemRoom q={q} />
 
       {/* permanent lab environment */}
       <Selectable id="shelf" position={[0, 0.36, -0.4]}>
@@ -220,62 +244,6 @@ function Scene({ analysis, clock, q, resetSignal, qty, amounts, view, dragging }
   );
 }
 
-function Room() {
-  return (
-    <group>
-      {/* epoxy-resin worktop (25 mm, rounded edge, marine edge lip) */}
-      <RoundedBox args={[1.7, 0.03, 0.78]} radius={0.006} smoothness={4} position={[0, -0.015, -0.08]} receiveShadow>
-        <meshPhysicalMaterial color="#1e2227" roughness={0.38} clearcoat={0.5} clearcoatRoughness={0.3} />
-      </RoundedBox>
-      {/* cabinet carcass, three doors with recessed pulls and a plinth */}
-      <mesh position={[0, -0.46, -0.1]} receiveShadow>
-        <boxGeometry args={[1.64, 0.82, 0.7]} />
-        <meshStandardMaterial color="#dfe3e8" roughness={0.75} />
-      </mesh>
-      {[-0.55, 0, 0.55].map((x) => (
-        <group key={x}>
-          <RoundedBox args={[0.53, 0.74, 0.018]} radius={0.004} smoothness={3} position={[x, -0.43, 0.253]}>
-            <meshStandardMaterial color="#e9edf1" roughness={0.6} />
-          </RoundedBox>
-          <RoundedBox args={[0.14, 0.014, 0.012]} radius={0.004} position={[x, -0.1, 0.268]}>
-            <meshStandardMaterial color="#a3a9b1" metalness={0.9} roughness={0.25} />
-          </RoundedBox>
-        </group>
-      ))}
-      <mesh position={[0, -0.865, 0.21]}>
-        <boxGeometry args={[1.64, 0.07, 0.02]} />
-        <meshStandardMaterial color="#3a3f47" roughness={0.6} />
-      </mesh>
-      {/* overhead LED panels (emissive, picked up by the bloom pass) */}
-      {[-0.5, 0.5].map((x) => (
-        <mesh key={x} position={[x, 1.4, -0.05]} rotation={[Math.PI / 2, 0, 0]}>
-          <planeGeometry args={[0.6, 0.3]} />
-          <meshBasicMaterial color={[1.6, 1.6, 1.55]} toneMapped={false} />
-        </mesh>
-      ))}
-      {/* floor and walls */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.9, 0]} receiveShadow>
-        <planeGeometry args={[8, 8]} />
-        <meshStandardMaterial color="#c9ced5" roughness={0.9} />
-      </mesh>
-      <mesh position={[0, 0.6, -0.5]} receiveShadow>
-        <planeGeometry args={[6, 3]} />
-        <meshStandardMaterial color="#eef1f4" roughness={0.95} />
-      </mesh>
-      {/* tiled splash-back */}
-      <mesh position={[0, 0.16, -0.495]}>
-        <planeGeometry args={[1.7, 0.32]} />
-        <meshStandardMaterial color="#f8fafc" roughness={0.4} />
-      </mesh>
-      {/* window light */}
-      <mesh position={[1.2, 0.9, -0.49]}>
-        <planeGeometry args={[0.8, 0.7]} />
-        <meshBasicMaterial color="#fffbe8" />
-      </mesh>
-    </group>
-  );
-}
-
 /* ---------- helpers ---------- */
 
 const WATER = new THREE.Color("#cfe6f5");
@@ -299,6 +267,8 @@ function Particles({
   size,
   opacity = 1,
   additive = false,
+  shape = "sphere",
+  metal = false,
   update,
 }: {
   count: number;
@@ -306,16 +276,21 @@ function Particles({
   size: number;
   opacity?: number;
   additive?: boolean;
+  /** sphere: bubbles, droplets · clump: curdy flocs · plate: glittering crystals */
+  shape?: "sphere" | "clump" | "plate";
+  metal?: boolean;
   update: (i: number, out: THREE.Vector3) => number; // returns scale (0 hides)
 }) {
   const ref = useRef<THREE.InstancedMesh>(null);
-  const tmp = useMemo(() => ({ m: new THREE.Matrix4(), p: new THREE.Vector3(), q: new THREE.Quaternion(), s: new THREE.Vector3() }), []);
-  useFrame(() => {
+  const tmp = useMemo(() => ({ m: new THREE.Matrix4(), p: new THREE.Vector3(), q: new THREE.Quaternion(), s: new THREE.Vector3(), e: new THREE.Euler() }), []);
+  useFrame(({ clock: c }) => {
     const mesh = ref.current;
     if (!mesh) return;
     for (let i = 0; i < count; i++) {
       const sc = update(i, tmp.p);
       tmp.s.setScalar(Math.max(sc, 0.00001));
+      if (shape === "plate") tmp.s.setY(tmp.s.y * 0.25);
+      if (shape !== "sphere") tmp.q.setFromEuler(tmp.e.set(i * 1.7 + (shape === "plate" ? c.elapsedTime * 0.6 : 0), i * 2.3, i * 0.9));
       tmp.m.compose(tmp.p, tmp.q, tmp.s);
       mesh.setMatrixAt(i, tmp.m);
     }
@@ -324,8 +299,8 @@ function Particles({
   if (count <= 0) return null;
   return (
     <instancedMesh ref={ref} args={[undefined, undefined, count]} frustumCulled={false}>
-      <sphereGeometry args={[size, 8, 6]} />
-      <meshStandardMaterial color={color} transparent={opacity < 1 || additive} opacity={opacity} depthWrite={!additive && opacity >= 1} blending={additive ? THREE.AdditiveBlending : THREE.NormalBlending} roughness={0.3} />
+      {shape === "sphere" ? <sphereGeometry args={[size, 8, 6]} /> : shape === "clump" ? <dodecahedronGeometry args={[size, 0]} /> : <boxGeometry args={[size * 2, size * 2, size * 2]} />}
+      <meshStandardMaterial color={color} transparent={opacity < 1 || additive} opacity={opacity} depthWrite={!additive && opacity >= 1} blending={additive ? THREE.AdditiveBlending : THREE.NormalBlending} roughness={metal ? 0.15 : shape === "clump" ? 0.95 : 0.3} metalness={metal ? 0.65 : 0} />
     </instancedMesh>
   );
 }
@@ -361,6 +336,11 @@ function SolutionRig({ analysis, clock, q }: { analysis: Analysis; clock: LabClo
   const temp = eff(analysis, "temperature");
   const catalyst = analysis.parsed?.conditions.find((c) => c.kind === "catalyst");
   const solidColor = catalyst ? "#2b2622" : (colorOf(other) ?? "#c9ccd1");
+  const dyn: ReactionDynamics = exp.dynamics;
+  const texture = dyn.precipitate?.texture ?? "fine";
+  const skate = !!dyn.skate && solidIsMetal;
+  const foam = useRef<THREE.Mesh>(null);
+  const foamLevel = useRef(0);
 
   const main = useRef<THREE.Mesh>(null);
   const mainMat = useRef<THREE.MeshPhysicalMaterial>(null);
@@ -380,10 +360,29 @@ function SolutionRig({ analysis, clock, q }: { analysis: Analysis; clock: LabClo
   }, [qty]);
 
   const radius = (y: number) => (flask ? flaskRadiusAt(y) - 0.002 : 0.0335);
-  const pptCount = ppt ? Math.round(160 * q.particles) : 0;
-  const bubbleCount = bubbles ? Math.round(70 * bubbles.vigor * q.particles) + 6 : 0;
+  // precipitate look per texture: few big flocs (curdy), soft blobs (gel), many tiny grains (fine), glittering plates
+  const pptLook = { curdy: { n: 80, size: 0.0034, shape: "clump" as const, opacity: 1 }, gelatinous: { n: 46, size: 0.0052, shape: "sphere" as const, opacity: 0.72 }, fine: { n: 240, size: 0.0011, shape: "sphere" as const, opacity: 1 }, crystalline: { n: 150, size: 0.0015, shape: "plate" as const, opacity: 1 } }[texture];
+  const pptCount = ppt ? Math.round(pptLook.n * q.particles) : 0;
+  const bubbleCount = bubbles ? Math.round(80 * Math.max(0.3, bubbles.vigor) * q.particles) + 8 : 0;
+  // each precipitate particle appears when the extent of reaction passes its threshold
+  const spawnU = useMemo(() => {
+    const out: number[] = [];
+    for (let i = 0; i < pptCount; i++) {
+      const target = rand(i) * 0.98;
+      let lo = 0;
+      let hi = 1;
+      for (let k = 0; k < 18; k++) {
+        const mid = (lo + hi) / 2;
+        if (extentAt(dyn, mid) < target) lo = mid;
+        else hi = mid;
+      }
+      out.push(hi);
+    }
+    return out;
+  }, [pptCount, dyn]);
   const tmpC = useMemo(() => new THREE.Color(), []);
-  const coloredBefore = colorOf(R[0]) || colorOf(mixMode ? R[1] : solution) ? 1 : 0;
+  // only liquids in the vessel count (a grey metal strip must not make the solution look coloured)
+  const coloredBefore = (mixMode ? colorOf(R[0]) || colorOf(R[1]) : colorOf(solution)) ? 1 : 0;
   const coloredAfter = colorFx ? (colorFx.to ? 1 : 0) : coloredBefore;
 
   useFrame(() => {
@@ -392,6 +391,7 @@ function SolutionRig({ analysis, clock, q }: { analysis: Analysis; clock: LabClo
     const pIns = prog(analysis, "insert", t);
     const pStir = prog(analysis, "stir", t);
     const rp = prog(analysis, "react", t);
+    const xi = extentAt(dyn, rp);
     // pouring vessel
     const lift = smoothstep(0, 0.3, pPour) - smoothstep(0.78, 1, pPour);
     const tilt = smoothstep(0.25, 0.5, pPour) * (1 - smoothstep(0.72, 0.9, pPour));
@@ -435,16 +435,26 @@ function SolutionRig({ analysis, clock, q }: { analysis: Analysis; clock: LabClo
     // colour: start → poured mix → products; precipitate turbidity
     if (mainMat.current) {
       tmpC.copy(startColor).lerp(pouredColor, mixMode ? 0.5 * flow : flow > 0 ? 1 : 0);
-      if (finalColor) tmpC.lerp(finalColor, smoothstep(0.05, 0.9, rp));
-      const amount = THREE.MathUtils.lerp(coloredBefore, coloredAfter, smoothstep(0.05, 0.9, rp));
+      if (finalColor) tmpC.lerp(finalColor, xi);
+      const amount = THREE.MathUtils.lerp(coloredBefore, coloredAfter, xi);
       let opacity = THREE.MathUtils.lerp(0.38, 0.75, amount);
       if (ppt) {
-        const turb = 0.75 * smoothstep(0, 0.25, rp) * (1 - 0.55 * smoothstep(0.45, 1, rp));
+        // turbidity = precipitate still suspended (formed − settled); fine BaSO₄ stays milky, curdy AgCl clears
+        const suspended = Math.max(0, xi - settledAt(dyn, rp));
+        const turb = 0.8 * (dyn.precipitate?.turbidity ?? 0.8) * suspended;
         tmpC.lerp(new THREE.Color(ppt.color), turb);
-        opacity = Math.max(opacity, 0.38 + turb * 0.5);
+        opacity = Math.max(opacity, 0.38 + turb * 0.55);
       }
       mainMat.current.color.copy(tmpC);
       mainMat.current.opacity = opacity;
+    }
+    if (foam.current) {
+      const target = (dyn.gas?.foam ?? 0) * rateAt(dyn, rp) * (rp > 0 && rp < 1 ? 1 : 0);
+      foamLevel.current += (target - foamLevel.current) * 0.08;
+      const h = foamLevel.current * (flask ? 0.05 : 0.035);
+      foam.current.visible = h > 0.0008;
+      foam.current.scale.set(flask ? (flaskRadiusAt(0.003 + state.current.level + h / 2) - 0.002) / 0.04 : 1, Math.max(0.0001, h), flask ? (flaskRadiusAt(0.003 + state.current.level + h / 2) - 0.002) / 0.04 : 1);
+      foam.current.position.y = 0.003 + state.current.level + h / 2;
     }
     // stirring rod
     if (rod.current) {
@@ -462,20 +472,30 @@ function SolutionRig({ analysis, clock, q }: { analysis: Analysis; clock: LabClo
       const from = new THREE.Vector3(0.17, 0.012, 0.08);
       const to = new THREE.Vector3(0, solidIsMetal && !flask ? 0.04 : 0.006, 0);
       const k = smoothstep(0, 1, pIns);
-      solid.current.position.lerpVectors(from, to, k);
-      solid.current.position.y += Math.sin(k * Math.PI) * 0.09;
-      const shrink = dissolve ? 1 - 0.65 * smoothstep(0, 1, rp) : 1;
-      solid.current.scale.setScalar(Math.max(0.05, shrink));
+      if (skate && k >= 1) {
+        // alkali metal floats (ρ(Na) = 0.97 g/cm³) and darts around on the surface while it reacts
+        const w = t * 2.6;
+        const rr = (flask ? 0.022 : 0.018) * (0.6 + 0.4 * Math.sin(t * 1.7));
+        solid.current.position.set(Math.cos(w) * rr, 0.003 + state.current.level + 0.002, Math.sin(w * 1.3) * rr);
+      } else {
+        solid.current.position.lerpVectors(from, to, k);
+        solid.current.position.y += Math.sin(k * Math.PI) * 0.09;
+      }
+      const shrink = skate ? 1 - xi : dissolve ? 1 - 0.65 * xi : 1;
+      solid.current.scale.setScalar(Math.max(skate ? 0.001 : 0.05, shrink));
       state.current.solidPos.copy(solid.current.position);
       if (solidMat.current && deposit) {
-        solidMat.current.color.set(solidColor).lerp(new THREE.Color(deposit.color), smoothstep(0.1, 0.85, rp));
-        solidMat.current.roughness = THREE.MathUtils.lerp(0.35, 0.85, smoothstep(0.1, 0.85, rp));
+        const cov = dyn.deposit?.morphology === "dendrite" ? 0.35 * xi : xi;
+        solidMat.current.color.set(solidColor).lerp(new THREE.Color(deposit.color), cov);
+        solidMat.current.roughness = THREE.MathUtils.lerp(0.35, 0.85, cov);
       }
     }
     if (thermo.current) {
       // 0–100 °C scale; reading from the calorimetry calculation when available
       const qq = qtyRef.current;
-      const T = qq && qq.tEnd != null ? qq.tStart + (qq.deltaT ?? 0) * smoothstep(0, 0.8, rp) : 25 + (temp ? temp.direction * Math.min(1, Math.abs(temp.dH) / 60) * 15 : 0) * smoothstep(0, 0.7, rp);
+      // heat released ∝ extent of reaction (minus a small lag for the thermometer)
+      const lagged = extentAt(dyn, Math.max(0, rp - 0.06));
+      const T = qq && qq.tEnd != null ? qq.tStart + (qq.deltaT ?? 0) * lagged : 25 + (temp ? temp.direction * Math.min(1, Math.abs(temp.dH) / 60) * 15 : 0) * lagged;
       const s = Math.min(0.98, Math.max(0.02, T / 100));
       thermo.current.scale.y = s;
       thermo.current.position.y = 0.004 + (0.19 * s) / 2;
@@ -499,18 +519,25 @@ function SolutionRig({ analysis, clock, q }: { analysis: Analysis; clock: LabClo
           <Particles
             count={pptCount}
             color={ppt.color}
-            size={0.0022}
+            size={pptLook.size}
+            shape={pptLook.shape}
+            opacity={pptLook.opacity}
+            metal={texture === "crystalline"}
             update={(i, out) => {
-              const rp = prog(analysis, "react", clock.t);
-              const spawn = rand(i) * 0.6;
-              const life = clamp01((rp - spawn) / 0.35);
+              const t = clock.t;
+              const rp = prog(analysis, "react", t);
+              const spawn = spawnU[i];
               if (rp <= spawn) return 0;
+              // settling time per particle: big flocs fall fast, fine grains slowly (Stokes: v ∝ r²)
+              const settleWin = Math.max(0.12, 1.15 - (dyn.precipitate?.settle ?? 0.3)) * (0.7 + rand(i, 6) * 0.6);
+              const life = clamp01((rp - spawn) / settleWin);
               const a = rand(i, 2) * Math.PI * 2;
               const r = Math.sqrt(rand(i, 3)) * radius(0.01) * 0.85;
               const yStart = 0.006 + rand(i, 4) * Math.max(0.01, state.current.level - 0.006);
               const yEnd = 0.004 + rand(i, 5) * 0.006 * (1 - r / 0.04);
-              out.set(Math.cos(a) * r, THREE.MathUtils.lerp(yStart, yEnd, smoothstep(0, 1, life)), Math.sin(a) * r);
-              return 1;
+              const jitter = texture === "fine" ? 0.0015 * (1 - life) : 0.0005 * (1 - life);
+              out.set(Math.cos(a) * r + Math.sin(t * 3 + i) * jitter, THREE.MathUtils.lerp(yStart, yEnd, smoothstep(0, 1, life)), Math.sin(a) * r + Math.cos(t * 2.6 + i) * jitter);
+              return texture === "gelatinous" ? 0.7 + rand(i, 7) * 0.8 : 0.6 + rand(i, 7) * 0.8;
             }}
           />
         )}
@@ -518,27 +545,52 @@ function SolutionRig({ analysis, clock, q }: { analysis: Analysis; clock: LabClo
           <Particles
             count={bubbleCount}
             color="#ffffff"
-            size={0.0026}
+            size={0.001}
             opacity={0.65}
             update={(i, out) => {
               const t = clock.t;
               const rp = prog(analysis, "react", t);
-              const intensity = smoothstep(0, 0.12, rp) * (1 - 0.8 * smoothstep(0.75, 1, rp));
-              if (intensity <= 0 || rand(i, 9) > intensity) return 0;
+              // number of active bubbles follows the reaction RATE, not a fixed envelope
+              const intensity = rp > 0 && rp < 1 ? rateAt(dyn, rp) : 0;
+              if (intensity <= 0.01 || rand(i, 9) > intensity) return 0;
               const lvl = state.current.level;
-              const speed = 0.35 + rand(i) * 0.4;
+              const g = dyn.gas ?? { site: "bulk", size: [0.8, 2] };
+              const dMm = g.size[0] + rand(i, 5) * (g.size[1] - g.size[0]); // bubble diameter, mm
+              const speed = 0.3 + 0.18 * dMm + rand(i) * 0.15; // larger bubbles rise faster
               const ph = (t * speed + rand(i, 2)) % 1;
               const src = state.current.solidPos;
-              const fromSolid = other?.state === "s" || !!catalyst;
+              const site = g.site;
               const a = rand(i, 3) * Math.PI * 2;
-              const r = fromSolid ? 0.004 + rand(i, 4) * 0.01 : Math.sqrt(rand(i, 4)) * 0.028;
-              const x = (fromSolid ? src.x : 0) + Math.cos(a) * r;
-              const z = (fromSolid ? src.z : 0) + Math.sin(a) * r;
-              const y0 = fromSolid ? Math.min(src.y, lvl) : 0.005;
-              out.set(x + Math.sin(t * 6 + i) * 0.0015, y0 + ph * Math.max(0.002, lvl - y0), z);
-              return 0.6 + rand(i, 5) * 0.8;
+              let x: number;
+              let z: number;
+              let y0: number;
+              if (site === "bulk") {
+                const r = Math.sqrt(rand(i, 4)) * radius(0.01) * 0.85;
+                x = Math.cos(a) * r;
+                z = Math.sin(a) * r;
+                y0 = 0.004 + rand(i, 8) * 0.5 * lvl;
+              } else if (site === "metal" && solidIsMetal && !skate) {
+                // nucleation along the metal strip surface
+                const r = 0.006 + rand(i, 4) * 0.004;
+                x = src.x + Math.cos(a) * r;
+                z = src.z + Math.sin(a) * r;
+                y0 = Math.min(lvl, Math.max(0.004, src.y - 0.03 + rand(i, 8) * 0.06));
+              } else {
+                const r = (site === "catalyst" ? 0.003 + rand(i, 4) * 0.016 : 0.004 + rand(i, 4) * 0.01) * (skate ? 0.6 : 1);
+                x = src.x + Math.cos(a) * r;
+                z = src.z + Math.sin(a) * r;
+                y0 = Math.min(src.y, lvl);
+              }
+              out.set(x + Math.sin(t * 6 + i) * 0.0012, y0 + ph * Math.max(0.002, lvl - y0), z);
+              return dMm / 2; // radius in mm × base size 1 mm
             }}
           />
+        )}
+        {dyn.gas && dyn.gas.foam > 0 && (
+          <mesh ref={foam} visible={false}>
+            <cylinderGeometry args={flask ? [0.04, 0.04, 1, 40] : [0.0335, 0.0335, 1, 40]} />
+            <meshStandardMaterial color="#fbfbf8" roughness={0.95} transparent opacity={0.92} />
+          </mesh>
         )}
       </Selectable>
 
@@ -577,11 +629,19 @@ function SolutionRig({ analysis, clock, q }: { analysis: Analysis; clock: LabClo
             <EvaporatingDish />
           </Selectable>
           <group ref={solid}>
-            {solidIsMetal ? (
-              <mesh castShadow rotation={[0, 0.4, flask ? Math.PI / 2 : 0]}>
-                <boxGeometry args={[0.008, flask ? 0.03 : 0.075, 0.014]} />
-                <meshStandardMaterial ref={solidMat} color={solidColor} metalness={0.85} roughness={0.35} />
+            {solidIsMetal && skate ? (
+              <mesh castShadow>
+                <sphereGeometry args={[0.005, 16, 12]} />
+                <meshStandardMaterial ref={solidMat} color={solidColor} metalness={0.9} roughness={0.25} />
               </mesh>
+            ) : solidIsMetal ? (
+              <group rotation={[0, 0.4, flask ? Math.PI / 2 : 0]}>
+                <mesh castShadow>
+                  <boxGeometry args={[0.008, flask ? 0.03 : 0.075, 0.014]} />
+                  <meshStandardMaterial ref={solidMat} color={solidColor} metalness={0.85} roughness={0.35} />
+                </mesh>
+                {dyn.deposit?.morphology === "dendrite" && deposit && <Dendrites clock={clock} analysis={analysis} dyn={dyn} color={deposit.color} length={flask ? 0.03 : 0.075} />}
+              </group>
             ) : (
               <mesh castShadow scale={catalyst ? [1, 0.35, 1] : [1, 0.8, 1]}>
                 <dodecahedronGeometry args={[catalyst ? 0.014 : 0.012, 0]} />
@@ -610,6 +670,7 @@ function HeatRig({ analysis, clock, q }: { analysis: Analysis; clock: LabClock; 
   const lampRef = useRef(0);
   const flameHolder = useRef<THREE.Group>(null);
   const startColor = colorOf(R[0]) ?? "#e8e6e0";
+  const dyn: ReactionDynamics = analysis.experiment!.dynamics;
   const tilt = -0.55;
   // tube mouth in world space (tube length 0.15 along local +y)
   const base = new THREE.Vector3(0, 0.118, -0.03);
@@ -620,16 +681,21 @@ function HeatRig({ analysis, clock, q }: { analysis: Analysis; clock: LabClock; 
     const ign = prog(analysis, "ignite", t);
     const rp = prog(analysis, "react", t);
     const done = prog(analysis, "done", t);
+    const xi = extentAt(dyn, rp);
+    // heating up: the solid warms (glow grows) before the decomposition temperature is reached
+    const onset = dyn.onset ?? 0.3;
+    const warm = smoothstep(0, onset, rp);
+    const glowK = (dyn.heat?.glow ?? 0.5) * (0.35 * warm + 0.65 * Math.min(1, xi * 1.5)) * (1 - done);
     lampRef.current = smoothstep(0, 1, ign) * (1 - smoothstep(0.3, 1, done));
     if (flameHolder.current) flameHolder.current.scale.setScalar(Math.max(0.001, lampRef.current));
-    if (solid.current) solid.current.scale.set(1, Math.max(0.05, smoothstep(0, 1, load) * (1 - 0.25 * rp)), 1);
+    if (solid.current) solid.current.scale.set(1, Math.max(0.05, smoothstep(0, 1, load) * (1 - 0.25 * xi)), 1);
     if (solidMat.current) {
       solidMat.current.color.set(startColor);
-      if (residue) solidMat.current.color.lerp(new THREE.Color(residue.color), smoothstep(0.1, 0.9, rp));
+      if (residue) solidMat.current.color.lerp(new THREE.Color(residue.color), xi);
       solidMat.current.emissive.set("#ff6a1a");
-      solidMat.current.emissiveIntensity = 0.45 * smoothstep(0, 0.3, rp) * (1 - done);
+      solidMat.current.emissiveIntensity = 0.9 * glowK;
     }
-    if (glow.current) glow.current.opacity = 0.5 * smoothstep(0, 0.3, rp) * (1 - done);
+    if (glow.current) glow.current.opacity = 0.9 * glowK;
   });
   return (
     <group>
@@ -662,10 +728,31 @@ function HeatRig({ analysis, clock, q }: { analysis: Analysis; clock: LabClock; 
           update={(i, out) => {
             const t = clock.t;
             const rp = prog(analysis, "react", t);
-            if (rp <= 0.05 || rp >= 1) return 0;
+            const r = rp > 0 && rp < 1 ? rateAt(dyn, rp) : 0;
+            if (r <= 0.02 || rand(i, 9) > r) return 0;
             const ph = (t * (0.4 + rand(i) * 0.3) + rand(i, 2)) % 1;
             out.set(mouth.x + ph * 0.05 + Math.sin(t * 3 + i) * 0.006, mouth.y + ph * 0.12, mouth.z + (rand(i, 3) - 0.5) * 0.02);
-            return (0.5 + ph) * smoothstep(0.05, 0.2, rp);
+            return 0.5 + ph;
+          }}
+        />
+      )}
+      {dyn.heat?.crackle && (
+        // decrepitation: crystals crackle and jump while they decompose (KMnO₄)
+        <Particles
+          count={Math.round(24 * q.particles)}
+          color={startColor}
+          size={0.0012}
+          shape="clump"
+          update={(i, out) => {
+            const t = clock.t;
+            const rp = prog(analysis, "react", t);
+            const r = rp > 0 && rp < 1 ? rateAt(dyn, rp) : 0;
+            if (r < 0.05) return 0;
+            const ph = (t * (1.4 + rand(i) * 1.2) + rand(i, 2)) % 1;
+            if (rand(i, 4) > r) return 0;
+            const along = 0.012 + ph * 0.05;
+            out.set(base.x - Math.sin(tilt) * along + (rand(i, 3) - 0.5) * 0.006, base.y + Math.cos(tilt) * along + Math.sin(ph * Math.PI) * 0.012, base.z + (rand(i, 5) - 0.5) * 0.006);
+            return 1;
           }}
         />
       )}
@@ -688,15 +775,19 @@ function BurnRig({ analysis, clock, q }: { analysis: Analysis; clock: LabClock; 
   const ribbon = useRef<THREE.Mesh>(null);
   const residueRef = useRef<THREE.Mesh>(null);
   const intensity = useRef(0);
+  const dyn: ReactionDynamics = analysis.experiment!.dynamics;
+  const fl = dyn.flame ?? { height: 1, brilliance: 1, smoke: null, flicker: 0.15 };
   useFrame(() => {
     const t = clock.t;
     const ign = prog(analysis, "ignite", t);
     const rp = prog(analysis, "react", t);
     const done = prog(analysis, "done", t);
-    intensity.current = smoothstep(0, 1, ign) * (metal ? 1 - smoothstep(0.85, 1, rp) : 1 - 0.7 * smoothstep(0, 1, done));
-    if (holder.current) holder.current.scale.setScalar(Math.max(0.001, intensity.current));
-    if (ribbon.current) ribbon.current.scale.y = Math.max(0.02, 1 - smoothstep(0, 1, rp));
-    if (residueRef.current) residueRef.current.scale.setScalar(Math.max(0.001, smoothstep(0, 1, rp)));
+    const xi = extentAt(dyn, rp);
+    intensity.current = smoothstep(0, 1, ign) * (metal ? 1 - smoothstep(0.92, 1, xi) : 1 - 0.7 * smoothstep(0, 1, done));
+    if (holder.current) holder.current.scale.setScalar(Math.max(0.001, intensity.current * fl.height));
+    // burn front moves at constant speed (zero order): the ribbon shortens linearly
+    if (ribbon.current) ribbon.current.scale.y = Math.max(0.02, 1 - xi);
+    if (residueRef.current) residueRef.current.scale.setScalar(Math.max(0.001, xi));
   });
   return (
     <group>
@@ -717,17 +808,34 @@ function BurnRig({ analysis, clock, q }: { analysis: Analysis; clock: LabClock; 
             <meshStandardMaterial color={fuel?.sub?.color.s ?? "#c7cace"} metalness={0.8} roughness={0.3} />
           </mesh>
           <group ref={holder} position={[0, 0.07, 0]}>
-            <Flame color={flame?.color ?? "#ffffff"} size={1.6} />
-            <pointLight color="#ffffff" intensity={0.25} distance={0.6} />
+            <Flame color={flame?.color ?? "#ffffff"} size={1.6} brilliance={fl.brilliance} flicker={fl.flicker} />
+            <pointLight color="#ffffff" intensity={0.12 * fl.brilliance} distance={0.8} />
           </group>
           <BurnOverlays analysis={analysis} clock={clock} q={q} flameY={0.08} />
+          {fl.smoke && (
+            // white MgO smoke drifting up from the burning ribbon
+            <Particles
+              count={Math.round(60 * q.particles)}
+              color={fl.smoke}
+              size={0.004}
+              opacity={0.35}
+              update={(i, out) => {
+                const t = clock.t;
+                const rp = prog(analysis, "react", t);
+                if (rp <= 0.02 || rp >= 1 || rand(i, 9) > rateAt(dyn, rp)) return 0;
+                const ph = (t * (0.25 + rand(i) * 0.2) + rand(i, 2)) % 1;
+                out.set(Math.sin(t + i) * 0.01 + ph * 0.03 * (rand(i, 3) - 0.5), 0.09 + ph * 0.22, Math.cos(t * 0.7 + i) * 0.01);
+                return 0.6 + ph * 2.2;
+              }}
+            />
+          )}
         </>
       ) : (
         <>
           <Selectable id="burner" position={[0, 0, 0]}>
             <Burner flame={0} color={flame?.color ?? "#4f8fff"} />
             <group ref={holder} position={[0, 0.11, 0]}>
-              <Flame color={flame?.color ?? "#4f8fff"} size={1.5} />
+              <Flame color={flame?.color ?? "#4f8fff"} size={1.5} brilliance={fl.brilliance} flicker={fl.flicker} />
             </group>
           </Selectable>
           <BurnOverlays analysis={analysis} clock={clock} q={q} flameY={0.13} />
@@ -784,7 +892,10 @@ function ChamberRig({ analysis, clock, q }: { analysis: Analysis; clock: LabCloc
               const rp = prog(analysis, "react", t);
               const loaded = prog(analysis, "load", t) || (t > 0 ? 1 : 0);
               const k = gi * 31 + i;
-              const vis = g.s.side === "reactant" ? (1 - smoothstep(0.2, 0.8, rp)) * smoothstep(0, 0.6, loaded) : smoothstep(0.2, 0.8, rp);
+              // each molecule converts when ξ passes its own threshold; equilibria leave reactants behind
+              const xi = extentAt(analysis.experiment!.dynamics, rp);
+              const thr = rand(k, 7);
+              const vis = g.s.side === "reactant" ? (thr >= xi ? 1 : 0) * smoothstep(0, 0.6, loaded) : thr < xi ? 1 : 0;
               if (vis <= 0.01) return 0;
               const w = t * (0.6 + rand(k) * 0.8) + rand(k, 2) * 10;
               const r = 0.03 + rand(k, 3) * 0.06;
@@ -808,6 +919,44 @@ function ChamberRig({ analysis, clock, q }: { analysis: Analysis; clock: LabCloc
         />
       ))}
     </Selectable>
+  );
+}
+
+/** Needle-like silver crystals growing outward from a copper wire ("silver tree"), length ∝ ξ. */
+function Dendrites({ clock, analysis, dyn, color, length }: { clock: LabClock; analysis: Analysis; dyn: ReactionDynamics; color: string; length: number }) {
+  const ref = useRef<THREE.InstancedMesh>(null);
+  const n = 46;
+  const seeds = useMemo(
+    () =>
+      Array.from({ length: n }, (_, i) => {
+        const y = (rand(i, 11) - 0.5) * length * 0.9;
+        const side = rand(i, 12) > 0.5 ? 1 : -1;
+        const dir = new THREE.Vector3(side * (0.6 + rand(i, 13) * 0.4), (rand(i, 14) - 0.3) * 0.8, (rand(i, 15) - 0.5) * 1.2).normalize();
+        return { origin: new THREE.Vector3(side * 0.004, y, (rand(i, 16) - 0.5) * 0.012), dir, max: 0.006 + rand(i, 17) * 0.012, delay: rand(i, 18) * 0.5 };
+      }),
+    [length],
+  );
+  const tmp = useMemo(() => ({ m: new THREE.Matrix4(), q: new THREE.Quaternion(), s: new THREE.Vector3(), p: new THREE.Vector3(), up: new THREE.Vector3(0, 1, 0) }), []);
+  useFrame(() => {
+    const mesh = ref.current;
+    if (!mesh) return;
+    const xi = extentAt(dyn, prog(analysis, "react", clock.t));
+    seeds.forEach((sd, i) => {
+      const g = clamp01((xi - sd.delay) / (1 - sd.delay));
+      const L = Math.max(0.00001, sd.max * g);
+      tmp.q.setFromUnitVectors(tmp.up, sd.dir);
+      tmp.p.copy(sd.origin).addScaledVector(sd.dir, L / 2);
+      tmp.s.set(g > 0 ? 1 : 0.0001, L, g > 0 ? 1 : 0.0001);
+      tmp.m.compose(tmp.p, tmp.q, tmp.s);
+      mesh.setMatrixAt(i, tmp.m);
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+  });
+  return (
+    <instancedMesh ref={ref} args={[undefined, undefined, n]} frustumCulled={false}>
+      <coneGeometry args={[0.0009, 1, 5]} />
+      <meshStandardMaterial color={color} metalness={0.9} roughness={0.2} />
+    </instancedMesh>
   );
 }
 

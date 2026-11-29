@@ -7,30 +7,85 @@ import { useAuth } from "./auth-provider";
 import { Logo } from "./ui";
 import { cx } from "@/lib/format-utils";
 
-const NAV = [
-  { href: "/intro", label: "Tanishuv ✦" },
-  { href: "/imtihonlar", label: "Imtihonlar" },
-  { href: "/fanlar", label: "Fanlar" },
-  { href: "/challenge", label: "Challenge ⚡" },
-  { href: "/battle", label: "Battle ⚔" },
-  { href: "/lab", label: "Laboratoriya 🧪" },
-  { href: "/reyting", label: "Reyting" },
-  { href: "/#jarayon", label: "Qanday ishlaydi" },
-  { href: "/#savollar", label: "Savollar" },
+type NavLink = { href: string; label: string; hint?: string };
+type NavGroup = { label: string; items: NavLink[] };
+
+/** Main navigation, grouped by product area. */
+const GROUPS: NavGroup[] = [
+  {
+    label: "Imtihonlar",
+    items: [
+      { href: "/imtihonlar", label: "Mock imtihonlar", hint: "To‘liq variant, mavzu bo‘yicha, diagnostika" },
+      { href: "/fanlar", label: "Fanlar va formatlar", hint: "Biologiya, kimyo, matematika, fizika, Multilevel" },
+      { href: "/challenge", label: "Kunlik challenge", hint: "Streak va XP" },
+      { href: "/battle", label: "Battle", hint: "Do‘st bilan bellashuv" },
+      { href: "/reyting", label: "Reyting" },
+    ],
+  },
+  {
+    label: "Virtual fan",
+    items: [
+      { href: "/lab/kimyo", label: "Kimyo laboratoriyasi", hint: "Tenglama → 3D tajriba" },
+      { href: "/lab/biologiya", label: "Biologiya laboratoriyasi", hint: "Hujayra, DNK, mikroskop, anatomiya" },
+      { href: "/lab/fizika", label: "Fizika laboratoriyasi", hint: "Mexanika, elektr, optika, to‘lqinlar" },
+      { href: "/lab/molekula", label: "Molecular Studio", hint: "PubChem / PDB qidiruvi va konstruktor" },
+      { href: "/lab/titrlash", label: "Titrlash", hint: "pH egri chizig‘i va indikatorlar" },
+      { href: "/lab", label: "Barcha laboratoriyalar" },
+    ],
+  },
+  {
+    label: "O‘quv",
+    items: [
+      { href: "/kartalar", label: "Kartochkalar", hint: "SM-2 takrorlash" },
+      { href: "/videolar", label: "Video darslar" },
+      { href: "/xonalar", label: "O‘quv xonalari" },
+      { href: "/dostlar", label: "Do‘stlar" },
+      { href: "/intro", label: "Platforma bilan tanishuv" },
+    ],
+  },
 ];
+const SINGLE: NavLink[] = [{ href: "/#savollar", label: "Savollar" }];
+
+const isActive = (pathname: string | null, href: string) => !!pathname && (pathname === href || (href !== "/lab" && pathname.startsWith(href + "/")) || (href === "/lab" && pathname === "/lab"));
 
 function DesktopNav({ pathname }: { pathname: string | null }) {
   return (
     <nav aria-label="Asosiy menyu" className="hidden flex-1 items-center gap-1 xl:flex">
-      {NAV.map((n) => (
-        <Link
-          key={n.href}
-          href={n.href}
-          className={cx(
-            "whitespace-nowrap rounded-[2px] px-3 py-2 text-sm font-medium text-ink-2 transition-colors hover:bg-paper-2 hover:text-ink",
-            pathname === n.href && "bg-paper-2 text-ink",
-          )}
-        >
+      {GROUPS.map((g) => {
+        const active = g.items.some((i) => isActive(pathname, i.href));
+        return (
+          <div key={g.label} className="group relative">
+            <button
+              type="button"
+              aria-haspopup="true"
+              className={cx(
+                "flex items-center gap-1 whitespace-nowrap rounded-[2px] px-3 py-2 text-sm font-medium text-ink-2 transition-colors hover:bg-paper-2 hover:text-ink",
+                active && "bg-paper-2 text-ink",
+              )}
+            >
+              {g.label}
+              <span aria-hidden className="text-[10px] opacity-60 transition-transform group-hover:rotate-180 group-focus-within:rotate-180">
+                ▾
+              </span>
+            </button>
+            {/* opens on hover and on keyboard focus (focus-within), closes when focus leaves */}
+            <div className="invisible absolute left-0 top-full z-50 pt-2 opacity-0 transition-opacity duration-150 group-focus-within:visible group-focus-within:opacity-100 group-hover:visible group-hover:opacity-100">
+              <ul className="sheet-hard min-w-[300px] p-2">
+                {g.items.map((i) => (
+                  <li key={i.href}>
+                    <Link href={i.href} className={cx("block rounded-[3px] px-3 py-2 hover:bg-paper-2", isActive(pathname, i.href) && "bg-paper-2")}>
+                      <span className="block text-sm font-semibold text-ink">{i.label}</span>
+                      {i.hint && <span className="block text-xs text-muted">{i.hint}</span>}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        );
+      })}
+      {SINGLE.map((n) => (
+        <Link key={n.href} href={n.href} className="whitespace-nowrap rounded-[2px] px-3 py-2 text-sm font-medium text-ink-2 transition-colors hover:bg-paper-2 hover:text-ink">
           {n.label}
         </Link>
       ))}
@@ -107,17 +162,27 @@ export function SiteHeader() {
       {open && (
         <div
           id="mobile-nav"
-          className="fixed inset-x-0 top-16 bottom-0 z-40 overflow-y-auto border-t-[1.5px] border-ink bg-paper animate-fade xl:hidden"
+          className="fixed inset-x-0 top-16 z-40 h-[calc(100dvh-4rem)] overflow-y-auto border-t-[1.5px] border-ink bg-paper animate-fade xl:hidden"
           onClick={(e) => {
             // Close the menu after any link/button inside it is activated.
             if ((e.target as HTMLElement).closest("a,button")) setOpen(false);
           }}
         >
           <nav aria-label="Mobil menyu" className="flex flex-col px-4 py-4">
-            {NAV.map((n, i) => (
-              <Link key={n.href} href={n.href} className="flex items-baseline gap-4 border-b border-hair py-4">
-                <span className="num text-xs text-accent">{String(i + 1).padStart(2, "0")}</span>
-                <span className="display text-3xl">{n.label}</span>
+            {GROUPS.map((g) => (
+              <div key={g.label} className="border-b border-hair py-3">
+                <p className="eyebrow mb-1 text-accent">{g.label}</p>
+                {g.items.map((i) => (
+                  <Link key={i.href} href={i.href} className="flex items-baseline justify-between gap-4 py-2">
+                    <span className="display text-2xl">{i.label}</span>
+                    {i.hint && <span className="hidden text-right text-xs text-muted sm:block">{i.hint}</span>}
+                  </Link>
+                ))}
+              </div>
+            ))}
+            {SINGLE.map((n) => (
+              <Link key={n.href} href={n.href} className="border-b border-hair py-3">
+                <span className="display text-2xl">{n.label}</span>
               </Link>
             ))}
             <div className="mt-6 grid gap-2">
