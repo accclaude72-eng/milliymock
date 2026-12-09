@@ -109,7 +109,7 @@ class MainActivity : ComponentActivity() {
                 var signedIn by remember { mutableStateOf(store.signedIn) }
                 if (!signedIn) {
                     LoginScreen(
-                        appName = "O‘quvchi",
+                        appName = "Student",
                         emoji = "🎓",
                         intro = "Haftalik natijalar, qo‘shimcha darslar, 3D laboratoriyalar va A+ sertifikat yo‘li — hammasi bir joyda.",
                         loginLabel = "ID raqam yoki email",

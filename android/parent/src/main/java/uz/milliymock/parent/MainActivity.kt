@@ -81,7 +81,7 @@ class MainActivity : ComponentActivity() {
                 val t = token
                 if (t == null) {
                     LoginScreen(
-                        appName = "Ota-ona",
+                        appName = "Ota-Ona",
                         emoji = "👨‍👩‍👧",
                         intro = "Farzandingizning haftalik test natijalari, o‘sish grafigi va o‘qituvchi izohlari.",
                         loginLabel = "Farzandingiz ID raqami yoki emaili",

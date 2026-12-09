@@ -2,6 +2,11 @@ package uz.milliymock.core
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -76,9 +81,9 @@ import kotlinx.coroutines.launch
 data class Brand(val primary: Color, val deep: Color, val glow: Color)
 
 object Brands {
-    val Student = Brand(Color(0xFF0B7A8C), Color(0xFF07343F), Color(0xFF39D0C3))
-    val Parent = Brand(Color(0xFFC2541B), Color(0xFF4A1C0B), Color(0xFFFFB36B))
-    val Teacher = Brand(Color(0xFF3B5BDB), Color(0xFF14204F), Color(0xFF8FA8FF))
+    val Student = Brand(Color(0xFF7C3AED), Color(0xFF2E1065), Color(0xFFF472B6))
+    val Parent = Brand(Color(0xFFEA580C), Color(0xFF7C2D12), Color(0xFFFBBF24))
+    val Teacher = Brand(Color(0xFF0EA5E9), Color(0xFF0C2A6B), Color(0xFF34D399))
 }
 
 val Good = Color(0xFF1D7A4B)
@@ -118,11 +123,7 @@ fun HeroHeader(eyebrow: String, title: String, subtitle: String? = null, trailin
             .statusBarsPadding()
             .padding(start = 20.dp, end = 12.dp, top = 18.dp, bottom = 26.dp),
     ) {
-        // Decorative rings
-        Canvas(Modifier.matchParentSize()) {
-            drawCircle(Color.White.copy(alpha = 0.07f), radius = size.minDimension * 0.9f, center = Offset(size.width * 1.05f, size.height * -0.1f))
-            drawCircle(Color.White.copy(alpha = 0.06f), radius = size.minDimension * 0.5f, center = Offset(size.width * 0.9f, size.height * 1.1f), style = Stroke(8f))
-        }
+        Bubbles(Modifier.matchParentSize())
         Row(verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f)) {
                 Text(eyebrow.uppercase(), color = Color.White.copy(alpha = 0.75f), fontSize = 12.sp, letterSpacing = 1.4.sp, fontWeight = FontWeight.SemiBold)
@@ -147,9 +148,10 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier) {
 fun AppCard(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     Card(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(22.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, CompositionLocalBrand.brand.primary.copy(alpha = 0.14f)),
     ) { content() }
 }
 
@@ -322,10 +324,11 @@ fun LoginScreen(appName: String, emoji: String, intro: String, loginLabel: Strin
             Box(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(bottomStart = 40.dp, bottomEnd = 40.dp)).background(Brush.linearGradient(listOf(b.deep, b.primary, b.glow))).statusBarsPadding().padding(28.dp),
             ) {
+                Bubbles(Modifier.matchParentSize())
                 Column {
                     Box(Modifier.size(64.dp).clip(RoundedCornerShape(20.dp)).background(Color.White.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) { Text(emoji, fontSize = 32.sp) }
                     Spacer(Modifier.height(18.dp))
-                    Text("Milliy Mock", color = Color.White.copy(alpha = 0.8f), fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
+                    Text("BEST ACADEMY", color = Color.White.copy(alpha = 0.85f), fontWeight = FontWeight.Black, letterSpacing = 3.sp)
                     Text(appName, color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(8.dp))
                     Text(intro, color = Color.White.copy(alpha = 0.88f), fontSize = 15.sp)
@@ -404,4 +407,19 @@ fun Divider() {
 @Composable
 fun OutlineBox(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     Box(modifier.border(1.dp, MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(16.dp)).padding(12.dp)) { content() }
+}
+
+/** Slowly drifting glowing bubbles behind headers. */
+@Composable
+fun Bubbles(modifier: Modifier = Modifier) {
+    val t by rememberInfiniteTransition(label = "bubbles").animateFloat(0f, 6.2832f, infiniteRepeatable(tween(14000, easing = LinearEasing), RepeatMode.Restart), label = "t")
+    Canvas(modifier) {
+        val w = size.width
+        val h = size.height
+        drawCircle(Color.White.copy(alpha = 0.10f), radius = size.minDimension * 0.8f, center = Offset(w * (1.0f + 0.05f * kotlin.math.sin(t)), h * (-0.1f + 0.08f * kotlin.math.cos(t))))
+        drawCircle(Color.White.copy(alpha = 0.08f), radius = size.minDimension * 0.45f, center = Offset(w * (0.85f + 0.06f * kotlin.math.cos(t)), h * (1.05f + 0.06f * kotlin.math.sin(t))), style = Stroke(10f))
+        drawCircle(Color.White.copy(alpha = 0.12f), radius = 14f, center = Offset(w * (0.55f + 0.2f * kotlin.math.sin(t * 2)), h * (0.25f + 0.15f * kotlin.math.cos(t))))
+        drawCircle(Color.White.copy(alpha = 0.10f), radius = 8f, center = Offset(w * (0.7f + 0.15f * kotlin.math.cos(t * 3)), h * (0.7f + 0.1f * kotlin.math.sin(t * 2))))
+        drawCircle(Color.White.copy(alpha = 0.09f), radius = 22f, center = Offset(w * (0.35f + 0.1f * kotlin.math.cos(t)), h * (0.85f + 0.08f * kotlin.math.sin(t * 2))))
+    }
 }
