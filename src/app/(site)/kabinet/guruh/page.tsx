@@ -5,6 +5,7 @@ import { Suspense, useState } from "react";
 import { CabinetNav } from "@/components/cabinet-nav";
 import { RequireCandidate } from "@/components/guards";
 import { APlusRoad, ResultList, ResultStats, WeeklyChart } from "@/components/school/results";
+import { ReviewCard } from "@/components/school/review-view";
 import { fmtSize, openLesson, useStudentHome, type Lesson } from "@/components/school/student-data";
 import { Alert, EmptyState, PageLoader } from "@/components/ui";
 import { cx } from "@/lib/format-utils";
@@ -17,11 +18,11 @@ export default function Page() {
   );
 }
 
-const KIND: Record<Lesson["kind"], [string, string]> = { video: ["🎬", "Video"], file: ["📄", "Fayl"], link: ["🔗", "Havola"], text: ["📝", "Matn"] };
+const KIND: Record<Lesson["kind"], [string, string]> = { test: ["🧾", "Test va yechim"], video: ["🎬", "Video"], file: ["📄", "Fayl"], link: ["🔗", "Havola"], text: ["📝", "Matn"] };
 
 function Group() {
   const { data, err } = useStudentHome();
-  const [tab, setTab] = useState<"results" | "lessons">("results");
+  const [tab, setTab] = useState<"results" | "lessons" | "reviews">("results");
   return (
     <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
       <CabinetNav />
@@ -48,11 +49,12 @@ function Group() {
             <APlusRoad path={data.aPlus} compact />
           </Link>
 
-          <div role="tablist" aria-label="Bo‘lim" className="grid grid-cols-2 gap-1 rounded-2xl bg-paper-2 p-1 sm:inline-grid sm:w-auto">
+          <div role="tablist" aria-label="Bo‘lim" className="grid grid-cols-3 gap-1 rounded-2xl bg-paper-2 p-1 sm:inline-grid sm:w-auto">
             {(
               [
                 ["results", `Natijalar (${data.results.length})`],
-                ["lessons", `Qo‘shimcha darslar (${data.lessons.length})`],
+                ["lessons", `Darslar (${data.lessons.length})`],
+                ["reviews", `Xatolarim (${data.reviews.length})`],
               ] as const
             ).map(([id, label]) => (
               <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)} className={cx("rounded-xl px-4 py-2 text-sm font-medium", tab === id ? "bg-card shadow-sm" : "text-ink-2")}>
@@ -67,8 +69,16 @@ function Group() {
               <WeeklyChart results={data.results} />
               <ResultList results={data.results} />
             </div>
-          ) : (
+          ) : tab === "lessons" ? (
             <Lessons lessons={data.lessons} />
+          ) : data.reviews.length ? (
+            <div className="space-y-2">
+              {data.reviews.map((r) => (
+                <ReviewCard key={r.id} r={r} />
+              ))}
+            </div>
+          ) : (
+            <p className="rounded-2xl border border-dashed border-hair p-6 text-center text-sm text-muted">O‘qituvchi javob varag‘ingizni tekshirgach, qaysi savolda xato qilganingiz va to‘g‘ri yechim shu yerda chiqadi.</p>
           )}
         </div>
       )}
@@ -95,10 +105,23 @@ function Lessons({ lessons }: { lessons: Lesson[] }) {
             </div>
           </div>
           {l.body && <p className="mt-3 whitespace-pre-line text-sm text-ink-2">{l.body}</p>}
-          {(l.hasFile || l.url) && (
-            <button className="btn btn-sm mt-3 self-start" onClick={() => openLesson(l)}>
-              {l.kind === "video" ? "Videoni ochish" : l.hasFile ? "Faylni ochish" : "Havolani ochish"}
-            </button>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {(l.hasFile || l.url) && (
+              <button className="btn btn-sm" onClick={() => openLesson(l)}>
+                {l.kind === "test" ? "Testni ochish" : l.kind === "video" ? "Videoni ochish" : l.hasFile ? "Faylni ochish" : "Havolani ochish"}
+              </button>
+            )}
+            {l.hasSolution && (
+              <button className="btn-ghost btn-sm" onClick={() => openLesson(l, "solution")}>
+                To‘liq yechimlar
+              </button>
+            )}
+          </div>
+          {l.solutionText && (
+            <details className="mt-3 rounded-xl bg-paper-2 p-3 text-sm">
+              <summary className="cursor-pointer font-medium">Yechimlarni ko‘rish</summary>
+              <p className="mt-2 whitespace-pre-line text-ink-2">{l.solutionText}</p>
+            </details>
           )}
         </li>
       ))}

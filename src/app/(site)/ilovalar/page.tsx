@@ -68,6 +68,16 @@ export default function Page() {
         ))}
       </div>
 
+      <section className="mt-10 rounded-3xl border border-hair bg-card p-6">
+        <h2 className="text-xl font-semibold">📱 iPhone (iOS) uchun</h2>
+        <p className="mt-2 text-sm text-ink-2">iPhone’da ilova sifatida o‘rnatish uchun Safari’da kerakli sahifani oching, pastdagi “Ulashish” (□↑) tugmasini bosing va “Bosh ekranga qo‘shish” (Add to Home Screen) ni tanlang. Ikonka bosh ekranda paydo bo‘ladi va ilova kabi to‘liq ekranda ochiladi.</p>
+        <div className="mt-4 grid gap-2 sm:grid-cols-3">
+          <Link href="/kabinet/guruh" className="btn-ghost justify-center">🎓 O‘quvchi sahifasi</Link>
+          <Link href="/ota-ona" className="btn-ghost justify-center">👨‍👩‍👧 Ota-ona sahifasi</Link>
+          <Link href="/oqituvchi" className="btn-ghost justify-center">📘 O‘qituvchi sahifasi</Link>
+        </div>
+      </section>
+
       <section className="mt-12 grid gap-8 lg:grid-cols-2">
         <div>
           <h2 className="text-xl font-semibold">Qanday o‘rnatiladi</h2>

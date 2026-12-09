@@ -225,12 +225,16 @@ interface LessonRow {
   group_id: string;
   title: string;
   body: string | null;
-  kind: "video" | "file" | "link" | "text";
+  kind: "video" | "file" | "link" | "text" | "test";
   url: string | null;
   storage_path: string | null;
   file_name: string | null;
   mime: string | null;
   size_bytes: number | null;
+  solution_path: string | null;
+  solution_name: string | null;
+  solution_mime: string | null;
+  solution_text: string | null;
   created_at: string;
 }
 
@@ -253,6 +257,9 @@ export interface LessonOut {
   fileName: string | null;
   mime: string | null;
   size: number | null;
+  hasSolution: boolean;
+  solutionName: string | null;
+  solutionText: string | null;
   createdAt: string;
 }
 
@@ -268,6 +275,9 @@ const toLesson = (l: LessonRow, groups: Map<string, GroupRow>): LessonOut => ({
   fileName: l.file_name,
   mime: l.mime,
   size: l.size_bytes,
+  hasSolution: !!l.solution_path,
+  solutionName: l.solution_name,
+  solutionText: l.solution_text,
   createdAt: l.created_at,
 });
 
@@ -305,7 +315,7 @@ export async function studentDashboard(uid: string) {
   const profile = await activeStudent(uid);
   const groups = await groupsOfStudent(uid);
   const gm = new Map(groups.map((g) => [g.id, g]));
-  const [results, lessons, names, mocks, access] = await Promise.all([
+  const [results, lessons, names, mocks, access, reviews] = await Promise.all([
     resultsOfStudent(uid, groups),
     groups.length
       ? (must(await sb().from("group_lessons").select("*").in("group_id", groups.map((g) => g.id)).order("created_at", { ascending: false }).limit(100), "lessons") as LessonRow[])
@@ -313,6 +323,7 @@ export async function studentDashboard(uid: string) {
     teacherNames(groups.map((g) => g.teacher_id).filter((x): x is string => !!x)),
     mockScores(uid),
     accessFor(uid),
+    reviewsFor({ student: uid }, gm),
   ]);
   return {
     me: { name: fullName(profile), candidateId: profile.candidateId, firstName: profile.firstName },
@@ -321,6 +332,7 @@ export async function studentDashboard(uid: string) {
     lessons: lessons.map((l) => toLesson(l, gm)),
     labs: access.labs,
     aPlus: aPlusPath(mocks, results, true),
+    reviews,
     /** localStorage key the website uses for its Supabase session (lets the app open the 3D labs signed in). */
     webStorageKey: webStorageKey(),
   };
@@ -364,11 +376,13 @@ export async function teacherDashboard(t: TeacherRow) {
 export async function teacherGroupDetail(t: TeacherRow, groupId: string) {
   const g = await assertTeachesGroup(t.user_id, groupId);
   const gm = new Map([[g.id, g]]);
-  const [results, lessons] = await Promise.all([
+  const [results, lessons, reviews] = await Promise.all([
     sb().from("weekly_results").select("*").eq("group_id", g.id).order("week_start", { ascending: false }).limit(1000),
     sb().from("group_lessons").select("*").eq("group_id", g.id).order("created_at", { ascending: false }).limit(200),
+    reviewsFor({ group: g.id }, gm),
   ]);
   return {
+    reviews,
     results: ((must(results, "group results") ?? []) as ResultRow[]).map((r) => ({ ...toResult(r, gm), studentId: r.student_id })),
     lessons: ((must(lessons, "group lessons") ?? []) as LessonRow[]).map((l) => toLesson(l, gm)),
   };
@@ -385,7 +399,7 @@ export async function profilesOf(ids: string[]): Promise<Map<string, Profile>> {
 }
 
 /** Signed link for an uploaded lesson file — only for group members and the group's teacher. */
-export async function lessonFileUrl(lessonId: string, viewer: { student?: string; teacher?: string }): Promise<string> {
+export async function lessonFileUrl(lessonId: string, viewer: { student?: string; teacher?: string }, part: "file" | "solution" = "file"): Promise<string> {
   const l = must(await sb().from("group_lessons").select("*").eq("id", lessonId).maybeSingle(), "lesson") as LessonRow | null;
   if (!l) throw new ApiError(404, "not_found", "Dars topilmadi.");
   let allowed = false;
@@ -398,7 +412,63 @@ export async function lessonFileUrl(lessonId: string, viewer: { student?: string
     allowed = !!m;
   }
   if (!allowed) throw new ApiError(404, "not_found", "Dars topilmadi.");
+  if (part === "solution") {
+    if (l.solution_path) return readUrl(LESSON_BUCKET, l.solution_path, 180);
+    throw new ApiError(404, "no_file", "Yechim fayli yo‘q.");
+  }
   if (l.storage_path) return readUrl(LESSON_BUCKET, l.storage_path, 180);
   if (l.url) return l.url;
   throw new ApiError(404, "no_file", "Bu darsda fayl yo‘q.");
+}
+
+/* -------------------------------------------------------- answer reviews */
+
+export interface ReviewItem {
+  q: string;
+  ok: boolean;
+  correct: string | null;
+  note: string | null;
+  image: string | null;
+}
+
+interface ReviewRow {
+  id: string;
+  group_id: string;
+  student_id: string;
+  title: string;
+  sheets: string[];
+  items: ReviewItem[];
+  created_at: string;
+}
+
+/** Signs many private storage paths at once (1 h). */
+export async function signPaths(paths: string[]): Promise<Map<string, string>> {
+  const uniq = [...new Set(paths.filter(Boolean))];
+  if (!uniq.length) return new Map();
+  const { data, error } = await sb().storage.from(LESSON_BUCKET).createSignedUrls(uniq, 3600);
+  if (error) console.error("[school] sign urls", error);
+  return new Map((data ?? []).filter((d) => d.signedUrl && d.path).map((d) => [d.path as string, d.signedUrl as string]));
+}
+
+/** Answer reviews with signed image links, for one student or one group. */
+export async function reviewsFor(by: { student?: string; group?: string }, groups: Map<string, GroupRow>) {
+  let q = sb().from("answer_reviews").select("*").order("created_at", { ascending: false }).limit(100);
+  q = by.student ? q.eq("student_id", by.student) : q.eq("group_id", by.group!);
+  const rows = (must(await q, "reviews") ?? []) as ReviewRow[];
+  const urls = await signPaths(rows.flatMap((r) => [...r.sheets, ...r.items.map((i) => i.image ?? "")]));
+  return rows.map((r) => {
+    const wrong = r.items.filter((i) => !i.ok).length;
+    return {
+      id: r.id,
+      groupId: r.group_id,
+      groupName: groups.get(r.group_id)?.name ?? "",
+      studentId: r.student_id,
+      title: r.title,
+      sheets: r.sheets.map((p) => urls.get(p)).filter((u): u is string => !!u),
+      items: r.items.map((i) => ({ q: i.q, ok: i.ok, correct: i.correct, note: i.note, image: i.image ? (urls.get(i.image) ?? null) : null })),
+      correct: r.items.length - wrong,
+      wrong,
+      createdAt: r.created_at,
+    };
+  });
 }

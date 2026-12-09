@@ -28,6 +28,7 @@ export const GET = route(async (req) => {
       subject: g.subject,
       note: g.note,
       teacherId: g.teacher_id,
+      createdByTeacher: !!(g as GroupRow & { created_by_teacher?: boolean }).created_by_teacher,
       students: mem
         .filter((m) => m.group_id === g.id)
         .map((m) => profiles.get(m.user_id))

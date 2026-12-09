@@ -84,6 +84,8 @@ import uz.milliymock.core.MilliyTheme
 import uz.milliymock.core.Parse
 import uz.milliymock.core.Pill
 import uz.milliymock.core.ResultCard
+import uz.milliymock.core.Review
+import uz.milliymock.core.ReviewCard
 import uz.milliymock.core.Ring
 import uz.milliymock.core.SectionTitle
 import uz.milliymock.core.SessionStore
@@ -130,7 +132,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-data class Home(val name: String, val candidateId: String, val groups: List<Group>, val results: List<WeeklyResult>, val lessons: List<Lesson>, val labs: Map<String, Boolean>, val aPlus: APlus, val storageKey: String?)
+data class Home(val name: String, val candidateId: String, val groups: List<Group>, val results: List<WeeklyResult>, val lessons: List<Lesson>, val labs: Map<String, Boolean>, val aPlus: APlus, val storageKey: String?, val reviews: List<Review>)
 
 private fun parseHome(o: JSONObject): Home {
     val me = o.getJSONObject("me")
@@ -144,6 +146,7 @@ private fun parseHome(o: JSONObject): Home {
         labs = listOf("chemistry", "biology", "physics").associateWith { labs?.optBoolean(it) == true },
         aPlus = Parse.aPlus(o.getJSONObject("aPlus")),
         storageKey = o.str("webStorageKey"),
+        reviews = o.optJSONArray("reviews").mapObj(Parse::review),
     )
 }
 
@@ -217,6 +220,11 @@ private fun ResultsTab(h: Home) {
             item { EmptyBox("👥", "Hali guruhga biriktirilmagansiz", "O‘qituvchingiz sizni guruhga qo‘shgach, natijalar shu yerda chiqadi. ID: ${h.candidateId}") }
             return@LazyColumn
         }
+        if (h.reviews.isNotEmpty()) {
+            item { SectionTitle("Tekshirilgan javoblarim") }
+            items(h.reviews, key = { "r" + it.id }) { ReviewCard(it) }
+            item { Spacer(Modifier.height(8.dp)) }
+        }
         item { StatsRow(h.results) }
         item { Spacer(Modifier.height(12.dp)) }
         item { WeeklyChart(h.results) }
@@ -232,7 +240,7 @@ private fun ResultsTab(h: Home) {
     }
 }
 
-private val KIND = mapOf("video" to "🎬", "file" to "📄", "link" to "🔗", "text" to "📝")
+private val KIND = mapOf("test" to "🧾", "video" to "🎬", "file" to "📄", "link" to "🔗", "text" to "📝")
 
 @Composable
 private fun LessonsTab(h: Home, store: SessionStore) {
@@ -258,6 +266,29 @@ private fun LessonsTab(h: Home, store: SessionStore) {
                         Spacer(Modifier.height(10.dp))
                         Text(l.body.orEmpty(), fontSize = 14.sp)
                     }
+                    fun open(part: String) {
+                        msg = null
+                        scope.launch {
+                            try {
+                                val url = if (part == "file" && !l.hasFile && l.url != null) l.url else (store.authed("GET", "/api/school/lesson-url?id=${l.id}&part=$part") as JSONObject).getString("url")
+                                ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                            } catch (e: ApiError) {
+                                msg = e.message
+                            } catch (e: Exception) {
+                                msg = "Ochib bo‘lmadi: ${e.message}"
+                            }
+                        }
+                    }
+                    if (l.hasSolution) {
+                        Spacer(Modifier.height(8.dp))
+                        OutlinedButton(onClick = { open("solution") }, shape = RoundedCornerShape(12.dp)) { Text("To‘liq yechimlar") }
+                    }
+                    if (l.solutionText != null) {
+                        Spacer(Modifier.height(8.dp))
+                        var show by remember { mutableStateOf(false) }
+                        Text(if (show) "Yechimlarni yashirish ▲" else "Yechimlarni ko‘rish ▼", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold, modifier = Modifier.clickable { show = !show })
+                        if (show) Text(l.solutionText.orEmpty(), fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
+                    }
                     if (l.hasFile || l.url != null) {
                         Spacer(Modifier.height(12.dp))
                         Button(onClick = {
@@ -272,7 +303,7 @@ private fun LessonsTab(h: Home, store: SessionStore) {
                                     msg = "Ochib bo‘lmadi: ${e.message}"
                                 }
                             }
-                        }, shape = RoundedCornerShape(12.dp)) { Text(if (l.kind == "video") "▶  Videoni ko‘rish" else if (l.hasFile) "Faylni ochish" else "Havolani ochish") }
+                        }, shape = RoundedCornerShape(12.dp)) { Text(if (l.kind == "test") "Testni ochish" else if (l.kind == "video") "▶  Videoni ko‘rish" else if (l.hasFile) "Faylni ochish" else "Havolani ochish") }
                     }
                 }
             }

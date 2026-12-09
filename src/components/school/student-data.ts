@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { api, errorText } from "@/lib/api";
 import type { APlusPath, WeeklyResult } from "@/lib/school";
+import type { ReviewOut } from "./review-view";
 
 export interface Lesson {
   id: string;
@@ -10,12 +11,15 @@ export interface Lesson {
   groupName: string;
   title: string;
   body: string | null;
-  kind: "video" | "file" | "link" | "text";
+  kind: "video" | "file" | "link" | "text" | "test";
   url: string | null;
   hasFile: boolean;
   fileName: string | null;
   mime: string | null;
   size: number | null;
+  hasSolution: boolean;
+  solutionName: string | null;
+  solutionText: string | null;
   createdAt: string;
 }
 
@@ -26,6 +30,7 @@ export interface StudentHome {
   lessons: Lesson[];
   labs: Record<"chemistry" | "biology" | "physics", boolean>;
   aPlus: APlusPath;
+  reviews: ReviewOut[];
 }
 
 /** Loads the signed-in student's school dashboard. */
@@ -40,11 +45,11 @@ export function useStudentHome() {
   return { data, err };
 }
 
-export async function openLesson(l: Lesson) {
-  if (!l.hasFile && l.url) return window.open(l.url, "_blank", "noopener");
+export async function openLesson(l: Lesson, part: "file" | "solution" = "file") {
+  if (part === "file" && !l.hasFile && l.url) return window.open(l.url, "_blank", "noopener");
   const w = window.open("about:blank", "_blank");
   try {
-    const { url } = await api<{ url: string }>(`/api/school/lesson-url?id=${l.id}`);
+    const { url } = await api<{ url: string }>(`/api/school/lesson-url?id=${l.id}&part=${part}`);
     if (w) {
       w.opener = null;
       w.location.href = url;

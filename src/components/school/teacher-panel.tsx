@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ResultList } from "@/components/school/results";
+import { ReviewCard, type ReviewOut } from "@/components/school/review-view";
 import { fmtSize } from "@/components/school/student-data";
 import { Alert, PageLoader } from "@/components/ui";
 import { cx } from "@/lib/format-utils";
@@ -32,7 +33,9 @@ interface THome {
 interface TLesson {
   id: string;
   title: string;
-  kind: "video" | "file" | "link" | "text";
+  kind: "video" | "file" | "link" | "text" | "test";
+  hasSolution?: boolean;
+  solutionName?: string | null;
   url: string | null;
   hasFile: boolean;
   fileName: string | null;
@@ -59,6 +62,17 @@ async function raw<T>(path: string, init: RequestInit = {}): Promise<T> {
   const j = (await res.json().catch(() => null)) as { ok: boolean; data?: T; error?: { message: string } } | null;
   if (!j?.ok) throw new HttpErr(res.status, j?.error?.message ?? "Xatolik yuz berdi.");
   return j.data as T;
+}
+
+type CallFn = <T>(path: string, opts?: { method?: string; body?: unknown }) => Promise<T>;
+
+/** Uploads one file to the group's private storage; returns its storage path. */
+async function uploadFile(call: CallFn, groupId: string, file: File): Promise<{ path: string; fileName: string; mime: string }> {
+  const mime = file.type || "application/octet-stream";
+  const u = await call<{ path: string; uploadUrl: string }>("/api/school/teacher/upload", { method: "POST", body: { groupId, fileName: file.name, mime, size: file.size } });
+  const put = await fetch(u.uploadUrl, { method: "PUT", headers: { "Content-Type": mime, "x-upsert": "false" }, body: file });
+  if (!put.ok) throw new Error(`“${file.name}” yuklanmadi. Qayta urinib ko‘ring.`);
+  return { path: u.path, fileName: file.name, mime };
 }
 
 function useTeacherSession() {
@@ -153,6 +167,7 @@ function TeacherHome({ call, onLogout }: { call: Call; onLogout: () => void }) {
   const [home, setHome] = useState<THome | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [gid, setGid] = useState<string | null>(null);
+  const [hn, setHn] = useState(0);
   useEffect(() => {
     call<THome>("/api/school/teacher")
       .then((h) => {
@@ -160,7 +175,8 @@ function TeacherHome({ call, onLogout }: { call: Call; onLogout: () => void }) {
         setGid((g) => g ?? h.groups[0]?.id ?? null);
       })
       .catch((e: HttpErr) => (e.status === 401 ? onLogout() : setErr(e.message)));
-  }, [call, onLogout]);
+  }, [call, onLogout, hn]);
+  const reloadHome = () => setHn((n) => n + 1);
   if (err) return <div className="mx-auto max-w-3xl px-4 py-10"><Alert tone="error">{err}</Alert></div>;
   if (!home) return <PageLoader />;
   const g = home.groups.find((x) => x.id === gid) ?? null;
@@ -179,9 +195,10 @@ function TeacherHome({ call, onLogout }: { call: Call; onLogout: () => void }) {
           Chiqish
         </button>
       </div>
+      <NewGroup call={call} onDone={(id) => { setGid(id); reloadHome(); }} />
       {home.groups.length === 0 ? (
         <Alert tone="info" className="mt-6">
-          Sizga hali guruh biriktirilmagan. Administrator guruh ochib, sizni unga biriktiradi.
+          Hali guruhingiz yo‘q. Yuqorida yangi guruh yarating yoki administrator sizga guruh biriktiradi.
         </Alert>
       ) : (
         <>
@@ -192,37 +209,43 @@ function TeacherHome({ call, onLogout }: { call: Call; onLogout: () => void }) {
               </button>
             ))}
           </div>
-          {g && <GroupWork key={g.id} g={g} call={call} />}
+          {g && <GroupWork key={g.id} g={g} call={call} onMembers={reloadHome} />}
         </>
       )}
     </div>
   );
 }
 
-function GroupWork({ g, call }: { g: TGroup; call: Call }) {
-  const [detail, setDetail] = useState<{ results: (WeeklyResult & { studentId: string })[]; lessons: TLesson[] } | null>(null);
-  const [tab, setTab] = useState<"enter" | "history" | "lessons">("enter");
+function GroupWork({ g, call, onMembers }: { g: TGroup; call: Call; onMembers: () => void }) {
+  const [detail, setDetail] = useState<{ results: (WeeklyResult & { studentId: string })[]; lessons: TLesson[]; reviews: ReviewOut[] } | null>(null);
+  const [tab, setTab] = useState<"enter" | "history" | "lessons" | "reviews" | "members">("enter");
   const [nonce, setNonce] = useState(0);
   useEffect(() => {
-    call<{ results: (WeeklyResult & { studentId: string })[]; lessons: TLesson[] }>(`/api/school/teacher/group?id=${g.id}`).then(setDetail, () => setDetail({ results: [], lessons: [] }));
+    call<{ results: (WeeklyResult & { studentId: string })[]; lessons: TLesson[]; reviews: ReviewOut[] }>(`/api/school/teacher/group?id=${g.id}`).then(setDetail, () => setDetail({ results: [], lessons: [], reviews: [] }));
   }, [g.id, call, nonce]);
   const reload = () => setNonce((n) => n + 1);
   return (
     <div className="mt-6 space-y-5">
-      <div role="tablist" className="grid grid-cols-3 gap-1 rounded-2xl bg-paper-2 p-1 sm:inline-grid">
+      <div role="tablist" className="no-scrollbar flex gap-1 overflow-x-auto rounded-2xl bg-paper-2 p-1 sm:inline-flex">
         {(
           [
             ["enter", "Natija kiritish"],
             ["history", "Natijalar tarixi"],
-            ["lessons", "Darslar"],
+            ["lessons", "Darslar va testlar"],
+            ["reviews", "Javoblarni tekshirish"],
+            ["members", `O‘quvchilar (${g.students.length})`],
           ] as const
         ).map(([id, l]) => (
-          <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)} className={cx("rounded-xl px-3 py-2 text-sm font-medium", tab === id ? "bg-card shadow-sm" : "text-ink-2")}>
+          <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)} className={cx("shrink-0 rounded-xl px-3 py-2 text-sm font-medium", tab === id ? "bg-card shadow-sm" : "text-ink-2")}>
             {l}
           </button>
         ))}
       </div>
-      {!detail ? (
+      {tab === "members" ? (
+        <Members g={g} call={call} onChange={onMembers} />
+      ) : tab === "reviews" && detail ? (
+        <Reviews g={g} reviews={detail.reviews} call={call} onChange={reload} />
+      ) : !detail ? (
         <PageLoader />
       ) : tab === "enter" ? (
         <EnterResults g={g} call={call} onSaved={reload} />
@@ -303,27 +326,28 @@ function LessonsAdmin({ g, lessons, call, onChange }: { g: TGroup; lessons: TLes
   const [body, setBody] = useState("");
   const [url, setUrl] = useState("");
   const [file, setFile] = useState<File | null>(null);
+  const [sol, setSol] = useState<File | null>(null);
+  const [solText, setSolText] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null);
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setMsg(null);
     try {
-      let up: { path: string; fileName: string; mime: string } | null = null;
-      if (file) {
-        setBusy("Fayl yuklanmoqda…");
-        const mime = file.type || "application/octet-stream";
-        const u = await call<{ path: string; uploadUrl: string }>("/api/school/teacher/upload", { method: "POST", body: { groupId: g.id, fileName: file.name, mime, size: file.size } });
-        const put = await fetch(u.uploadUrl, { method: "PUT", headers: { "Content-Type": mime, "x-upsert": "false" }, body: file });
-        if (!put.ok) throw new Error("Fayl yuklanmadi. Qayta urinib ko‘ring.");
-        up = { path: u.path, fileName: file.name, mime };
-      }
+      setBusy("Fayl yuklanmoqda…");
+      const up = file ? await uploadFile(call, g.id, file) : null;
+      const solUp = kind === "test" && sol ? await uploadFile(call, g.id, sol) : null;
       setBusy("Saqlanmoqda…");
-      await call("/api/school/teacher/lessons", { method: "POST", body: { groupId: g.id, title, body: body || null, kind, url: up ? null : url.trim() || null, file: up } });
+      await call("/api/school/teacher/lessons", {
+        method: "POST",
+        body: { groupId: g.id, title, body: body || null, kind, url: up ? null : url.trim() || null, file: up, solution: solUp, solutionText: kind === "test" ? solText.trim() || null : null },
+      });
       setTitle("");
       setBody("");
       setUrl("");
       setFile(null);
+      setSol(null);
+      setSolText("");
       setMsg({ ok: true, t: "Dars qo‘shildi. Guruh o‘quvchilari uni ko‘radi." });
       onChange();
     } catch (e) {
@@ -336,9 +360,10 @@ function LessonsAdmin({ g, lessons, call, onChange }: { g: TGroup; lessons: TLes
     <div className="grid gap-6 lg:grid-cols-2">
       <form onSubmit={submit} className="space-y-3 rounded-2xl border border-hair bg-card p-4">
         <h3 className="font-semibold">Yangi qo‘shimcha dars</h3>
-        <div className="grid grid-cols-4 gap-1 rounded-xl bg-paper-2 p-1 text-sm">
+        <div className="grid grid-cols-5 gap-1 rounded-xl bg-paper-2 p-1 text-sm">
           {(
             [
+              ["test", "🧾 Test"],
               ["video", "🎬 Video"],
               ["file", "📄 Fayl"],
               ["link", "🔗 Havola"],
@@ -352,7 +377,21 @@ function LessonsAdmin({ g, lessons, call, onChange }: { g: TGroup; lessons: TLes
         </div>
         <input className="field" required maxLength={140} placeholder="Sarlavha" value={title} onChange={(e) => setTitle(e.target.value)} aria-label="Sarlavha" />
         <textarea className="field min-h-24" maxLength={4000} placeholder="Tavsif yoki vazifa (ixtiyoriy)" value={body} onChange={(e) => setBody(e.target.value)} aria-label="Tavsif" />
-        {kind !== "text" && (
+        {kind === "test" && (
+          <div className="space-y-2 rounded-xl border border-hair p-3 text-sm">
+            <label className="block">
+              Testning asl nusxasi (PDF yoki rasm)
+              <input type="file" className="mt-1 block w-full" accept="application/pdf,image/*" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+            </label>
+            <label className="block">
+              To‘liq yechimlar fayli (PDF yoki rasm)
+              <input type="file" className="mt-1 block w-full" accept="application/pdf,image/*" onChange={(e) => setSol(e.target.files?.[0] ?? null)} />
+            </label>
+            <textarea className="field min-h-24" maxLength={8000} placeholder="yoki yechimlarni matn ko‘rinishida yozing (1-savol: B, chunki …)" value={solText} onChange={(e) => setSolText(e.target.value)} aria-label="Yechim matni" />
+            <p className="text-xs text-muted">Test va yechim shu guruhdagi barcha o‘quvchilarga ko‘rinadi.</p>
+          </div>
+        )}
+        {kind !== "text" && kind !== "test" && (
           <>
             {(kind === "video" || kind === "link") && <input className="field" type="url" placeholder="https://youtube.com/… yoki boshqa havola" value={url} onChange={(e) => setUrl(e.target.value)} disabled={!!file} aria-label="Havola" />}
             {(kind === "video" || kind === "file") && (
@@ -364,7 +403,7 @@ function LessonsAdmin({ g, lessons, call, onChange }: { g: TGroup; lessons: TLes
           </>
         )}
         {msg && <Alert tone={msg.ok ? "ok" : "error"}>{msg.t}</Alert>}
-        <button className="btn" disabled={!!busy || !title.trim() || (kind !== "text" && !file && !url.trim())}>
+        <button className="btn" disabled={!!busy || !title.trim() || (kind === "test" ? !file || (!sol && !solText.trim()) : kind !== "text" && !file && !url.trim())}>
           {busy ?? "Qo‘shish"}
         </button>
       </form>
@@ -374,7 +413,7 @@ function LessonsAdmin({ g, lessons, call, onChange }: { g: TGroup; lessons: TLes
             <span className="min-w-0">
               <b className="block">{l.title}</b>
               <span className="text-xs text-muted">
-                {l.kind} · {new Date(l.createdAt).toLocaleDateString("uz-UZ")}
+                {l.kind === "test" ? `test${l.hasSolution ? " + yechim" : ""}` : l.kind} · {new Date(l.createdAt).toLocaleDateString("uz-UZ")}
                 {l.fileName ? ` · ${l.fileName} ${fmtSize(l.size)}` : l.url ? ` · ${l.url}` : ""}
               </span>
             </span>
@@ -396,6 +435,201 @@ function LessonsAdmin({ g, lessons, call, onChange }: { g: TGroup; lessons: TLes
         ))}
         {lessons.length === 0 && <li className="rounded-2xl border border-dashed border-hair p-5 text-center text-sm text-muted">Hali dars qo‘shilmagan.</li>}
       </ul>
+    </div>
+  );
+}
+
+function NewGroup({ call, onDone }: { call: Call; onDone: (id: string) => void }) {
+  const [name, setName] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  return (
+    <form
+      className="mt-6 flex flex-wrap gap-2"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        setBusy(true);
+        setErr(null);
+        try {
+          const r = await call<{ id: string }>("/api/school/teacher/groups", { method: "POST", body: { action: "create", name } });
+          setName("");
+          onDone(r.id);
+        } catch (e) {
+          setErr((e as Error).message);
+        } finally {
+          setBusy(false);
+        }
+      }}
+    >
+      <input className="field max-w-xs" required minLength={2} maxLength={80} placeholder="Yangi guruh nomi (masalan: 9-B kimyo)" value={name} onChange={(e) => setName(e.target.value)} aria-label="Yangi guruh nomi" />
+      <button className="btn" disabled={busy || name.trim().length < 2}>
+        + Guruh yaratish
+      </button>
+      {err && <span className="self-center text-sm text-accent">{err}</span>}
+    </form>
+  );
+}
+
+function Members({ g, call, onChange }: { g: TGroup; call: Call; onChange: () => void }) {
+  const [id, setId] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null);
+  const act = async (body: Record<string, unknown>, done: string) => {
+    setBusy(true);
+    setMsg(null);
+    try {
+      await call("/api/school/teacher/groups", { method: "POST", body: { groupId: g.id, ...body } });
+      setMsg({ ok: true, t: done });
+      onChange();
+    } catch (e) {
+      setMsg({ ok: false, t: (e as Error).message });
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="space-y-4">
+      <form
+        className="flex flex-wrap gap-2 rounded-2xl border border-hair bg-card p-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void act({ action: "add", candidateId: id.trim() }, "O‘quvchi guruhga qo‘shildi.").then(() => setId(""));
+        }}
+      >
+        <input className="field max-w-xs" required placeholder="O‘quvchi ID raqami: MM-26-000123" value={id} onChange={(e) => setId(e.target.value)} aria-label="O‘quvchi ID raqami" />
+        <button className="btn" disabled={busy || id.trim().length < 5}>
+          Qo‘shish
+        </button>
+        <p className="w-full text-xs text-muted">O‘quvchi ID raqamini saytdagi kabinetidan (yoki ilovaning Profil bo‘limidan) oladi.</p>
+      </form>
+      {msg && <Alert tone={msg.ok ? "ok" : "error"}>{msg.t}</Alert>}
+      <ul className="divide-y divide-hair rounded-2xl border border-hair bg-card">
+        {g.students.map((s) => (
+          <li key={s.id} className="flex items-center justify-between gap-2 px-4 py-3 text-sm">
+            <span>
+              <b>{s.name}</b> <span className="text-xs text-muted">{s.candidateId}</span>
+            </span>
+            <button className="btn-ghost btn-sm" disabled={busy} onClick={() => window.confirm(`${s.name} guruhdan chiqarilsinmi?`) && act({ action: "remove", studentId: s.id }, `${s.name} guruhdan chiqarildi.`)}>
+              Chiqarish
+            </button>
+          </li>
+        ))}
+        {g.students.length === 0 && <li className="p-4 text-sm text-muted">Hali o‘quvchi yo‘q.</li>}
+      </ul>
+    </div>
+  );
+}
+
+interface QRow {
+  q: string;
+  ok: boolean;
+  correct: string;
+  note: string;
+  file: File | null;
+}
+
+function Reviews({ g, reviews, call, onChange }: { g: TGroup; reviews: ReviewOut[]; call: Call; onChange: () => void }) {
+  const [student, setStudent] = useState(g.students[0]?.id ?? "");
+  const [title, setTitle] = useState("Haftalik test");
+  const [sheets, setSheets] = useState<File[]>([]);
+  const [rows, setRows] = useState<QRow[]>(() => Array.from({ length: 10 }, (_, i) => ({ q: String(i + 1), ok: true, correct: "", note: "", file: null })));
+  const [busy, setBusy] = useState<string | null>(null);
+  const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null);
+  const setRow = (i: number, p: Partial<QRow>) => setRows((rs) => rs.map((r, j) => (j === i ? { ...r, ...p } : r)));
+  const setCount = (n: number) => setRows((rs) => Array.from({ length: Math.max(1, Math.min(200, n)) }, (_, i) => rs[i] ?? { q: String(i + 1), ok: true, correct: "", note: "", file: null }));
+  const names = new Map(g.students.map((s) => [s.id, s.name]));
+
+  const save = async () => {
+    setMsg(null);
+    try {
+      if (!student) throw new Error("O‘quvchini tanlang.");
+      setBusy("Rasmlar yuklanmoqda…");
+      const sheetPaths: string[] = [];
+      for (const f of sheets) sheetPaths.push((await uploadFile(call, g.id, f)).path);
+      const items = [];
+      for (const r of rows) items.push({ q: r.q, ok: r.ok, correct: r.ok ? null : r.correct.trim() || null, note: r.note.trim() || null, image: !r.ok && r.file ? (await uploadFile(call, g.id, r.file)).path : null });
+      setBusy("Saqlanmoqda…");
+      await call("/api/school/teacher/reviews", { method: "POST", body: { groupId: g.id, studentId: student, title, sheets: sheetPaths, items } });
+      setMsg({ ok: true, t: `${names.get(student)} uchun tekshiruv saqlandi. O‘quvchi xatolari va yechimlarni ko‘radi.` });
+      setSheets([]);
+      setRows((rs) => rs.map((r) => ({ ...r, ok: true, correct: "", note: "", file: null })));
+      onChange();
+    } catch (e) {
+      setMsg({ ok: false, t: (e as Error).message });
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  return (
+    <div className="grid gap-6 lg:grid-cols-[1.2fr_1fr]">
+      <div className="space-y-3 rounded-2xl border border-hair bg-card p-4">
+        <h3 className="font-semibold">O‘quvchi javobini tekshirish</h3>
+        <div className="grid gap-2 sm:grid-cols-3">
+          <select className="field" value={student} onChange={(e) => setStudent(e.target.value)} aria-label="O‘quvchi">
+            {g.students.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+              </option>
+            ))}
+          </select>
+          <input className="field" maxLength={140} value={title} onChange={(e) => setTitle(e.target.value)} aria-label="Test nomi" />
+          <label className="text-sm">
+            Savollar soni
+            <input className="field mt-1" type="number" min={1} max={200} value={rows.length} onChange={(e) => setCount(Number(e.target.value) || 1)} />
+          </label>
+        </div>
+        <label className="block text-sm">
+          O‘quvchi javob varag‘i rasmlari ({sheets.length} ta)
+          <input type="file" accept="image/*" multiple className="mt-1 block w-full" onChange={(e) => setSheets([...(e.target.files ?? [])].slice(0, 20))} />
+        </label>
+        <p className="text-xs text-muted">Xato savolni bosing — to‘g‘ri javob, izoh va yechim rasmini qo‘shing.</p>
+        <ul className="space-y-2">
+          {rows.map((r, i) => (
+            <li key={i} className={cx("rounded-xl border p-2", r.ok ? "border-hair" : "border-accent bg-accent-soft/30")}>
+              <div className="flex items-center gap-2">
+                <span className="w-16 text-sm font-semibold">{r.q}-savol</span>
+                <button type="button" className={cx("btn-sm rounded-lg px-3", r.ok ? "bg-ok text-paper" : "border border-hair")} onClick={() => setRow(i, { ok: true })}>
+                  ✓ To‘g‘ri
+                </button>
+                <button type="button" className={cx("btn-sm rounded-lg px-3", !r.ok ? "bg-accent text-paper" : "border border-hair")} onClick={() => setRow(i, { ok: false })}>
+                  ✗ Xato
+                </button>
+              </div>
+              {!r.ok && (
+                <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                  <input className="field" placeholder="To‘g‘ri javob (masalan: B)" maxLength={200} value={r.correct} onChange={(e) => setRow(i, { correct: e.target.value })} aria-label={`${r.q}-savol to‘g‘ri javobi`} />
+                  <input className="field" placeholder="Izoh (ixtiyoriy)" maxLength={1000} value={r.note} onChange={(e) => setRow(i, { note: e.target.value })} aria-label={`${r.q}-savol izohi`} />
+                  <label className="text-xs sm:col-span-2">
+                    Yechim rasmi
+                    <input type="file" accept="image/*" className="mt-1 block w-full" onChange={(e) => setRow(i, { file: e.target.files?.[0] ?? null })} />
+                  </label>
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+        {msg && <Alert tone={msg.ok ? "ok" : "error"}>{msg.t}</Alert>}
+        <button className="btn" disabled={!!busy || !student || !title.trim() || g.students.length === 0} onClick={save}>
+          {busy ?? `Saqlash (${rows.filter((r) => !r.ok).length} ta xato)`}
+        </button>
+      </div>
+      <div className="space-y-2">
+        <h3 className="font-semibold">Tekshirilganlar</h3>
+        {reviews.map((r) => (
+          <ReviewCard
+            key={r.id}
+            r={r}
+            subtitle={names.get(r.studentId) ?? ""}
+            onDelete={async () => {
+              if (!window.confirm("Tekshiruv o‘chirilsinmi?")) return;
+              await call(`/api/school/teacher/reviews?id=${r.id}`, { method: "DELETE" }).catch(() => undefined);
+              onChange();
+            }}
+          />
+        ))}
+        {reviews.length === 0 && <p className="rounded-2xl border border-dashed border-hair p-5 text-center text-sm text-muted">Hali tekshiruv yo‘q.</p>}
+      </div>
     </div>
   );
 }

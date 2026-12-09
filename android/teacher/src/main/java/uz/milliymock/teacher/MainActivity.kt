@@ -24,6 +24,8 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -45,7 +47,8 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.PrimaryScrollableTabRow
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
@@ -87,6 +90,8 @@ import uz.milliymock.core.MilliyTheme
 import uz.milliymock.core.Parse
 import uz.milliymock.core.Pill
 import uz.milliymock.core.ResultCard
+import uz.milliymock.core.Review
+import uz.milliymock.core.ReviewCard
 import uz.milliymock.core.SessionStore
 import uz.milliymock.core.WeekHeading
 import uz.milliymock.core.WeeklyResult
@@ -140,7 +145,10 @@ private fun TeacherApp(store: SessionStore, onLogout: () -> Unit) {
     var error by remember { mutableStateOf<String?>(null) }
     var nonce by remember { mutableIntStateOf(0) }
     var refreshing by remember { mutableStateOf(false) }
-    var open by remember { mutableStateOf<TGroup?>(null) }
+    var openId by remember { mutableStateOf<String?>(null) }
+    var newName by remember { mutableStateOf("") }
+    var createMsg by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
     var confirm by remember { mutableStateOf(false) }
 
     LaunchedEffect(nonce) {
@@ -168,10 +176,10 @@ private fun TeacherApp(store: SessionStore, onLogout: () -> Unit) {
     }
 
     Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
-        val g = open
+        val g = groups?.find { it.id == openId }
         if (g != null) {
-            BackHandler { open = null }
-            GroupScreen(g, store) { open = null }
+            BackHandler { openId = null }
+            GroupScreen(g, store, onMembers = { nonce++ }) { openId = null }
             return@Surface
         }
         val list = groups
@@ -186,9 +194,34 @@ private fun TeacherApp(store: SessionStore, onLogout: () -> Unit) {
                         }
                     }
                     item { Spacer(Modifier.height(12.dp)) }
-                    if (list.isEmpty()) item { EmptyBox("🗂️", "Hali guruh yo‘q", "Administrator guruh ochib, sizni unga biriktiradi.") }
+                    item {
+                        AppCard(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
+                            Column(Modifier.padding(14.dp)) {
+                                Text("Yangi guruh", fontWeight = FontWeight.SemiBold)
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    OutlinedTextField(newName, { newName = it.take(80) }, placeholder = { Text("masalan: 9-B kimyo") }, singleLine = true, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp))
+                                    Spacer(Modifier.width(8.dp))
+                                    Button(enabled = newName.trim().length >= 2, onClick = {
+                                        scope.launch {
+                                            try {
+                                                val r = store.authed("POST", "/api/school/teacher/groups", JSONObject().put("action", "create").put("name", newName.trim())) as JSONObject
+                                                newName = ""
+                                                createMsg = null
+                                                openId = r.getString("id")
+                                                nonce++
+                                            } catch (e: ApiError) {
+                                                createMsg = e.message
+                                            }
+                                        }
+                                    }, shape = RoundedCornerShape(12.dp)) { Text("Yaratish") }
+                                }
+                                createMsg?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 13.sp) }
+                            }
+                        }
+                    }
+                    if (list.isEmpty()) item { EmptyBox("🗂️", "Hali guruh yo‘q", "Yuqorida guruh yarating yoki administrator sizga guruh biriktiradi.") }
                     items(list, key = { it.id }) { gr ->
-                        AppCard(Modifier.padding(horizontal = 16.dp, vertical = 6.dp).clickable { open = gr }) {
+                        AppCard(Modifier.padding(horizontal = 16.dp, vertical = 6.dp).clickable { openId = gr.id }) {
                             Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Box(Modifier.size(52.dp).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
                                     Text(gr.name.take(2).uppercase(), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
@@ -210,10 +243,11 @@ private fun TeacherApp(store: SessionStore, onLogout: () -> Unit) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun GroupScreen(g: TGroup, store: SessionStore, onBack: () -> Unit) {
+private fun GroupScreen(g: TGroup, store: SessionStore, onMembers: () -> Unit, onBack: () -> Unit) {
     var tab by remember { mutableIntStateOf(0) }
     var results by remember { mutableStateOf<List<WeeklyResult>?>(null) }
     var lessons by remember { mutableStateOf<List<Lesson>>(emptyList()) }
+    var reviews by remember { mutableStateOf<List<Review>>(emptyList()) }
     var nonce by remember { mutableIntStateOf(0) }
     var error by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(nonce) {
@@ -221,6 +255,7 @@ private fun GroupScreen(g: TGroup, store: SessionStore, onBack: () -> Unit) {
             val o = store.authed("GET", "/api/school/teacher/group?id=${g.id}") as JSONObject
             results = o.optJSONArray("results").mapObj(Parse::result)
             lessons = o.optJSONArray("lessons").mapObj(Parse::lesson)
+            reviews = o.optJSONArray("reviews").mapObj(Parse::review)
             error = null
         } catch (e: ApiError) {
             error = e.message
@@ -231,8 +266,8 @@ private fun GroupScreen(g: TGroup, store: SessionStore, onBack: () -> Unit) {
         HeroHeader(g.subject ?: "Guruh", g.name, "${g.students.size} o‘quvchi") {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Orqaga", tint = Color.White) }
         }
-        PrimaryTabRow(selectedTabIndex = tab, containerColor = MaterialTheme.colorScheme.background) {
-            listOf("Natija kiritish", "Tarix", "Darslar").forEachIndexed { i, t -> Tab(selected = tab == i, onClick = { tab = i }, text = { Text(t) }) }
+        PrimaryScrollableTabRow(selectedTabIndex = tab, containerColor = MaterialTheme.colorScheme.background, edgePadding = 8.dp) {
+            listOf("Natija kiritish", "Tarix", "Darslar va testlar", "Javoblarni tekshirish", "O‘quvchilar (${g.students.size})").forEachIndexed { i, t -> Tab(selected = tab == i, onClick = { tab = i }, text = { Text(t) }) }
         }
         if (error != null) Text(error!!, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(16.dp))
         val names = remember(g) { g.students.associate { it.id to it.name } }
@@ -242,7 +277,9 @@ private fun GroupScreen(g: TGroup, store: SessionStore, onBack: () -> Unit) {
                 val r = results
                 if (r == null) Loading() else History(r, names, store) { nonce++ }
             }
-            else -> Lessons(g, lessons, store) { nonce++ }
+            2 -> Lessons(g, lessons, store) { nonce++ }
+            3 -> ReviewScreen(g, reviews, store) { nonce++ }
+            else -> Members(g, store, onMembers)
         }
     }
 }
@@ -402,6 +439,9 @@ private fun Lessons(g: TGroup, lessons: List<Lesson>, store: SessionStore, onCha
     var body by remember { mutableStateOf("") }
     var url by remember { mutableStateOf("") }
     var file by remember { mutableStateOf<Uri?>(null) }
+    var sol by remember { mutableStateOf<Uri?>(null) }
+    var solText by remember { mutableStateOf("") }
+    val pickSol = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { sol = it }
     var progress by remember { mutableStateOf<Float?>(null) }
     var busy by remember { mutableStateOf(false) }
     var msg by remember { mutableStateOf<Pair<Boolean, String>?>(null) }
@@ -438,7 +478,7 @@ private fun Lessons(g: TGroup, lessons: List<Lesson>, store: SessionStore, onCha
                     Text("Yangi qo‘shimcha dars", fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
                     Text("Faqat shu guruh o‘quvchilari ko‘radi.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf("video" to "🎬 Video", "file" to "📄 Fayl", "link" to "🔗 Havola", "text" to "📝 Matn").forEach { (k, l) ->
+                        listOf("test" to "🧾 Test", "video" to "🎬", "file" to "📄", "link" to "🔗", "text" to "📝").forEach { (k, l) ->
                             FilterChip(selected = kind == k, onClick = { kind = k; if (k == "text" || k == "link") file = null }, label = { Text(l, fontSize = 12.sp) })
                         }
                     }
@@ -447,16 +487,20 @@ private fun Lessons(g: TGroup, lessons: List<Lesson>, store: SessionStore, onCha
                     if ((kind == "video" || kind == "link") && file == null) {
                         OutlinedTextField(url, { url = it.trim() }, label = { Text("Havola (https://…)") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri), modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp))
                     }
-                    if (kind == "video" || kind == "file") {
+                    if (kind == "test") {
+                        OutlinedButton(onClick = { pickSol.launch("*/*") }, shape = RoundedCornerShape(12.dp)) { Text(if (sol == null) "To‘liq yechimlar fayli (PDF/rasm)" else "Yechim: ${fileInfo(ctx, sol!!).first}") }
+                        OutlinedTextField(solText, { solText = it.take(8000) }, label = { Text("yoki yechimlarni matn bilan yozing") }, minLines = 3, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp))
+                    }
+                    if (kind == "video" || kind == "file" || kind == "test") {
                         OutlinedButton(onClick = { pick.launch(if (kind == "video") "video/*" else "*/*") }, shape = RoundedCornerShape(12.dp)) {
-                            Text(if (info == null) (if (kind == "video") "yoki telefondan video tanlash" else "Fayl tanlash") else "${info.first} · ${fmtSize(info.second.takeIf { it >= 0 })}")
+                            Text(if (info == null) (if (kind == "video") "yoki telefondan video tanlash" else if (kind == "test") "Testning asl nusxasi (PDF/rasm)" else "Fayl tanlash") else "${info.first} · ${fmtSize(info.second.takeIf { it >= 0 })}")
                         }
                         Text("Fayl hajmi 50 MB gacha. Katta videolarni YouTube havolasi bilan qo‘shing.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     progress?.let { LinearProgressIndicator(progress = { it }, modifier = Modifier.fillMaxWidth().clip(CircleShape)) }
                     msg?.let { (ok, t) -> Text(t, color = if (ok) Good else MaterialTheme.colorScheme.error) }
                     Button(
-                        enabled = !busy && title.isNotBlank() && (kind == "text" || file != null || url.startsWith("https://")),
+                        enabled = !busy && title.isNotBlank() && (if (kind == "test") file != null && (sol != null || solText.isNotBlank()) else kind == "text" || file != null || url.startsWith("https://")),
                         modifier = Modifier.fillMaxWidth().height(50.dp),
                         shape = RoundedCornerShape(14.dp),
                         onClick = {
@@ -464,24 +508,19 @@ private fun Lessons(g: TGroup, lessons: List<Lesson>, store: SessionStore, onCha
                             msg = null
                             scope.launch {
                                 try {
-                                    var fileJson: Any = JSONObject.NULL
                                     val f = file
-                                    if (f != null && info != null) {
-                                        if (info.second > 50L * 1024 * 1024) throw ApiError(413, "too_large", "Fayl 50 MB dan katta.")
-                                        val up = store.authed("POST", "/api/school/teacher/upload", JSONObject().put("groupId", g.id).put("fileName", info.first).put("mime", info.third).put("size", maxOf(1L, info.second))) as JSONObject
-                                        progress = 0f
-                                        val input = ctx.contentResolver.openInputStream(f) ?: throw ApiError(0, "read", "Faylni o‘qib bo‘lmadi.")
-                                        Http.putFile(up.getString("uploadUrl"), info.third, info.second, input) { p -> progress = p }
-                                        fileJson = JSONObject().put("path", up.getString("path")).put("fileName", info.first).put("mime", info.third)
-                                    }
+                                    val fileJson: Any = if (f != null) uploadUri(ctx, store, g.id, f) { p -> progress = p } else JSONObject.NULL
+                                    val s0 = sol
+                                    val solJson: Any = if (kind == "test" && s0 != null) uploadUri(ctx, store, g.id, s0) { p -> progress = p } else JSONObject.NULL
                                     store.authed(
                                         "POST",
                                         "/api/school/teacher/lessons",
                                         JSONObject().put("groupId", g.id).put("title", title.trim()).put("body", body.trim().ifBlank { null } ?: JSONObject.NULL).put("kind", kind)
-                                            .put("url", if (f == null && url.isNotBlank()) url else JSONObject.NULL).put("file", fileJson),
+                                            .put("url", if (f == null && url.isNotBlank()) url else JSONObject.NULL).put("file", fileJson)
+                                            .put("solution", solJson).put("solutionText", if (kind == "test" && solText.isNotBlank()) solText.trim() else JSONObject.NULL),
                                     )
                                     msg = true to "Dars qo‘shildi ✓"
-                                    title = ""; body = ""; url = ""; file = null
+                                    title = ""; body = ""; url = ""; file = null; sol = null; solText = ""
                                     onChange()
                                 } catch (e: ApiError) {
                                     msg = false to (e.message ?: "Xatolik")
@@ -510,6 +549,176 @@ private fun Lessons(g: TGroup, lessons: List<Lesson>, store: SessionStore, onCha
                 }
             }
         }
+        item { Spacer(Modifier.height(24.dp)) }
+    }
+}
+
+/** Uploads a picked file to the group's private storage; returns {path, fileName, mime}. */
+private suspend fun uploadUri(ctx: Context, store: SessionStore, groupId: String, uri: Uri, onProgress: (Float) -> Unit = {}): JSONObject {
+    val (name, size, mime) = fileInfo(ctx, uri)
+    if (size > 50L * 1024 * 1024) throw ApiError(413, "too_large", "\"$name\" 50 MB dan katta.")
+    val up = store.authed("POST", "/api/school/teacher/upload", JSONObject().put("groupId", groupId).put("fileName", name).put("mime", mime).put("size", maxOf(1L, size))) as JSONObject
+    val input = ctx.contentResolver.openInputStream(uri) ?: throw ApiError(0, "read", "Faylni o‘qib bo‘lmadi.")
+    Http.putFile(up.getString("uploadUrl"), mime, size, input, onProgress)
+    return JSONObject().put("path", up.getString("path")).put("fileName", name).put("mime", mime)
+}
+
+@Composable
+private fun Members(g: TGroup, store: SessionStore, onChange: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    var id by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var msg by remember { mutableStateOf<Pair<Boolean, String>?>(null) }
+    fun act(body: JSONObject, done: String) {
+        busy = true
+        msg = null
+        scope.launch {
+            try {
+                store.authed("POST", "/api/school/teacher/groups", body.put("groupId", g.id))
+                msg = true to done
+                onChange()
+            } catch (e: ApiError) {
+                msg = false to (e.message ?: "Xatolik")
+            } finally {
+                busy = false
+            }
+        }
+    }
+    LazyColumn(Modifier.fillMaxSize().imePadding()) {
+        item {
+            AppCard(Modifier.padding(16.dp)) {
+                Column(Modifier.padding(14.dp)) {
+                    Text("O‘quvchi qo‘shish", fontWeight = FontWeight.SemiBold)
+                    Text("O‘quvchi ID raqamini kiriting (ilovadagi Profil bo‘limida yozilgan).", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        OutlinedTextField(id, { id = it.uppercase().take(20) }, placeholder = { Text("MM-26-000123") }, singleLine = true, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Button(enabled = !busy && id.trim().length >= 5, onClick = { act(JSONObject().put("action", "add").put("candidateId", id.trim()), "O‘quvchi qo‘shildi."); id = "" }, shape = RoundedCornerShape(12.dp)) { Text("Qo‘shish") }
+                    }
+                    msg?.let { (ok, t) -> Text(t, color = if (ok) Good else MaterialTheme.colorScheme.error, fontSize = 13.sp) }
+                }
+            }
+        }
+        items(g.students, key = { it.id }) { s ->
+            AppCard(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+                Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(s.name, fontWeight = FontWeight.SemiBold)
+                        Text(s.candidateId, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    TextButton(enabled = !busy, onClick = { act(JSONObject().put("action", "remove").put("studentId", s.id), "${s.name} chiqarildi.") }) { Text("Chiqarish") }
+                }
+            }
+        }
+        if (g.students.isEmpty()) item { EmptyBox("👥", "Hali o‘quvchi yo‘q", "ID raqam bilan o‘quvchi qo‘shing.") }
+    }
+}
+
+private class QRow(val q: String) {
+    var ok by mutableStateOf(true)
+    var correct by mutableStateOf("")
+    var note by mutableStateOf("")
+    var image by mutableStateOf<Uri?>(null)
+}
+
+@Composable
+private fun ReviewScreen(g: TGroup, reviews: List<Review>, store: SessionStore, onChange: () -> Unit) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var student by remember { mutableStateOf(g.students.firstOrNull()?.id) }
+    var title by remember { mutableStateOf("Haftalik test") }
+    var count by remember { mutableStateOf("10") }
+    var sheets by remember { mutableStateOf<List<Uri>>(emptyList()) }
+    val rows = remember { androidx.compose.runtime.mutableStateListOf<QRow>().apply { repeat(10) { add(QRow("${it + 1}")) } } }
+    var busy by remember { mutableStateOf<String?>(null) }
+    var msg by remember { mutableStateOf<Pair<Boolean, String>?>(null) }
+    var rowPick by remember { mutableStateOf(-1) }
+    val pickSheets = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { sheets = it.take(20) }
+    val pickRow = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { u -> if (rowPick in rows.indices) rows[rowPick].image = u }
+    val names = remember(g) { g.students.associate { it.id to it.name } }
+    var del by remember { mutableStateOf<Review?>(null) }
+    del?.let { r ->
+        AlertDialog(onDismissRequest = { del = null }, title = { Text("O‘chirish") }, text = { Text("“${r.title}” tekshiruvi o‘chirilsinmi?") },
+            confirmButton = { TextButton(onClick = { del = null; scope.launch { try { store.authed("DELETE", "/api/school/teacher/reviews?id=${r.id}") } catch (_: ApiError) {}; onChange() } }) { Text("O‘chirish") } },
+            dismissButton = { TextButton(onClick = { del = null }) { Text("Bekor qilish") } })
+    }
+    LazyColumn(Modifier.fillMaxSize().imePadding()) {
+        if (g.students.isEmpty()) {
+            item { EmptyBox("👥", "Guruhda o‘quvchi yo‘q", "Avval “O‘quvchilar” bo‘limida o‘quvchi qo‘shing.") }
+            return@LazyColumn
+        }
+        item {
+            AppCard(Modifier.padding(16.dp)) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("O‘quvchi javobini tekshirish", fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        g.students.forEach { s -> FilterChip(selected = student == s.id, onClick = { student = s.id }, label = { Text(s.name) }) }
+                    }
+                    OutlinedTextField(title, { title = it.take(140) }, label = { Text("Test nomi") }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp))
+                    OutlinedTextField(count, { v ->
+                        count = v.filter { it.isDigit() }.take(3)
+                        val n = (count.toIntOrNull() ?: 0).coerceIn(1, 200)
+                        while (rows.size < n) rows.add(QRow("${rows.size + 1}"))
+                        while (rows.size > n) rows.removeAt(rows.size - 1)
+                    }, label = { Text("Savollar soni") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp))
+                    OutlinedButton(onClick = { pickSheets.launch("image/*") }, shape = RoundedCornerShape(12.dp)) { Text(if (sheets.isEmpty()) "📷 Javob varag‘i rasmlarini tanlash" else "📷 ${sheets.size} ta rasm tanlandi") }
+                    Text("Xato savolda “To‘g‘ri” tugmasini o‘chiring va to‘g‘ri javob hamda yechim rasmini qo‘shing.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+        items(rows.size) { i ->
+            val r = rows[i]
+            AppCard(Modifier.padding(horizontal = 16.dp, vertical = 3.dp)) {
+                Column(Modifier.padding(horizontal = 14.dp, vertical = 8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("${r.q}-savol", fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                        Text(if (r.ok) "To‘g‘ri" else "Xato", color = if (r.ok) Good else MaterialTheme.colorScheme.error, fontSize = 13.sp)
+                        Spacer(Modifier.width(8.dp))
+                        Switch(checked = r.ok, onCheckedChange = { r.ok = it })
+                    }
+                    if (!r.ok) {
+                        OutlinedTextField(r.correct, { r.correct = it.take(200) }, label = { Text("To‘g‘ri javob") }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp))
+                        OutlinedTextField(r.note, { r.note = it.take(1000) }, label = { Text("Izoh (ixtiyoriy)") }, modifier = Modifier.fillMaxWidth().padding(top = 4.dp), shape = RoundedCornerShape(12.dp))
+                        OutlinedButton(onClick = { rowPick = i; pickRow.launch("image/*") }, shape = RoundedCornerShape(12.dp), modifier = Modifier.padding(top = 4.dp)) { Text(if (r.image == null) "📷 Yechim rasmi" else "📷 Rasm tanlandi ✓") }
+                    }
+                }
+            }
+        }
+        item {
+            Column(Modifier.padding(16.dp)) {
+                msg?.let { (ok, t) -> Text(t, color = if (ok) Good else MaterialTheme.colorScheme.error, modifier = Modifier.padding(bottom = 8.dp)) }
+                Button(enabled = busy == null && student != null && title.isNotBlank(), modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(14.dp), onClick = {
+                    msg = null
+                    scope.launch {
+                        try {
+                            busy = "Rasmlar yuklanmoqda…"
+                            val sheetPaths = JSONArray()
+                            for (u in sheets) sheetPaths.put(uploadUri(ctx, store, g.id, u).getString("path"))
+                            val items = JSONArray()
+                            for (r in rows) {
+                                val img = if (!r.ok) r.image?.let { uploadUri(ctx, store, g.id, it).getString("path") } else null
+                                items.put(JSONObject().put("q", r.q).put("ok", r.ok).put("correct", if (!r.ok && r.correct.isNotBlank()) r.correct.trim() else JSONObject.NULL)
+                                    .put("note", r.note.trim().ifBlank { null } ?: JSONObject.NULL).put("image", img ?: JSONObject.NULL))
+                            }
+                            busy = "Saqlanmoqda…"
+                            store.authed("POST", "/api/school/teacher/reviews", JSONObject().put("groupId", g.id).put("studentId", student).put("title", title.trim()).put("sheets", sheetPaths).put("items", items))
+                            msg = true to "${names[student]} uchun saqlandi. O‘quvchi xatolari va yechimlarni ko‘radi."
+                            sheets = emptyList()
+                            rows.forEach { it.ok = true; it.correct = ""; it.note = ""; it.image = null }
+                            onChange()
+                        } catch (e: ApiError) {
+                            msg = false to (e.message ?: "Xatolik")
+                        } catch (e: Exception) {
+                            msg = false to "Xatolik: ${e.message}"
+                        } finally {
+                            busy = null
+                        }
+                    }
+                }) { Text(busy ?: "Saqlash (${rows.count { !it.ok }} ta xato)", fontWeight = FontWeight.SemiBold) }
+            }
+        }
+        if (reviews.isNotEmpty()) item { Text("Tekshirilganlar", fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)) }
+        items(reviews, key = { it.id }) { r -> ReviewCard(r, names[r.studentId] ?: "", onDelete = { del = r }) }
         item { Spacer(Modifier.height(24.dp)) }
     }
 }

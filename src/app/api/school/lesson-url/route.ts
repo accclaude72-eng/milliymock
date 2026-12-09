@@ -10,6 +10,7 @@ export const GET = route(async (req) => {
   const { data, error } = await sb().auth.getUser(h.slice(7));
   if (error || !data.user) throw new ApiError(401, "unauthenticated", "Sessiya muddati tugagan. Qayta kiring.");
   const id = new URL(req.url).searchParams.get("id") ?? "";
-  const url = await lessonFileUrl(id, { student: data.user.id, teacher: data.user.id });
+  const part = new URL(req.url).searchParams.get("part") === "solution" ? "solution" : "file";
+  const url = await lessonFileUrl(id, { student: data.user.id, teacher: data.user.id }, part);
   return ok({ url });
 });

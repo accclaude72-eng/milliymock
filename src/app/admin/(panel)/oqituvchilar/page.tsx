@@ -27,6 +27,7 @@ interface Group {
   subject: string | null;
   note: string | null;
   teacherId: string | null;
+  createdByTeacher: boolean;
   students: Member[];
 }
 interface Found extends Member {
@@ -243,9 +244,20 @@ export default function TeachersAdmin() {
 
       <section className="space-y-3">
         <h2 className="font-semibold">Guruhlar ({groups.length})</h2>
-        {groups.map((g) => (
-          <GroupCard key={g.id} g={g} teachers={teachers ?? []} teacherName={tName(g.teacherId)} open={open === g.id} onToggle={() => setOpen(open === g.id ? null : g.id)} run={run} busy={busy} />
-        ))}
+        {[...new Set(groups.map((g) => g.teacherId))]
+          .sort((a, b) => tName(a).localeCompare(tName(b)))
+          .map((tid) => (
+            <div key={tid ?? "none"} className="space-y-2">
+              <h3 className="mt-4 text-sm font-semibold text-muted">
+                {tName(tid)} · {groups.filter((g) => g.teacherId === tid).length} guruh, {groups.filter((g) => g.teacherId === tid).reduce((n, g) => n + g.students.length, 0)} o‘quvchi
+              </h3>
+              {groups
+                .filter((g) => g.teacherId === tid)
+                .map((g) => (
+                  <GroupCard key={g.id} g={g} teachers={teachers ?? []} teacherName={tName(g.teacherId)} open={open === g.id} onToggle={() => setOpen(open === g.id ? null : g.id)} run={run} busy={busy} />
+                ))}
+            </div>
+          ))}
         {groups.length === 0 && <p className="text-sm text-muted">Hali guruh yo‘q.</p>}
       </section>
     </div>
@@ -292,7 +304,10 @@ function GroupCard({
             {g.subject ?? "fan ko‘rsatilmagan"} · {teacherName}
           </span>
         </span>
-        <span className="chip">{g.students.length} o‘quvchi</span>
+        <span className="flex gap-1">
+          {g.createdByTeacher && <span className="chip chip-info">o‘qituvchi yaratgan</span>}
+          <span className="chip">{g.students.length} o‘quvchi</span>
+        </span>
       </button>
       {open && (
         <div className="space-y-4 border-t border-hair p-4">

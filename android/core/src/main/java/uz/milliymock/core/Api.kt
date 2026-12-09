@@ -155,7 +155,11 @@ data class WeeklyResult(val id: String, val groupName: String, val weekStart: St
 
 data class Group(val id: String, val name: String, val subject: String?, val teacher: String?)
 
-data class Lesson(val id: String, val groupName: String, val title: String, val body: String?, val kind: String, val url: String?, val hasFile: Boolean, val fileName: String?, val size: Long?, val createdAt: String)
+data class Lesson(val id: String, val groupName: String, val title: String, val body: String?, val kind: String, val url: String?, val hasFile: Boolean, val fileName: String?, val size: Long?, val createdAt: String, val hasSolution: Boolean = false, val solutionText: String? = null)
+
+data class ReviewItem(val q: String, val ok: Boolean, val correct: String?, val note: String?, val image: String?)
+
+data class Review(val id: String, val studentId: String, val groupName: String, val title: String, val sheets: List<String>, val items: List<ReviewItem>, val correct: Int, val wrong: Int, val createdAt: String)
 
 data class APlusStep(val title: String, val detail: String, val done: Boolean, val progress: Float)
 
@@ -194,6 +198,20 @@ object Parse {
         hasFile = o.optBoolean("hasFile"),
         fileName = o.str("fileName"),
         size = if (o.isNull("size")) null else o.optLong("size"),
+        createdAt = o.optString("createdAt"),
+        hasSolution = o.optBoolean("hasSolution"),
+        solutionText = o.str("solutionText"),
+    )
+
+    fun review(o: JSONObject) = Review(
+        id = o.getString("id"),
+        studentId = o.optString("studentId"),
+        groupName = o.optString("groupName"),
+        title = o.optString("title"),
+        sheets = o.optJSONArray("sheets")?.let { a -> (0 until a.length()).map { a.getString(it) } } ?: emptyList(),
+        items = o.optJSONArray("items").mapObj { ReviewItem(it.optString("q"), it.optBoolean("ok"), it.str("correct"), it.str("note"), it.str("image")) },
+        correct = o.optInt("correct"),
+        wrong = o.optInt("wrong"),
         createdAt = o.optString("createdAt"),
     )
 
