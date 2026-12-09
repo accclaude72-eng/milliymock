@@ -163,7 +163,7 @@ const SIGN_COLORS: Record<SignKind, { bg: string; fg: string }> = {
   prohibition: { bg: "#ffffff", fg: "#111111" }, // white field, red ring and bar: do not
 };
 
-export function Sign({ kind, title, sub, w = 0.24, h = 0.16, icon, position, rotation }: { kind: SignKind; title: string; sub?: string; w?: number; h?: number; icon?: "goggles" | "eye" | "shower" | "fire" | "cross" | "hood" | "flame" | "biohazard" | "food" | "gloves" | "coat"; position?: [number, number, number]; rotation?: [number, number, number] }) {
+export function Sign({ kind, title, sub, w = 0.24, h = 0.16, icon, position, rotation }: { kind: SignKind; title: string; sub?: string; w?: number; h?: number; icon?: "goggles" | "eye" | "shower" | "fire" | "cross" | "hood" | "flame" | "biohazard" | "food" | "gloves" | "coat" | "voltage" | "laser"; position?: [number, number, number]; rotation?: [number, number, number] }) {
   const key = `${kind}|${title}|${sub}|${icon}|${w}|${h}`;
   const W = 512;
   const H = Math.round((W * h) / w);
@@ -204,6 +204,35 @@ export function Sign({ kind, title, sub, w = 0.24, h = 0.16, icon, position, rot
     }
     const r = s * 0.22;
     switch (icon) {
+      case "voltage":
+        g.beginPath();
+        g.moveTo(cx + r * 0.2, cy - r * 1.5);
+        g.lineTo(cx - r * 0.7, cy + r * 0.2);
+        g.lineTo(cx + r * 0.05, cy + r * 0.2);
+        g.lineTo(cx - r * 0.3, cy + r * 1.5);
+        g.lineTo(cx + r * 0.8, cy - r * 0.3);
+        g.lineTo(cx + r * 0.05, cy - r * 0.3);
+        g.closePath();
+        g.fill();
+        break;
+      case "laser":
+        g.beginPath();
+        g.arc(cx - r * 0.5, cy + r * 0.4, r * 0.3, 0, Math.PI * 2);
+        g.fill();
+        g.lineWidth = 8;
+        for (let k = 0; k < 8; k++) {
+          const a = (k * Math.PI) / 4;
+          g.beginPath();
+          g.moveTo(cx - r * 0.5 + Math.cos(a) * r * 0.45, cy + r * 0.4 + Math.sin(a) * r * 0.45);
+          g.lineTo(cx - r * 0.5 + Math.cos(a) * r * 0.75, cy + r * 0.4 + Math.sin(a) * r * 0.75);
+          g.stroke();
+        }
+        g.lineWidth = 10;
+        g.beginPath();
+        g.moveTo(cx - r * 0.1, cy);
+        g.lineTo(cx + r * 1.3, cy - r * 1.1);
+        g.stroke();
+        break;
       case "biohazard": {
         // three interlocking crescents + centre ring
         g.lineWidth = 9;

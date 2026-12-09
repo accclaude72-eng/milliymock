@@ -88,3 +88,25 @@ describe("ATLAS BIO equipment catalogue", () => {
     }
   });
 });
+
+describe("ATLAS PHYS room", () => {
+  it("every fixture in the physics room has a catalogue card", async () => {
+    const { PHYS_EQUIPMENT_BY_ID } = await import("@/lib/lab/phys/equipment");
+    const room = readFileSync(join(__dirname, "..", "src", "components", "lab", "phys", "phys-room.tsx"), "utf8");
+    const ids = [...room.matchAll(/<Item id="([^"]+)"/g)].map((m) => m[1]);
+    expect(ids.length).toBeGreaterThanOrEqual(8);
+    for (const id of ids) expect(PHYS_EQUIPMENT_BY_ID[id], id).toBeTruthy();
+  });
+
+  it("constants board shows the defining SI values exactly", async () => {
+    const { CONSTANTS, SI_UNITS } = await import("@/lib/lab/phys/equipment");
+    const by = Object.fromEntries(CONSTANTS.map((c) => [c.sym, c]));
+    expect(by.c.value).toBe("299 792 458 m/s");
+    expect(by.h.value).toContain("6,626 070 15");
+    expect(by.e.value).toContain("1,602 176 634");
+    expect(by.k_B.value).toContain("1,380 649");
+    expect(by.N_A.value).toContain("6,022 140 76");
+    expect(by.G.exact).toBe(false); // G is measured, not defined
+    expect(SI_UNITS.map((u) => u[2])).toEqual(["m", "kg", "s", "A", "K", "mol", "cd"]);
+  });
+});

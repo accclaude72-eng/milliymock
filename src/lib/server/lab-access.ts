@@ -1,4 +1,5 @@
 import "server-only";
+import { scryptSync, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { must, sb } from "./supabase";
 
@@ -59,3 +60,32 @@ export const GrantInput = z.object({
 });
 
 export const OpenInput = z.object({ chemistry: z.boolean(), biology: z.boolean(), physics: z.boolean() });
+
+/*
+ * Secret unlock code. Only an scrypt hash lives in the server env (LAB_UNLOCK_CODE_HASH),
+ * never the code itself. Generate one with: npm run lab:hash -- "<code>".
+ * Codes are compared case-insensitively and with surrounding spaces removed.
+ */
+export const normalizeLabCode = (code: string) => code.normalize("NFKC").trim().toLowerCase();
+
+export function labCodeConfigured(): boolean {
+  return /^scrypt:[0-9a-f]+:[0-9a-f]+$/.test(process.env.LAB_UNLOCK_CODE_HASH ?? "");
+}
+
+export function verifyLabCode(code: string, stored = process.env.LAB_UNLOCK_CODE_HASH ?? ""): boolean {
+  const [algo, saltHex, hashHex] = stored.split(":");
+  if (algo !== "scrypt" || !saltHex || !hashHex || !code) return false;
+  const expected = Buffer.from(hashHex, "hex");
+  const actual = scryptSync(normalizeLabCode(code), Buffer.from(saltHex, "hex"), expected.length, { N: 16384, r: 8, p: 1 });
+  return actual.length === expected.length && timingSafeEqual(actual, expected);
+}
+
+/** Opens all three labs for good (the admin can still revoke or limit it later). */
+export async function unlockAllLabs(userId: string): Promise<void> {
+  must(
+    await sb()
+      .from("lab_access")
+      .upsert({ user_id: userId, chemistry: true, biology: true, physics: true, expires_at: null, note: "Maxfiy kod orqali ochildi", updated_at: new Date().toISOString() }),
+    "lab unlock",
+  );
+}

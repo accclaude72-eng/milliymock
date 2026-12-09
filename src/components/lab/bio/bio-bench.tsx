@@ -1,6 +1,7 @@
 "use client";
 
 import { LabEffects } from "../effects";
+import { AutoQuality } from "../auto-quality";
 /* 3D biology workbench: microscope, slides, Petri dishes, specimens and models (procedural). */
 
 import { useEffect, useMemo, useRef } from "react";
@@ -36,6 +37,7 @@ export default function BioBench(props: BioBenchProps) {
         <Scene {...props} />
       </LabSceneContext.Provider>
       <LabEffects q={props.q} aoRadius={0.05} />
+        <AutoQuality q={props.q} />
     </Canvas>
   );
 }

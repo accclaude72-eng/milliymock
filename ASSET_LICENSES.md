@@ -23,6 +23,8 @@
 | bio.biosafety, incubator, freezer, autoclave, growshelf | Kultura jihozlari | `bio/bio-equipment.tsx` | Protsedurali, displeylar canvas’da | Real o‘lchamda | — |
 | bio.pcr, gel, micropipette, microfuge, vortex, waterbath, digiscope | Molekulyar biologiya / mikroskopiya | `bio/bio-equipment.tsx` | Protsedurali; gel chiziqlari va piyoz hujayralari tasviri canvas’da chizilgan, **sintetik tasvir** deb belgilangan | Real o‘lchamda | — |
 | bio.dnamodel, skeleton, brainmodel | Modellar | `bio/bio-equipment.tsx` | Protsedurali, sxematik (DNK nisbatlari real B-DNK parametrlariga mos) | DNK ≈ 1 : 10⁸, skelet 1,7 m | — |
+| room.phys.*, phys.oscilloscope, funcgen, psu, multimeter, opticalbench, vandegraaff | ATLAS PHYS xonasi | `phys/phys-room.tsx` | Protsedurali; taxtalar va displeylar canvas’da | Real o‘lchamda | — |
+| phys.sky | Ochiq maydon osmoni | `phys/phys-scenes.tsx` | drei `Sky` (Preetham modeli, MIT) | — | Shader, tekstura yo‘q |
 | ui.signs | Xavfsizlik belgilari | `room-kit.tsx` | Canvas’da chiziladi, ISO 7010 rang sxemasi (piktogrammalar soddalashtirilgan, rasmiy ISO tasvirlari emas) | — | — |
 | ui.labels | Yozuvlar | `apparatus.tsx` (`TextSprite`) | Canvas’da chiziladi | — | Tekstura unmount’da dispose qilinadi |
 

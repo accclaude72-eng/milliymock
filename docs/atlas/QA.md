@@ -110,3 +110,46 @@ Tekshirilmagan: FPS, telefon o‘lchami, avtoklav va o‘simliklar javoni yaqind
 | Molecular Studio ?q= havolasi | /lab/molekula?q=Aspirin aspirinni darhol yuklaydi | ✓ |
 
 ATLAS mavzusi faqat shu brauzerda oldindan ko‘rish orqali tekshirildi; saytning jonli mavzusi o‘zgartirilmadi.
+
+## Laboratoriyalar — 2-bosqich QA (2026-12-08)
+
+Brauzer paneli yashirin bo‘lgani uchun sahifa 1 kadr/s ga cheklangan; haqiqiy FPS bu seansda ham o‘lchanmadi. GPU: Intel UHD (integrallashgan).
+
+| Tekshiruv | Natija | Holat |
+|---|---|---|
+| ATLAS PHYS xonasi (mayatnik) | Grafit/oq xona, 1 cm/10 cm o‘lchov to‘ri, fizik doimiylar va SI taxtalari | ✓ |
+| O‘lchov to‘ri chiziqlari ko‘rinmasdi | Chiziqlar qalinlashtirildi, 5 cm oraliq qo‘shildi; fizika yorug‘ligi 0,8 → 0,55 | ✓ tuzatildi |
+| Kashfiyot: ossillograf | Sariq sinus signali, generator va tok manbai ko‘rinadi | ✓ |
+| Ma’lumot kartasi kichik 3D oynani to‘sardi | Ixchamlashtirildi (balandlik ≤ 42 %, kenglik ≤ 300 px) | ✓ tuzatildi |
+| Kashfiyot: optik skameyka, Van de Graaf | Kamera obyektning o‘rtasiga — oyoqlar/ustun tomonga qarardi → baland obyektlar uchun «focusUp» | ✓ tuzatildi |
+| Otish tajribasi (ochiq maydon) | Preetham osmon modeli va o‘rilgan maysa yo‘laklari | ✓ |
+| /lab sahifasi | Yangi tuzilma, raqamlar ma’lumotlardan; telefon 375 px da gorizontal aylantirish yo‘q | ✓ |
+| /lab dev serverda 500 | `npm run build` dev server ishlab turganda .next ni qayta yozgan — server qayta ishga tushirildi; production build xatosiz | ✓ (kod xatosi emas) |
+| Moslashuvchan sifat | PerformanceMonitor: FPS 45 dan tushsa DPR pasayadi, 58 dan oshsa ko‘tariladi | qo‘shildi, haqiqiy GPU da o‘lchanmagan |
+
+## Ishlash tezligi — haqiqiy o‘lchov (2026-12-08, Intel UHD Graphics, ekran 1,25×, «O‘rta» sifat)
+
+Panel ko‘rinib turganda o‘lchandi. Brauzer vaqti-vaqti bilan panelni ~1 s ga to‘xtatadi (aniq 1000 ms bo‘shliqlar); ular hisobdan chiqarildi. O‘lchovlar **dev serverda** — production yig‘ilmada React tezroq ishlaydi, shuning uchun bu sonlar yuqori chegara.
+
+| Holat | Kadr vaqti (mediana) | Uzun vazifalar (> 50 ms) | Izoh |
+|---|---|---|---|
+| Kimyo, kutish | 33,3 ms (≈ 30 FPS) | 5 / 8 s | — |
+| Biologiya, kutish | 16,8 ms (60 FPS) | 1 / 8 s | — |
+| Fizika (mayatnik), kutish | 16,7 ms (60 FPS) | 0 | — |
+| Kimyo, «Past» sifat | 17,1 ms (60 FPS) | 2 / 8 s | sekinlik GPU/piksel hisobida ekanini ko‘rsatdi |
+| Chizish chaqiruvlari | kimyo 495, biologiya 460 / kadr | — | farq chaqiruvlar sonida emas |
+| **Topilgan xato** | — | — | AutoQuality ruxsatni ekranning o‘zidan baland qo‘yardi (1,25× ekranda 1,43) |
+| Kimyo, kutish — tuzatilgandan keyin | **16,8 ms (60 FPS)** | 1 / 8 s | ruxsat 1,20 ≤ 1,25 |
+| Kimyo, reaksiya paytida — oldin | 66,6 ms (≈ 15 FPS) | ~25 ta, 60–170 ms | butun sahifa har 90 ms da qayta chizilardi |
+| Kimyo, reaksiya paytida — keyin | 33,2 ms (≈ 30 FPS) | 8 ta, 52–254 ms | vaqt ko‘rsatkichi alohida komponentga ajratildi, yorliqlar ≤ 10 marta/s, sheyderlar oldindan kompilyatsiya qilinadi |
+
+Qolgan uzun vazifalar dev yig‘ilmada reaksiya boshlanishida paydo bo‘ladi (yangi zarrachalar, yorliqlar).
+
+### Production yig‘ilma (`next build` + `next start`), shu kompyuter
+
+| Holat | Haqiqiy kadrlar | Kadr vaqti | Uzun vazifalar | Ishonchliligi |
+|---|---|---|---|---|
+| Kimyo, kutish, «O‘rta» | 325 ta | mediana **16,7 ms**, p90 16,9 ms (**60 FPS**) | 0 | ishonchli namuna |
+| Kimyo, reaksiya paytida | 15 ta | — | **0** (dev da 8–25 ta edi) | kadr vaqti ishonchsiz: brauzer panelni deyarli butunlay sekinlashtirdi (10 ta 1 s lik bo‘shliq) |
+
+Xulosa: kimyo xonasi production’da tinch holatda barqaror 60 FPS; reaksiya paytida asosiy oqim bloklanmaydi. Reaksiya paytidagi aniq FPS’ni brauzer paneli sekinlashtirmaydigan muhitda (oddiy brauzer oynasida) qayta o‘lchash kerak.

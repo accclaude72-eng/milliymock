@@ -8,12 +8,18 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { ContactShadows, Environment, Lightformer, OrbitControls } from "@react-three/drei";
+import { ContactShadows, OrbitControls, Sky } from "@react-three/drei";
 import * as THREE from "three";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import type { ExpResult } from "@/lib/lab/bio/experiments";
 import { GlassMaterial, LabSceneContext, TextSprite, type SceneCtx } from "../apparatus";
 import { LabEffects } from "../effects";
+import { AutoQuality } from "../auto-quality";
+import { focusGoal, type RoomBounds } from "../discovery";
+import { LabEnvironment } from "../lighting";
+import { PHYS_EQUIPMENT, PHYS_EQUIPMENT_BY_ID } from "@/lib/lab/phys/equipment";
+import PhysRoom from "./phys-room";
+import { useCanvasTexture } from "../room-kit";
 import type { LabClock, QualityPreset } from "../lab-runtime";
 
 export interface PhysSceneProps {
@@ -40,39 +46,128 @@ const CAM: Record<string, { pos: [number, number, number]; target: [number, numb
   waves: { pos: [0.4, 0.5, 1.6], target: [0.5, 0.3, 0] },
 };
 
+/** walls at x = ±3.4, back wall z = −1.1, ceiling 2.0, floor −0.9 */
+const PHYS_BOUNDS: RoomBounds = { x: [-3.25, 3.25], y: [-0.75, 1.85], z: [-0.95, 4.4] };
+
 export default function PhysScene(props: PhysSceneProps) {
-  const ctx: SceneCtx = { q: props.q, selected: null, select: () => undefined, offsets: {}, reduced: false };
+  const [selected, setSelected] = useState<string | null>(null);
+  const [home, setHome] = useState(0);
+  const ctx: SceneCtx = { q: props.q, selected, select: setSelected, offsets: {}, reduced: false };
   const cam = CAM[props.scene] ?? CAM.pendulum;
+  const indoor = props.scene !== "projectile";
+  const info = selected ? PHYS_EQUIPMENT_BY_ID[selected] : null;
   return (
-    <Canvas flat={props.q.effects > 0} shadows={props.q.shadows} dpr={props.q.dpr} gl={{ antialias: props.q.antialias, preserveDrawingBuffer: true }} camera={{ position: cam.pos, fov: 40, near: 0.01, far: 400 }}>
-      <LabSceneContext.Provider value={ctx}>
-        <color attach="background" args={[props.dark ? "#0b1220" : props.scene === "projectile" ? "#cfe3f5" : "#e2e7ec"]} />
-        <hemisphereLight args={["#ffffff", "#8a8f99", 0.7]} />
-        <directionalLight position={[2, 4, 3]} intensity={1.6} castShadow={props.q.shadows} shadow-mapSize={[props.q.shadowSize, props.q.shadowSize]} shadow-camera-left={-3} shadow-camera-right={3} shadow-camera-top={3} shadow-camera-bottom={-3} shadow-bias={-0.0004} />
-        {props.q.env && (
-          <Environment resolution={128} frames={1}>
-            <Lightformer form="rect" intensity={2.4} position={[0, 3, 2]} scale={[4, 1, 1]} />
-            <Lightformer form="rect" intensity={1} position={[-3, 1, 0]} rotation-y={Math.PI / 2} scale={[3, 1, 1]} />
-          </Environment>
-        )}
-        <Controls scene={props.scene} />
-        <Scene {...props} />
-        <LabEffects q={props.q} aoRadius={props.scene === "projectile" ? 1 : 0.06} dark={props.dark} />
-      </LabSceneContext.Provider>
-    </Canvas>
+    <div className="relative h-full w-full">
+      <Canvas
+        flat={props.q.effects > 0}
+        shadows={props.q.shadows}
+        dpr={props.q.dpr}
+        gl={{ antialias: props.q.antialias, preserveDrawingBuffer: true }}
+        camera={{ position: cam.pos, fov: 40, near: 0.01, far: 400 }}
+        onPointerMissed={() => setSelected(null)}
+      >
+        <LabSceneContext.Provider value={ctx}>
+          <color attach="background" args={[props.dark ? "#0b1220" : indoor ? "#e4e8ec" : "#cfe3f5"]} />
+          {indoor ? (
+            <>
+              <fog attach="fog" args={[props.dark ? "#0b1220" : "#e4e8ec", 8, 18]} />
+              <LabEnvironment preset="phys" q={props.q} shadows shadowExtent={2} />
+              <PhysRoom />
+            </>
+          ) : (
+            <>
+              <hemisphereLight args={["#ffffff", "#7a8f6a", 0.8]} />
+              <directionalLight position={[8, 14, 10]} intensity={1.7} castShadow={props.q.shadows} shadow-mapSize={[props.q.shadowSize, props.q.shadowSize]} shadow-camera-left={-12} shadow-camera-right={30} shadow-camera-top={15} shadow-camera-bottom={-10} shadow-bias={-0.0004} />
+            </>
+          )}
+          <Controls scene={props.scene} selected={selected} home={home} indoor={indoor} />
+          <Scene {...props} />
+          <LabEffects q={props.q} aoRadius={props.scene === "projectile" ? 1 : 0.06} dark={props.dark} />
+        <AutoQuality q={props.q} />
+        </LabSceneContext.Provider>
+      </Canvas>
+      {info && (
+        <div className="absolute bottom-2 left-2 right-2 max-h-[42%] overflow-auto rounded-xl border border-hair bg-card/95 p-2.5 text-xs leading-snug shadow-lg backdrop-blur-sm sm:right-auto sm:max-w-[300px]">
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <p className="font-semibold">{info.uz}</p>
+              <p className="text-xs text-muted">{info.en}</p>
+            </div>
+            <button className="text-xs text-muted" onClick={() => setSelected(null)} aria-label="Yopish">
+              ✕
+            </button>
+          </div>
+          <p className="mt-2">{info.use}</p>
+          {info.how && <p className="mt-1.5 text-ink-2">{info.how}</p>}
+          {info.units && <p className="mt-1.5 text-xs text-muted">O‘lchov / birlik: {info.units}</p>}
+          {info.experiments && <p className="mt-1 text-xs text-muted">Tajribalar: {info.experiments.join(", ")}</p>}
+          {info.safety && <p className="mt-2 rounded-md bg-amber-50 px-2 py-1 text-xs text-amber-900">⚠ {info.safety}</p>}
+          <button
+            className="btn btn-ghost btn-sm mt-2"
+            onClick={() => {
+              setSelected(null);
+              setHome((n) => n + 1);
+            }}
+          >
+            ⌂ Tajribaga qaytish
+          </button>
+        </div>
+      )}
+      {indoor && (
+        <select
+          className="field absolute right-2 top-2 !w-auto !py-1 text-xs"
+          value={selected ?? ""}
+          onChange={(e) => (e.target.value ? setSelected(e.target.value) : (setSelected(null), setHome((n) => n + 1)))}
+          aria-label="Xona asboblari"
+        >
+          <option value="">🔭 Xona asboblari…</option>
+          {PHYS_EQUIPMENT.map((e) => (
+            <option key={e.id} value={e.id}>
+              {e.uz}
+            </option>
+          ))}
+        </select>
+      )}
+      {indoor && !info && <p className="pointer-events-none absolute bottom-2 left-3 text-[11px] text-muted">Xonadagi asboblarni bosing yoki yuqoridagi ro‘yxatdan tanlang — kamera yaqinlashadi va ma’lumot chiqadi.</p>}
+    </div>
   );
 }
 
-function Controls({ scene }: { scene: string }) {
+function Controls({ scene, selected, home, indoor }: { scene: string; selected: string | null; home: number; indoor: boolean }) {
   const ref = useRef<OrbitControlsImpl>(null);
   const camera = useThree((s) => s.camera);
+  const sceneObj = useThree((s) => s.scene);
+  const goal = useRef<{ pos: THREE.Vector3; target: THREE.Vector3 } | null>(null);
   useEffect(() => {
     const c = CAM[scene] ?? CAM.pendulum;
     camera.position.set(...c.pos);
     ref.current?.target.set(...c.target);
     ref.current?.update();
   }, [scene, camera]);
-  return <OrbitControls ref={ref} makeDefault enableDamping maxPolarAngle={1.55} />;
+  // back to the experiment's own view
+  useEffect(() => {
+    if (!home) return;
+    const c = CAM[scene] ?? CAM.pendulum;
+    goal.current = { pos: new THREE.Vector3(...c.pos), target: new THREE.Vector3(...c.target) };
+    // only when the user asks to go back
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [home]);
+  // discovery mode: fly to the selected room fixture
+  useEffect(() => {
+    if (!selected || !indoor) return;
+    const g = focusGoal(sceneObj, camera as THREE.PerspectiveCamera, selected, PHYS_BOUNDS);
+    if (g) goal.current = g;
+  }, [selected, indoor, sceneObj, camera]);
+  useFrame(() => {
+    const g = goal.current;
+    const c = ref.current;
+    if (!g || !c) return;
+    camera.position.lerp(g.pos, 0.08);
+    c.target.lerp(g.target, 0.08);
+    c.update();
+    if (camera.position.distanceTo(g.pos) < 0.002) goal.current = null;
+  });
+  return <OrbitControls ref={ref} makeDefault enableDamping maxPolarAngle={1.55} maxDistance={indoor ? 6 : 80} />;
 }
 
 function Scene(props: PhysSceneProps) {
@@ -116,15 +211,11 @@ function Table({ w = 2.4, d = 1.2 }: { w?: number; d?: number }) {
     <group>
       <mesh receiveShadow position={[0, -0.02, 0]}>
         <boxGeometry args={[w, 0.04, d]} />
-        <meshStandardMaterial color="#3a3f47" roughness={0.4} />
+        <meshPhysicalMaterial color="#2c3138" roughness={0.38} clearcoat={0.4} clearcoatRoughness={0.35} />
       </mesh>
       <mesh position={[0, -0.47, 0]}>
         <boxGeometry args={[w - 0.04, 0.86, d - 0.06]} />
         <meshStandardMaterial color="#d9dde2" roughness={0.8} />
-      </mesh>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.9, 0]} receiveShadow>
-        <planeGeometry args={[20, 20]} />
-        <meshStandardMaterial color="#c6ccd3" />
       </mesh>
     </group>
   );
@@ -167,7 +258,11 @@ function sampleRow(s: number[][], t: number) {
 /** Text sprite whose content changes over time (re-rendered only on change). */
 function LiveText({ clock, text, position, height = 0.04 }: { clock: LabClock; text: (t: number) => string; position: [number, number, number]; height?: number }) {
   const [shown, setShown] = useState(() => text(0));
-  useFrame(() => {
+  // ≤ 10 updates/s: every new text redraws a canvas texture and re-uploads it to the GPU
+  const last = useRef(0);
+  useFrame(({ clock: c }) => {
+    if (c.elapsedTime - last.current < 0.1) return;
+    last.current = c.elapsedTime;
     const s = text(clock.t);
     if (s !== shown) setShown(s);
   });
@@ -352,11 +447,24 @@ function Projectile({ result, clock, params }: PhysSceneProps) {
     trail.setFromPoints(pts.length > 1 ? pts : [new THREE.Vector3(), new THREE.Vector3()]);
   });
   const ticks = Array.from({ length: 11 }, (_, i) => i);
+  // mown stripes, 2 m wide (texture repeats every 4 m)
+  const grass = useCanvasTexture("field-grass", 256, 256, (g, w, h) => {
+    g.fillStyle = "#5f9e45";
+    g.fillRect(0, 0, w, h);
+    g.fillStyle = "#6cab50";
+    g.fillRect(0, 0, w / 2, h);
+    for (let i = 0; i < 3000; i++) {
+      g.fillStyle = i % 2 ? "rgba(40,80,30,0.18)" : "rgba(150,200,110,0.15)";
+      g.fillRect((i * 37) % w, (i * 91) % h, 1, 3);
+    }
+  }, [40, 22.5]);
   return (
     <group>
+      {/* physically based daylight sky (Preetham model) and a mown sports field */}
+      <Sky distance={4000} sunPosition={[40, 25, 30]} turbidity={6} rayleigh={1.2} mieCoefficient={0.004} mieDirectionalG={0.8} />
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[9, 0, 0]} receiveShadow>
-        <planeGeometry args={[60, 30]} />
-        <meshStandardMaterial color="#6aa84f" roughness={0.95} />
+        <planeGeometry args={[160, 90]} />
+        <meshStandardMaterial map={grass ?? undefined} color="#ffffff" roughness={0.95} />
       </mesh>
       <mesh position={[0, (params.h0 * k) / 2, 0]} castShadow>
         <boxGeometry args={[0.6, Math.max(0.01, params.h0 * k), 0.6]} />

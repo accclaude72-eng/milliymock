@@ -6,6 +6,8 @@ import { cx } from "@/lib/format-utils";
 
 const ITEMS = [
   { href: "/kabinet", label: "Umumiy", icon: "◧" },
+  { href: "/kabinet/guruh", label: "Guruhim", icon: "👥" },
+  { href: "/kabinet/a-plus", label: "A+ yo‘li", icon: "★" },
   { href: "/kabinet/tahlil", label: "Tahlil", icon: "↗" },
   { href: "/kabinet/xatolar", label: "Xatolar daftari", icon: "✎" },
   { href: "/kabinet/mashq", label: "Mashq", icon: "◎" },

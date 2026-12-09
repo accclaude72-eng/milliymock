@@ -48,3 +48,4 @@ next-env.d.ts
 
 # third-party source papers (PDF mocks) — keep out of the public repo
 /multilevel mocks/
+/APK/

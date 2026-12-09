@@ -12,7 +12,8 @@
     "lint": "eslint src tests",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "admin:hash": "node scripts/hash-admin-code.mjs"
+    "admin:hash": "node scripts/hash-admin-code.mjs",
+    "lab:hash": "node scripts/hash-lab-code.mjs"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.9",

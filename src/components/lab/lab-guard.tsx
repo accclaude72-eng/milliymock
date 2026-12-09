@@ -5,6 +5,7 @@ import { Suspense, useEffect, useState } from "react";
 import { RequireCandidate } from "@/components/guards";
 import { Alert, PageLoader } from "@/components/ui";
 import { api, errorText } from "@/lib/api";
+import { LabCodeForm } from "./lab-code-form";
 
 export type LabId = "chemistry" | "biology" | "physics";
 const NAMES: Record<LabId, string> = { chemistry: "Kimyo", biology: "Biologiya", physics: "Fizika" };
@@ -21,11 +22,12 @@ export function RequireLab({ lab, children }: { lab: LabId; children: React.Reac
 function Gate({ lab, children }: { lab: LabId; children: React.ReactNode }) {
   const [state, setState] = useState<{ allowed: boolean; expiresAt: string | null } | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [nonce, setNonce] = useState(0);
   useEffect(() => {
     api<{ labs: Record<LabId, boolean>; expiresAt: string | null }>("/api/me/lab-access")
       .then((d) => setState({ allowed: d.labs[lab], expiresAt: d.expiresAt }))
       .catch((e) => setErr(errorText(e)));
-  }, [lab]);
+  }, [lab, nonce]);
   if (err)
     return (
       <div className="mx-auto max-w-2xl px-4 py-16">
@@ -43,7 +45,8 @@ function Gate({ lab, children }: { lab: LabId; children: React.ReactNode }) {
         </p>
         <h1 className="display mt-4 text-4xl">{NAMES[lab]} laboratoriyasi yopiq</h1>
         <p className="mt-3 text-ink-2">Bu laboratoriyaga kirish uchun administrator sizga ruxsat berishi kerak. O‘qituvchingiz yoki administrator bilan bog‘laning va o‘quvchi ID raqamingizni ayting.</p>
-        <Link href="/lab" className="btn mt-6">
+        <LabCodeForm onUnlocked={() => setNonce((n) => n + 1)} />
+        <Link href="/lab" className="btn-ghost mt-6 inline-flex">
           Laboratoriyalar ro‘yxati
         </Link>
       </div>

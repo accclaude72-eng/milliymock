@@ -2,6 +2,7 @@
 
 /** Platform estimate from the raw percent. Deliberately NOT the official MS grade scale. */
 export function levelOf(percent: number): { code: string; label: string } {
+  if (percent >= 95) return { code: "A+", label: "Namunali" };
   if (percent >= 85) return { code: "A", label: "A’lo" };
   if (percent >= 70) return { code: "B", label: "Yaxshi" };
   if (percent >= 50) return { code: "C", label: "Qoniqarli" };

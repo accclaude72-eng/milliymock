@@ -43,6 +43,16 @@ const GROUPS: NavGroup[] = [
       { href: "/intro", label: "Platforma bilan tanishuv" },
     ],
   },
+  {
+    label: "Maktab",
+    items: [
+      { href: "/kabinet/guruh", label: "Guruhim", hint: "Haftalik natijalar va qo‘shimcha darslar" },
+      { href: "/kabinet/a-plus", label: "A+ sertifikat yo‘li", hint: "95%+ natija sari bosqichlar" },
+      { href: "/ota-ona", label: "Ota-onalar paneli", hint: "Farzand natijalarini kuzatish" },
+      { href: "/oqituvchi", label: "O‘qituvchi paneli", hint: "Natija va darslarni yuklash" },
+      { href: "/ilovalar", label: "Android ilovalar", hint: "O‘quvchi, ota-ona, o‘qituvchi" },
+    ],
+  },
 ];
 const SINGLE: NavLink[] = [{ href: "/#savollar", label: "Savollar" }];
 

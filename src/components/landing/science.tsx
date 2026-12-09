@@ -103,7 +103,12 @@ const LABS = [
     title: "Kimyo laboratoriyasi",
     tone: { bg: "#e9f6f8", ink: "#0b6f7f", line: "#bfe3ea" },
     lead: "Tenglamani yozing — tizim uni tekshiradi, tenglashtiradi va 3D stolda bajaradi. Har bir reaksiya o‘z kinetikasi bilan boradi.",
-    facts: () => [`${EXAMPLES.length} ta tayyor reaksiya`, `${Object.keys(CURATED).length} tasiga alohida dinamika profili`, `${APPARATUS.length} ta jihoz katalogi`, `Titrlash: ${ANALYTES.length} ta tahliliy eritma`],
+    facts: () => [
+      `${EXAMPLES.length} ta tayyor reaksiya`,
+      `${Object.keys(CURATED).length} tasiga alohida dinamika profili`,
+      `${APPARATUS.length} ta jihoz katalogi`,
+      `Titrlash: ${ANALYTES.length} ta tahliliy eritma`,
+    ],
     links: [
       ["/lab/kimyo", "Laboratoriya"],
       ["/lab/titrlash", "Titrlash"],
@@ -144,11 +149,21 @@ export function LabsSection() {
             </h2>
           </div>
           <p className="max-w-xl text-ink-2 md:justify-self-end">
-            Kimyo, biologiya va fizika uchun alohida jihozlangan xonalar. Har bir natijada uning ishonchlilik darajasi yozilgan: ma’lumotga asoslangan, qoidaga asoslangan yoki faqat vizual. Laboratoriyalarga kirish administrator ruxsati bilan.
+            Kimyo, biologiya va fizika uchun alohida jihozlangan xonalar. Har bir natijada uning ishonchlilik darajasi yozilgan: ma’lumotga asoslangan, qoidaga asoslangan yoki faqat vizual.
+            Laboratoriyalarga kirish administrator ruxsati bilan.
           </p>
         </div>
       </Reveal>
-      <div className="mt-10 grid gap-5 lg:grid-cols-3">
+      <LabCards className="mt-10" />
+    </section>
+  );
+}
+
+/** The three lab cards, shared by the homepage and /lab. */
+export function LabCards({ className = "" }: { className?: string }) {
+  return (
+    <div className={className}>
+      <div className="grid gap-5 lg:grid-cols-3">
         {LABS.map((l, i) => (
           <Reveal key={l.href} delay={i * 80}>
             <article className="lift flex h-full flex-col overflow-hidden rounded-2xl border bg-card" style={{ borderColor: l.tone.line }}>
@@ -181,7 +196,7 @@ export function LabsSection() {
           </Reveal>
         ))}
       </div>
-    </section>
+    </div>
   );
 }
 
@@ -234,7 +249,8 @@ export function StudioSection() {
           <p className="eyebrow mb-3 text-accent">Molecular Studio</p>
           <h2 className="display text-4xl sm:text-5xl">Istalgan moddani toping — haqiqiy 3D tuzilmasini ko‘ring</h2>
           <p className="mt-5 max-w-xl text-paper/80">
-            Nom, formula, SMILES, InChI, CAS yoki PubChem CID bo‘yicha qidiring. Tuzilma PubChem yoki RCSB Protein Data Bank’dan olinadi, formula, zaryad, valentlik va bog‘ uzunliklari tekshiriladi, manbasi ochiq ko‘rsatiladi. Topilmagan modda hech qachon «taxmin qilib» chizilmaydi.
+            Nom, formula, SMILES, InChI, CAS yoki PubChem CID bo‘yicha qidiring. Tuzilma PubChem yoki RCSB Protein Data Bank’dan olinadi, formula, zaryad, valentlik va bog‘ uzunliklari tekshiriladi,
+            manbasi ochiq ko‘rsatiladi. Topilmagan modda hech qachon «taxmin qilib» chizilmaydi.
           </p>
           <ul className="mt-6 grid max-w-lg grid-cols-2 gap-2 text-sm text-paper/85">
             <li>● Shar-tayoqcha, fazoviy, sim ko‘rinishlar</li>
@@ -269,14 +285,53 @@ export function StudioSection() {
 
 /* ---------- learning tools ---------- */
 
-const TOOLS: { href: string; title: string; text: string; span?: string; tone?: string }[] = [
-  { href: "/challenge", title: "Kunlik challenge", text: "Har kuni yangi savollar to‘plami, streak va XP; har 7-kunda bonus.", span: "md:col-span-2", tone: "bg-accent-soft" },
-  { href: "/battle", title: "Battle", text: "Do‘stingizga taklif yuboring va bir xil savollarda bellashing." },
-  { href: "/reyting", title: "Reyting", text: "Fanlar bo‘yicha reyting jadvali." },
-  { href: "/kartalar", title: "Kartochkalar", text: "Takrorlash oraliqlari SM-2 algoritmi bilan hisoblanadi; oflayn rejim ham bor.", span: "md:row-span-2" },
-  { href: "/videolar", title: "Video darslar", text: "Mavzular bo‘yicha video materiallar." },
-  { href: "/xonalar", title: "O‘quv xonalari", text: "Guruh bo‘lib birga tayyorlanish uchun xonalar.", span: "md:col-span-2" },
-  { href: "/dostlar", title: "Do‘stlar", text: "Do‘st qo‘shing, natijalarni solishtiring va battle’ga chaqiring.", span: "md:col-span-3" },
+const TOOLS: {
+  href: string;
+  title: string;
+  text: string;
+  span?: string;
+  tone?: string;
+}[] = [
+  {
+    href: "/challenge",
+    title: "Kunlik challenge",
+    text: "Har kuni yangi savollar to‘plami, streak va XP; har 7-kunda bonus.",
+    span: "md:col-span-2",
+    tone: "bg-accent-soft",
+  },
+  {
+    href: "/battle",
+    title: "Battle",
+    text: "Do‘stingizga taklif yuboring va bir xil savollarda bellashing.",
+  },
+  {
+    href: "/reyting",
+    title: "Reyting",
+    text: "Fanlar bo‘yicha reyting jadvali.",
+  },
+  {
+    href: "/kartalar",
+    title: "Kartochkalar",
+    text: "Takrorlash oraliqlari SM-2 algoritmi bilan hisoblanadi; oflayn rejim ham bor.",
+    span: "md:row-span-2",
+  },
+  {
+    href: "/videolar",
+    title: "Video darslar",
+    text: "Mavzular bo‘yicha video materiallar.",
+  },
+  {
+    href: "/xonalar",
+    title: "O‘quv xonalari",
+    text: "Guruh bo‘lib birga tayyorlanish uchun xonalar.",
+    span: "md:col-span-2",
+  },
+  {
+    href: "/dostlar",
+    title: "Do‘stlar",
+    text: "Do‘st qo‘shing, natijalarni solishtiring va battle’ga chaqiring.",
+    span: "md:col-span-3",
+  },
 ];
 
 export function ToolsSection() {

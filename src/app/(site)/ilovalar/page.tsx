@@ -1,0 +1,99 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+
+export const metadata: Metadata = {
+  title: "Android ilovalar",
+  description: "Milliy Mock ilovalari: o‘quvchi, ota-ona va o‘qituvchi uchun alohida Android ilovalar.",
+};
+
+const APPS = [
+  {
+    file: "/ilovalar/milliy-mock-oquvchi.apk",
+    name: "Milliy Mock",
+    who: "O‘quvchilar uchun",
+    emoji: "🎓",
+    grad: "from-[#07343F] via-[#0B7A8C] to-[#39D0C3]",
+    login: "Saytdagi ID raqam (yoki email) va parol",
+    points: ["Haftalik test natijalari va o‘sish grafigi", "O‘qituvchi yuklagan video va fayllar", "Kimyo, biologiya, fizika 3D laboratoriyalari", "A+ sertifikat yo‘l xaritasi"],
+  },
+  {
+    file: "/ilovalar/milliy-mock-ota-ona.apk",
+    name: "MM Ota-ona",
+    who: "Ota-onalar uchun",
+    emoji: "👨‍👩‍👧",
+    grad: "from-[#4A1C0B] via-[#C2541B] to-[#FFB36B]",
+    login: "Farzandingizning logini va paroli",
+    points: ["Farzandning haftalik natijalari", "O‘qituvchi izohlari", "Mock imtihon ballari", "Faqat ko‘rish — hisobni o‘zgartirib bo‘lmaydi"],
+  },
+  {
+    file: "/ilovalar/milliy-mock-oqituvchi.apk",
+    name: "MM O‘qituvchi",
+    who: "O‘qituvchilar uchun",
+    emoji: "📘",
+    grad: "from-[#14204F] via-[#3B5BDB] to-[#8FA8FF]",
+    login: "Administrator bergan login va parol",
+    points: ["Guruhlar va o‘quvchilar ro‘yxati", "Haftalik test ballarini kiritish", "Video, fayl va havolalarni yuklash", "Natijalar tarixi"],
+  },
+];
+
+export default function Page() {
+  return (
+    <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
+      <p className="eyebrow">Android</p>
+      <h1 className="display mt-2 text-5xl leading-tight">Uchta ilova — har kim uchun o‘zi</h1>
+      <p className="mt-3 max-w-2xl text-ink-2">Ilovalar internet orqali saytning o‘zi bilan ishlaydi: o‘qituvchi kiritgan natija bir zumda o‘quvchi va ota-onaga ko‘rinadi.</p>
+
+      <div className="mt-8 grid gap-5 md:grid-cols-3">
+        {APPS.map((a) => (
+          <article key={a.file} className="flex flex-col overflow-hidden rounded-3xl border border-hair bg-card">
+            <div className={`bg-gradient-to-br ${a.grad} p-6 text-white`}>
+              <span className="grid size-14 place-items-center rounded-2xl bg-white/20 text-3xl" aria-hidden>
+                {a.emoji}
+              </span>
+              <p className="mt-4 text-sm font-semibold uppercase tracking-wider text-white/80">{a.who}</p>
+              <h2 className="text-2xl font-bold">{a.name}</h2>
+            </div>
+            <div className="flex flex-1 flex-col p-5">
+              <ul className="space-y-1.5 text-sm text-ink-2">
+                {a.points.map((p) => (
+                  <li key={p}>✓ {p}</li>
+                ))}
+              </ul>
+              <p className="mt-4 text-xs text-muted">Kirish: {a.login}</p>
+              <a href={a.file} download className="btn mt-5 justify-center">
+                APK yuklab olish
+              </a>
+            </div>
+          </article>
+        ))}
+      </div>
+
+      <section className="mt-12 grid gap-8 lg:grid-cols-2">
+        <div>
+          <h2 className="text-xl font-semibold">Qanday o‘rnatiladi</h2>
+          <ol className="mt-3 list-decimal space-y-2 pl-5 text-sm text-ink-2">
+            <li>Kerakli ilovaning “APK yuklab olish” tugmasini telefonda bosing.</li>
+            <li>Yuklangan faylni oching. Telefon so‘rasa, brauzerga “Noma’lum manbalardan o‘rnatish”ga ruxsat bering.</li>
+            <li>“O‘rnatish”ni bosing va ilovani oching.</li>
+            <li>Android 8.0 va undan yangi telefonlarda ishlaydi.</li>
+          </ol>
+        </div>
+        <div className="rounded-2xl border border-hair bg-paper-2/60 p-5 text-sm text-ink-2">
+          <h2 className="font-semibold text-ink">Brauzerda ham ishlaydi</h2>
+          <p className="mt-2">Ilova o‘rnatmasdan ham foydalanish mumkin:</p>
+          <ul className="mt-2 space-y-1">
+            <li>
+              O‘quvchi: <Link className="underline" href="/kabinet/guruh">Guruhim</Link> va <Link className="underline" href="/kabinet/a-plus">A+ yo‘li</Link>
+            </li>
+            <li>
+              Ota-ona: <Link className="underline" href="/ota-ona">Ota-onalar paneli</Link>
+            </li>
+            <li>
+              O‘qituvchi: <Link className="underline" href="/oqituvchi">O‘qituvchi paneli</Link>
+            </li>
+          </ul>
+        </div>
+      </section>
+    </div>
+  );
+}

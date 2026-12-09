@@ -1,6 +1,7 @@
 "use client";
 
 import { LabEffects } from "./effects";
+import { AutoQuality } from "./auto-quality";
 /*
  * 3D chemistry bench. The experiment rig is a pure function of the simulation clock (clock.t), so
  * pausing, scrubbing and slow motion are exact and repeatable. Visual effects come only from the
@@ -103,6 +104,7 @@ export default function BenchScene(props: BenchProps) {
         {drag && props.onMoveObject && <DragPlane drag={drag} offsets={props.offsets} onMove={props.onMoveObject} onEnd={() => setDrag(null)} />}
       </LabSceneContext.Provider>
       <LabEffects q={props.q} aoRadius={0.05} />
+        <AutoQuality q={props.q} />
     </Canvas>
   );
 }
@@ -165,6 +167,16 @@ function Scene({ analysis, clock, q, resetSignal, qty, amounts, view, viewNonce,
   }, [view, viewNonce]);
   // Discovery mode: fly to the selected object, keeping the current viewing direction
   const scene = useThree((st) => st.scene);
+  // Compile every material of a newly loaded experiment up front (asynchronously where the
+  // browser supports parallel shader compilation). Otherwise bubbles, precipitate and labels
+  // compile on first use and stall the reaction for 50–185 ms at a time.
+  const gl = useThree((st) => st.gl);
+  useEffect(() => {
+    const id = requestAnimationFrame(() => {
+      void gl.compileAsync(scene, camera).catch(() => undefined);
+    });
+    return () => cancelAnimationFrame(id);
+  }, [analysis, gl, scene, camera]);
   useEffect(() => {
     if (!selected || dragging) return;
     if (!controls.current) return;
@@ -1019,7 +1031,11 @@ function GasPlume({ clock, analysis, origin, color, count, spread = 0.02 }: { cl
 /** Live numeric readout (temperature, pH) drawn as a sprite; re-rendered only when the shown value changes. */
 function Readout({ clock, analysis, position, value, format }: { clock: LabClock; analysis: Analysis; position: THREE.Vector3Tuple; value: (rp: number) => number; format: (v: number) => string }) {
   const [shown, setShown] = useState(() => format(value(0)));
-  useFrame(() => {
+  // ≤ 10 updates/s: every new text redraws a canvas texture and re-uploads it to the GPU
+  const last = useRef(0);
+  useFrame(({ clock: c }) => {
+    if (c.elapsedTime - last.current < 0.1) return;
+    last.current = c.elapsedTime;
     const txt = format(value(prog(analysis, "react", clock.t)));
     if (txt !== shown) setShown(txt);
   });

@@ -18,6 +18,9 @@ export function focusGoal(scene: THREE.Object3D, camera: THREE.PerspectiveCamera
   const r = (obj.userData.focusR as number | undefined) ?? 0.2;
   const box = new THREE.Box3().setFromObject(obj);
   const target = box.isEmpty() ? obj.getWorldPosition(new THREE.Vector3()) : box.getCenter(new THREE.Vector3());
+  // floor-standing objects (legs, columns): aim at their upper part, where the interesting bits are
+  const up = (obj.userData.focusUp as number | undefined) ?? 0;
+  if (up && !box.isEmpty()) target.y += (box.max.y - target.y) * up;
   const front = new THREE.Vector3(0, 0, 1).applyQuaternion(obj.getWorldQuaternion(new THREE.Quaternion()));
   front.y = 0;
   if (front.lengthSq() < 1e-6) front.set(0, 0, 1);

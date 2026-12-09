@@ -7,9 +7,9 @@
 
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { computeQuantities, type Amount } from "@/lib/lab/quantities";
-import { analyzeEquation, EXAMPLES, FIDELITY_UZ, type Analysis } from "@/lib/lab/analyze";
+import { analyzeEquation, EXAMPLES, FIDELITY_UZ, type Analysis, type TimelineStep } from "@/lib/lab/analyze";
 import { equationText } from "@/lib/lab/equation";
 import type { Substance } from "@/lib/lab/compounds";
 import { cx } from "@/lib/format-utils";
@@ -74,7 +74,19 @@ export default function ChemLab() {
   const [amounts, setAmounts] = useState<Record<string, Amount>>({});
   const qty = useMemo(() => (analysis ? computeQuantities(analysis, amounts) : null), [analysis, amounts]);
   const [undo, setUndo] = useState<{ stack: string[]; i: number }>({ stack: [INITIAL], i: 0 });
-  const [uiT, setUiT] = useState(0);
+  // Coarse playback state only — it changes a few times per run. The running time itself is shown
+  // by <ClockTime>/<ClockSlider>, which re-render on their own; re-rendering this whole page ~11×/s
+  // during playback blocked the main thread for 60–170 ms per update (measured on Intel UHD).
+  const [stepIdx, setStepIdx] = useState(-1);
+  const [started, setStarted] = useState(false);
+  const [done, setDone] = useState(false);
+  const stepsRef = useRef<TimelineStep[] | undefined>(undefined);
+  const syncPhase = useCallback(() => {
+    const ph = phaseOf(clock.t, stepsRef.current, clock.duration);
+    setStepIdx(ph.idx);
+    setStarted(ph.started);
+    setDone(ph.done);
+  }, [clock]);
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(1);
   const [log, setLog] = useState<{ t: number; label: string }[]>([]);
@@ -129,24 +141,27 @@ export default function ChemLab() {
       if (clock.advance(dt)) setPlaying(false);
       if (now - lastUi > 90) {
         lastUi = now;
-        setUiT(clock.t);
+        syncPhase(); // React skips the render when nothing changed
       }
       raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
-  }, [clock]);
+  }, [clock, syncPhase]);
 
   // event log: record each timeline step the first time it is reached
   const steps = analysis?.experiment?.steps;
   useEffect(() => {
-    if (!steps) return;
-    const cur = [...steps].reverse().find((s) => uiT >= s.t0 && uiT > 0);
+    stepsRef.current = steps;
+  }, [steps]);
+  useEffect(() => {
+    if (!steps || !started) return;
+    const cur = steps[stepIdx] ?? (done ? steps[steps.length - 1] : undefined);
     if (cur && cur.id !== lastStep.current) {
       lastStep.current = cur.id;
       setLog((l) => (l.some((x) => x.label === cur.label) ? l : [...l, { t: cur.t0, label: cur.label }]));
     }
-  }, [uiT, steps]);
+  }, [stepIdx, started, done, steps]);
 
   const flash = (msg: string) => {
     setToast(msg);
@@ -160,7 +175,9 @@ export default function ChemLab() {
       clock.rewind(a.experiment?.duration ?? 10);
       setDuration(clock.duration);
       setPlaying(false);
-      setUiT(0);
+      setStepIdx(a.experiment ? 0 : -1);
+      setStarted(false);
+      setDone(false);
       setLog([]);
       lastStep.current = null;
       setPicked(null);
@@ -188,7 +205,7 @@ export default function ChemLab() {
   const reset = () => {
     clock.rewind();
     setPlaying(false);
-    setUiT(0);
+    syncPhase();
     setLog([]);
     lastStep.current = null;
   };
@@ -207,7 +224,7 @@ export default function ChemLab() {
   };
 
   // finished run → automatic history entry
-  const finished = ok && uiT >= duration - 0.001 && uiT > 0;
+  const finished = ok && done;
   const autoSaved = useRef<string | null>(null);
   useEffect(() => {
     if (finished && analysis && autoSaved.current !== analysis.input + analysis.fidelity) {
@@ -267,7 +284,7 @@ export default function ChemLab() {
 
   const q = QUALITY[reduced ? "low" : quality];
   const supported = device?.webgl !== false;
-  const step = steps?.find((s) => uiT >= s.t0 && uiT < s.t1) ?? (finished ? steps?.[steps.length - 1] : undefined);
+  const step = steps?.[stepIdx] ?? (finished ? steps?.[steps.length - 1] : undefined);
   const selectApparatus = (id: string | null) => {
     setSelected(id);
     if (id) {
@@ -587,7 +604,7 @@ export default function ChemLab() {
                 </button>
               ) : (
                 <button className="btn btn-primary btn-sm" onClick={play} disabled={!ok}>
-                  ▶ {uiT > 0 && !finished ? "Davom etish" : "Boshlash"}
+                  ▶ {started && !finished ? "Davom etish" : "Boshlash"}
                 </button>
               )}
               <button className="btn btn-sm" onClick={reset} disabled={!ok}>
@@ -609,7 +626,7 @@ export default function ChemLab() {
                 onClick={() => {
                   pause();
                   clock.set(clock.t + 0.5);
-                  setUiT(clock.t);
+                  syncPhase();
                 }}
               >
                 ⏭ Qadam
@@ -627,29 +644,22 @@ export default function ChemLab() {
               <label className="flex items-center gap-1 text-xs" title="Tanlangan jihozni stol ustida sichqoncha bilan suring (0,5 cm qadam bilan)">
                 <input type="checkbox" checked={dragMode} onChange={(e) => setDragMode(e.target.checked)} /> Surish rejimi
               </label>
-              <span className="ml-auto font-mono text-xs text-muted tabular-nums">
-                {uiT.toFixed(1)} / {duration.toFixed(1)} s
-              </span>
+              <ClockTime clock={clock} duration={duration} />
             </div>
-            <input
-              type="range"
-              className="mt-2 w-full accent-[var(--color-accent)]"
-              min={0}
-              max={duration}
-              step={0.05}
-              value={uiT}
+            <ClockSlider
+              clock={clock}
+              duration={duration}
               disabled={!ok}
-              onChange={(e) => {
+              onScrub={(v) => {
                 pause();
-                clock.set(Number(e.target.value));
-                setUiT(clock.t);
+                clock.set(v);
+                syncPhase();
               }}
-              aria-label="Tajriba vaqt shkalasi"
             />
             {steps && (
               <ol className="mt-1 flex gap-1 overflow-x-auto text-[11px]">
                 {steps.map((s, i) => (
-                  <li key={s.id} className={cx("shrink-0 rounded-full border px-2 py-0.5", step?.id === s.id ? "border-ink bg-ink text-paper" : uiT >= s.t1 ? "border-ok text-ok" : "border-hair text-muted")}>
+                  <li key={s.id} className={cx("shrink-0 rounded-full border px-2 py-0.5", step?.id === s.id ? "border-ink bg-ink text-paper" : finished || (stepIdx >= 0 && i < stepIdx) ? "border-ok text-ok" : "border-hair text-muted")}>
                     {i + 1}. {s.label}
                   </li>
                 ))}
@@ -807,5 +817,56 @@ function NoWebGL() {
         <p className="mt-1 text-muted">3D sahna o‘rniga tahlil, struktura formulalar va hisob-kitoblar ishlayveradi. Brauzerni yangilang yoki apparat tezlatishni yoqing.</p>
       </div>
     </div>
+  );
+}
+
+/** Which timeline step is active at time t (−1 after the last step). */
+function phaseOf(t: number, steps: TimelineStep[] | undefined, duration: number) {
+  const idx = steps ? steps.findIndex((st) => t >= st.t0 && t < st.t1) : -1;
+  return { idx, started: t > 0, done: t > 0 && t >= duration - 0.001 };
+}
+
+/** Reads the clock ~11×/s; only this tiny component re-renders. */
+function useClockT(clock: LabClock) {
+  const [t, setT] = useState(clock.t);
+  useEffect(() => {
+    let raf = 0;
+    let last = 0;
+    const loop = (now: number) => {
+      if (now - last > 90) {
+        last = now;
+        setT(clock.t);
+      }
+      raf = requestAnimationFrame(loop);
+    };
+    raf = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(raf);
+  }, [clock]);
+  return t;
+}
+
+function ClockTime({ clock, duration }: { clock: LabClock; duration: number }) {
+  const t = useClockT(clock);
+  return (
+    <span className="ml-auto font-mono text-xs text-muted tabular-nums">
+      {t.toFixed(1)} / {duration.toFixed(1)} s
+    </span>
+  );
+}
+
+function ClockSlider({ clock, duration, disabled, onScrub }: { clock: LabClock; duration: number; disabled: boolean; onScrub: (v: number) => void }) {
+  const t = useClockT(clock);
+  return (
+    <input
+      type="range"
+      className="mt-2 w-full accent-[var(--color-accent)]"
+      min={0}
+      max={duration}
+      step={0.05}
+      value={t}
+      disabled={disabled}
+      onChange={(e) => onScrub(Number(e.target.value))}
+      aria-label="Tajriba vaqt shkalasi"
+    />
   );
 }

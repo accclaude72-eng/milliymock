@@ -102,6 +102,7 @@ export function Selectable({
   labelY = 0.2,
   ring = 0.064,
   focusR,
+  focusUp,
 }: {
   id: string;
   position: [number, number, number];
@@ -116,6 +117,8 @@ export function Selectable({
   ring?: number;
   /** discovery-mode framing radius (m); defaults to the catalogue value */
   focusR?: number;
+  /** 0..1: aim the discovery camera at the upper part of a tall object */
+  focusUp?: number;
 }) {
   const { selected, select, offsets, startDrag } = useScene();
   const off = fixed ? { dx: 0, dz: 0, rot: 0 } : (offsets[id] ?? { dx: 0, dz: 0, rot: 0 });
@@ -126,7 +129,7 @@ export function Selectable({
     <group
       // discovery mode finds the object by name and frames it with focusR
       name={`sel:${id}`}
-      userData={{ focusR: focusR ?? FOCUS_RADIUS[base] ?? Math.max(0.16, labelY * 0.7) }}
+      userData={{ focusR: focusR ?? FOCUS_RADIUS[base] ?? Math.max(0.16, labelY * 0.7), focusUp }}
       position={[position[0] + off.dx, position[1], position[2] + off.dz]}
       rotation={[rotation[0], rotation[1] + off.rot, rotation[2]]}
       onClick={(e) => {
