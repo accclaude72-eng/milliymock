@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { MobileTabBar } from "@/components/mobile-tabbar";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
@@ -10,7 +11,9 @@ export default function SiteLayout({ children }: { children: React.ReactNode }) 
         {children}
       </main>
       <SiteFooter />
-      <MobileTabBar />
+      <Suspense fallback={null}>
+        <MobileTabBar />
+      </Suspense>
     </>
   );
 }
