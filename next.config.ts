@@ -13,6 +13,10 @@ const nextConfig: NextConfig = {
   },
   cacheComponents: true,
   partialPrefetching: true,
+  // Old APK links (shared before the rename) keep working.
+  async redirects() {
+    return ["oquvchi", "ota-ona", "oqituvchi"].map((s) => ({ source: `/ilovalar/milliy-mock-${s}.apk`, destination: `/ilovalar/best-academy-${s}.apk`, permanent: true }));
+  },
   async headers() {
     return [
       {

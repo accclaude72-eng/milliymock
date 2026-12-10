@@ -8,7 +8,7 @@ export const metadata: Metadata = {
 
 const APPS = [
   {
-    file: "/ilovalar/milliy-mock-oquvchi.apk",
+    file: "/ilovalar/best-academy-oquvchi.apk",
     name: "BA Student",
     who: "O‘quvchilar uchun",
     emoji: "🎓",
@@ -17,7 +17,7 @@ const APPS = [
     points: ["Haftalik test natijalari va o‘sish grafigi", "O‘qituvchi yuklagan video va fayllar", "Kimyo, biologiya, fizika 3D laboratoriyalari", "A+ sertifikat yo‘l xaritasi", "Haftalik test taymeri va kunlik motivatsiya bildirishnomalari"],
   },
   {
-    file: "/ilovalar/milliy-mock-ota-ona.apk",
+    file: "/ilovalar/best-academy-ota-ona.apk",
     name: "BA Ota-Ona",
     who: "Ota-onalar uchun",
     emoji: "👨‍👩‍👧",
@@ -26,7 +26,7 @@ const APPS = [
     points: ["Farzandning haftalik natijalari", "O‘qituvchi izohlari", "Mock imtihon ballari", "Natija keskin o‘zgarsa — AI xabari va test taymeri", "Faqat ko‘rish — hisobni o‘zgartirib bo‘lmaydi"],
   },
   {
-    file: "/ilovalar/milliy-mock-oqituvchi.apk",
+    file: "/ilovalar/best-academy-oqituvchi.apk",
     name: "BA Teacher",
     who: "O‘qituvchilar uchun",
     emoji: "📘",

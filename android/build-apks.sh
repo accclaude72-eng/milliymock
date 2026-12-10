@@ -6,7 +6,7 @@ cd "$(dirname "$0")"
 GRADLE="${GRADLE:-./gradlew}"
 "$GRADLE" --no-daemon :student:assembleRelease :parent:assembleRelease :teacher:assembleRelease "$@"
 mkdir -p ../APK ../public/ilovalar
-for pair in "student:milliy-mock-oquvchi" "parent:milliy-mock-ota-ona" "teacher:milliy-mock-oqituvchi"; do
+for pair in "student:best-academy-oquvchi" "parent:best-academy-ota-ona" "teacher:best-academy-oqituvchi"; do
   mod="${pair%%:*}"; out="${pair##*:}"
   src="$mod/build/outputs/apk/release/$mod-release.apk"
   cp "$src" "../APK/$out.apk"
