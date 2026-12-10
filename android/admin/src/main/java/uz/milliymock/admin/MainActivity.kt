@@ -224,7 +224,7 @@ private fun TrackerTab(d: Data, onLogout: () -> Unit, onOpen: (Student) -> Unit)
     val active = d.students.filter { s -> s.apps.any { it.lastSeen > day } }
     LazyColumn(Modifier.fillMaxSize()) {
         item {
-            HeroHeader("Best Academy · Admin", "Tracker", "Ilovalardagi faollik") {
+            HeroHeader("Best · Admin", "Tracker", "Ilovalardagi faollik") {
                 IconButton(onClick = onLogout) { Icon(Icons.AutoMirrored.Filled.ExitToApp, "Chiqish", tint = Color.White) }
             }
         }
