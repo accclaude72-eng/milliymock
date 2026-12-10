@@ -84,11 +84,11 @@ import kotlinx.coroutines.launch
 data class Brand(val primary: Color, val deep: Color, val glow: Color)
 
 object Brands {
-    // New Year palette: Best blue / Santa red / pine green on a winter-night navy, gold & ice glows.
-    val Student = Brand(Color(0xFFC8102E), Color(0xFF0B1D4A), Color(0xFFFFD166))
+    // New Year palettes, one per app: Student = Santa red, Teacher = icy blue, Parent = pine green, Admin = violet.
+    val Student = Brand(Color(0xFFE11D2E), Color(0xFF5A0A1A), Color(0xFFFFD166))
     val Parent = Brand(Color(0xFF1F7A4D), Color(0xFF0B2E22), Color(0xFFF4C430))
     val Teacher = Brand(Color(0xFF2563EB), Color(0xFF0B1D4A), Color(0xFF9AD7FF))
-    val Admin = Brand(Color(0xFFB3122A), Color(0xFF14102E), Color(0xFFE9C46A))
+    val Admin = Brand(Color(0xFF7C3AED), Color(0xFF14102E), Color(0xFFE9C46A))
 }
 
 val Good = Color(0xFF1D7A4B)
@@ -103,7 +103,7 @@ fun MilliyTheme(brand: Brand, content: @Composable () -> Unit) {
     val scheme: ColorScheme = if (dark) {
         darkColorScheme(primary = brand.glow, onPrimary = Color(0xFF0A0A0A), secondary = brand.glow, background = Color(0xFF0A1330), surface = Color(0xFF111C40), surfaceVariant = Color(0xFF1B2852), onSurface = Color(0xFFECEDEF), onSurfaceVariant = Color(0xFFA9AEB5))
     } else {
-        lightColorScheme(primary = brand.primary, onPrimary = Color.White, secondary = brand.deep, background = Color(0xFFF1F5FC), surface = Color.White, surfaceVariant = Color(0xFFE4EBF7), onSurface = Color(0xFF16181B), onSurfaceVariant = Color(0xFF5E6168))
+        lightColorScheme(primary = brand.primary, onPrimary = Color.White, secondary = brand.deep, background = androidx.compose.ui.graphics.lerp(Color(0xFFF7F8FB), brand.primary, 0.06f), surface = Color.White, surfaceVariant = androidx.compose.ui.graphics.lerp(Color(0xFFEDEFF4), brand.primary, 0.12f), onSurface = Color(0xFF16181B), onSurfaceVariant = Color(0xFF5E6168))
     }
     CompositionLocalBrand.brand = brand
     val base = androidx.compose.material3.Typography()

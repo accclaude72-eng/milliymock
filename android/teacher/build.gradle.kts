@@ -18,8 +18,8 @@ android {
         applicationId = "uz.milliymock.teacher"
         minSdk = 26
         targetSdk = 36
-        versionCode = 8
-        versionName = "1.7.0"
+        versionCode = 9
+        versionName = "1.7.1"
     }
     signingConfigs {
         create("release") {
