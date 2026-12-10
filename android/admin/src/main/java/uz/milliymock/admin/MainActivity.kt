@@ -27,6 +27,7 @@ import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -86,7 +87,7 @@ class MainActivity : ComponentActivity() {
                     LoginScreen(
                         appName = "Admin",
                         emoji = "🛡️",
-                        intro = "Barcha o‘qituvchi va o‘quvchilar profillari, ilova faolligi (tracker) va ruxsat berilgan joylashuvlar.",
+                        intro = "Saytdagi to‘liq admin panel (materiallar, natijalar, foydalanuvchilar, to‘lovlar, dizayn, AI agent…) hamda ilova faolligi (tracker) va joylashuvlar.",
                         loginLabel = "Login",
                         loginHint = "admin",
                         passwordLabel = "Admin kodi",
@@ -94,10 +95,12 @@ class MainActivity : ComponentActivity() {
                     ) { _, code ->
                         val d = Http.call("POST", "/api/school/admin/login", JSONObject().put("code", code)) as JSONObject
                         prefs.edit().putString("token", d.getString("token")).putLong("exp", d.optLong("expiresAt")).apply()
+                        putAdminCookie(d.getString("token"), d.optLong("expiresAt"))
                         token = d.getString("token")
                     }
                 } else {
-                    AdminApp(t) {
+                    AdminApp(t, prefs.getLong("exp", 0)) {
+                        clearAdminCookie()
                         prefs.edit().clear().apply()
                         token = null
                     }
@@ -141,6 +144,7 @@ fun ago(ms: Long?): String {
 private val APP = mapOf("student" to "🎓 Student", "parent" to "👨‍👩‍👧 Ota-ona", "teacher" to "📘 Teacher")
 
 private enum class Tab(val label: String, val icon: ImageVector) {
+    Panel("Panel", Icons.Default.Settings),
     Tracker("Tracker", Icons.Default.Star),
     Students("O‘quvchilar", Icons.Default.Person),
     Teachers("O‘qituvchilar", Icons.AutoMirrored.Filled.List),
@@ -149,12 +153,14 @@ private enum class Tab(val label: String, val icon: ImageVector) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun AdminApp(token: String, onLogout: () -> Unit) {
+private fun AdminApp(token: String, exp: Long, onLogout: () -> Unit) {
     var data by remember { mutableStateOf<Data?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var refreshing by remember { mutableStateOf(false) }
     var nonce by remember { mutableIntStateOf(0) }
-    var tab by rememberSaveable { mutableStateOf(Tab.Tracker) }
+    var tab by rememberSaveable { mutableStateOf(Tab.Panel) }
+    val web = remember { mutableStateOf<android.webkit.WebView?>(null) }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { web.value?.destroy() } }
     var open by remember { mutableStateOf<Student?>(null) }
     LaunchedEffect(nonce) {
         try {
@@ -178,6 +184,7 @@ private fun AdminApp(token: String, onLogout: () -> Unit) {
         Box(Modifier.padding(bottom = pad.calculateBottomPadding()).fillMaxSize()) {
             val d = data
             when {
+                tab == Tab.Panel -> WebPanel(token, exp, web, onLogout)
                 d == null && error != null -> ErrorBox(error!!) { nonce++ }
                 d == null -> Loading()
                 else -> PullToRefreshBox(isRefreshing = refreshing, onRefresh = { refreshing = true; nonce++ }) {
@@ -186,6 +193,7 @@ private fun AdminApp(token: String, onLogout: () -> Unit) {
                         Tab.Students -> StudentsTab(d) { open = it }
                         Tab.Teachers -> TeachersTab(d)
                         Tab.Map -> MapTab(d) { open = it }
+                        Tab.Panel -> Unit
                     }
                 }
             }
