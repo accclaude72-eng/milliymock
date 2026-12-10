@@ -37,6 +37,7 @@ class Shots {
         SessionStore.fake = { _, path ->
             when {
                 path.startsWith("/api/school/teacher/group?") -> JSONObject().put("results", JSONArray()).put("lessons", JSONArray()).put("reviews", JSONArray())
+                path.startsWith("/api/school/teacher/schedule") -> JSONObject("""{"lessons":[{"id":"a","title":"Kimyo darsi","weekdays":[1,3,5],"time":"15:00"}]}""")
                 path.startsWith("/api/school/teacher/tests") -> JSONObject().put("tests", JSONArray().put(JSONObject().put("id", "t1").put("title", "Haftalik test №12 — organik kimyo").put("startsAt", "2026-12-14T05:00:00Z")))
                 path.startsWith("/api/school/teacher/ai") -> JSONObject().put("tasks", JSONArray().put(JSONObject().put("id", "a1").put("agent", 1).put("kind", "analyze").put("prompt", "9-B guruh natijalarini tahlil qil va keyingi haftaga reja tuz").put("status", "done").put("result", "Guruh o‘rtacha natijasi 74%. Mohinur va Javohir o‘sishda...").put("createdAt", "2026-12-10T08:00:00Z")))
                 path.startsWith("/api/school/teacher/tracker") -> JSONObject().put("rows", JSONArray().put(JSONObject().put("name", "Mohinur Karimova").put("candidateId", "MM-26-000122").put("apps", JSONArray().put(JSONObject().put("app", "student").put("lastSeenAt", "2026-12-10T08:00:00Z").put("opens", 12))).put("location", JSONObject().put("lat", 41.3).put("lng", 69.2).put("at", "2026-12-10T08:00:00Z"))))
@@ -61,6 +62,7 @@ class Shots {
     @Test fun test() = shot("5-testdate") { TestDateTab(g, it) }
     @Test fun ai() = shot("6-ai") { AiScreen(it, listOf(g)) {} }
     @Test fun tracker() = shot("7-tracker") { TrackerScreen(it) {} }
+    @Test fun schedule() = shot("8-schedule") { ScheduleTab(g, it) }
 }
 
 @RunWith(RobolectricTestRunner::class)
@@ -88,3 +90,4 @@ class StudentShots {
         rule.onRoot().captureRoboImage("../shots/student-home.png")
     }
 }
+

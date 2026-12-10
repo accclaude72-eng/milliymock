@@ -283,3 +283,93 @@ fun TrackerScreen(store: SessionStore, onBack: () -> Unit) {
         }
     }
 }
+
+/* ------------------------------------------------------------ lesson schedule + group message */
+
+private data class Slot(val id: String, val title: String, val days: List<Int>, val time: String)
+
+@Composable
+fun ScheduleTab(g: TGroup, store: SessionStore) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var title by remember { mutableStateOf("Dars") }
+    var days by remember { mutableStateOf(setOf<Int>()) }
+    var time by remember { mutableStateOf<String?>(null) }
+    var msg by remember { mutableStateOf<Pair<Boolean, String>?>(null) }
+    var slots by remember { mutableStateOf<List<Slot>?>(null) }
+    var text by remember { mutableStateOf("") }
+    var sendMsg by remember { mutableStateOf<Pair<Boolean, String>?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var n by remember { mutableIntStateOf(0) }
+    LaunchedEffect(n) {
+        slots = try {
+            (store.authed("GET", "/api/school/teacher/schedule?groupId=${g.id}") as JSONObject).optJSONArray("lessons").mapObj { o ->
+                val d = o.optJSONArray("weekdays")
+                Slot(o.getString("id"), o.optString("title"), (0 until (d?.length() ?: 0)).map { d!!.getInt(it) }, o.optString("time"))
+            }
+        } catch (_: ApiError) { emptyList() }
+    }
+    val wd = listOf("Du", "Se", "Ch", "Pa", "Ju", "Sh", "Ya")
+    LazyColumn(Modifier.fillMaxSize().imePadding()) {
+        item {
+            AppCard(Modifier.padding(16.dp)) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("📢 Guruhga xabar", fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
+                    Text("Guruhdagi barcha o‘quvchilar va ota-onalarga bildirishnoma bo‘lib boradi.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    OutlinedTextField(text, { text = it.take(1000) }, label = { Text("Xabar matni") }, placeholder = { Text("masalan: Ertaga dars 1 soat kech boshlanadi") }, minLines = 3, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp))
+                    sendMsg?.let { (ok, t) -> Text(t, color = if (ok) Good else MaterialTheme.colorScheme.error, fontSize = 13.sp) }
+                    Button(enabled = text.isNotBlank() && !busy, modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(14.dp), onClick = {
+                        busy = true
+                        scope.launch {
+                            try {
+                                val r = store.authed("POST", "/api/school/teacher/message", JSONObject().put("groupId", g.id).put("text", text.trim())) as JSONObject
+                                sendMsg = true to "Yuborildi: ${r.optInt("sent")} o‘quvchi (va ota-onalari)."
+                                text = ""
+                            } catch (e: ApiError) { sendMsg = false to (e.message ?: "Xatolik") } finally { busy = false }
+                        }
+                    }) { Text("📨 Hammaga yuborish", fontWeight = FontWeight.SemiBold) }
+                }
+            }
+        }
+        item {
+            AppCard(Modifier.padding(horizontal = 16.dp)) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("🕒 Dars vaqti", fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
+                    Text("Darsdan 1 soat oldin va dars boshlanganda o‘quvchi hamda ota-onaga bildirishnoma boradi (Toshkent vaqti).", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    OutlinedTextField(title, { title = it.take(80) }, label = { Text("Nomi") }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        wd.forEachIndexed { i, d -> FilterChip(selected = (i + 1) in days, onClick = { days = if ((i + 1) in days) days - (i + 1) else days + (i + 1) }, label = { Text(d, fontSize = 13.sp, modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center) }, modifier = Modifier.weight(1f)) }
+                    }
+                    OutlinedButton(onClick = { TimePickerDialog(ctx, { _, h, m -> time = "%02d:%02d".format(h, m) }, 15, 0, true).show() }, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
+                        Text(time?.let { "🕒 Soat $it" } ?: "🕒 Soatni tanlash")
+                    }
+                    msg?.let { (ok, t) -> Text(t, color = if (ok) Good else MaterialTheme.colorScheme.error, fontSize = 13.sp) }
+                    Button(enabled = days.isNotEmpty() && time != null && title.isNotBlank(), modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(14.dp), onClick = {
+                        scope.launch {
+                            try {
+                                store.authed("POST", "/api/school/teacher/schedule", JSONObject().put("groupId", g.id).put("title", title.trim()).put("time", time).put("weekdays", org.json.JSONArray(days.sorted())))
+                                msg = true to "Saqlandi! Eslatmalar avtomatik boradi."
+                                days = emptySet(); time = null
+                                n++
+                            } catch (e: ApiError) { msg = false to (e.message ?: "Xatolik") }
+                        }
+                    }) { Text("💾 Saqlash", fontWeight = FontWeight.SemiBold) }
+                }
+            }
+        }
+        val list = slots
+        if (list == null) item { Loading() }
+        else if (list.isEmpty()) item { EmptyBox("🕒", "Dars vaqti belgilanmagan", "Kunlar va soatni tanlab saqlang.") }
+        else items(list, key = { it.id }) { s ->
+            AppCard(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+                Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(s.title, fontWeight = FontWeight.SemiBold)
+                        Text("${s.days.joinToString(", ") { wd[it - 1] }} · soat ${s.time}", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    TextButton(onClick = { scope.launch { try { store.authed("DELETE", "/api/school/teacher/schedule?id=${s.id}") } catch (_: ApiError) {}; n++ } }) { Text("O‘chirish") }
+                }
+            }
+        }
+    }
+}

@@ -62,6 +62,27 @@ data class InboxItem(val id: String, val kind: String, val title: String, val bo
 
 fun parseTests(o: JSONObject) = o.optJSONArray("tests").mapObj { TestItem(it.getString("id"), it.optString("groupName"), it.optString("title"), java.time.Instant.parse(it.getString("startsAt")).toEpochMilli()) }
 
+/** Weekly lesson: weekdays 1=Mon..7=Sun, time "HH:MM" in Tashkent time. */
+data class LessonItem(val id: String, val groupName: String, val title: String, val weekdays: List<Int>, val time: String)
+
+fun parseLessons(o: JSONObject) = o.optJSONArray("lessons").mapObj { l ->
+    val d = l.optJSONArray("weekdays")
+    LessonItem(l.getString("id"), l.optString("groupName"), l.optString("title"), (0 until (d?.length() ?: 0)).map { d!!.getInt(it) }, l.optString("time"))
+}
+
+val TASHKENT: java.time.ZoneId = java.time.ZoneId.of("Asia/Tashkent")
+val WEEKDAYS = listOf("Du", "Se", "Ch", "Pa", "Ju", "Sh", "Ya")
+
+/** Next start of a weekly lesson strictly after [from] (epoch ms), or null if malformed. */
+fun nextLessonStart(l: LessonItem, from: Long = System.currentTimeMillis()): Long? {
+    val t = runCatching { java.time.LocalTime.parse(l.time) }.getOrNull() ?: return null
+    val now = java.time.Instant.ofEpochMilli(from).atZone(TASHKENT)
+    return (0..7).asSequence().map { now.toLocalDate().plusDays(it.toLong()) }
+        .filter { it.dayOfWeek.value in l.weekdays }
+        .map { it.atTime(t).atZone(TASHKENT).toInstant().toEpochMilli() }
+        .firstOrNull { it > from }
+}
+
 fun parseInbox(o: JSONObject) = o.optJSONArray("inbox").mapObj { InboxItem(it.getString("id"), it.optString("kind"), it.optString("title"), it.optString("body"), it.optString("createdAt")) }
 
 val MOTIVATION = listOf(
@@ -116,7 +137,7 @@ object Live {
         channels(ctx)
         prefs(ctx).edit().putString("app", app).apply()
         val wm = WorkManager.getInstance(ctx)
-        wm.enqueueUniquePeriodicWork("sync", ExistingPeriodicWorkPolicy.KEEP, PeriodicWorkRequestBuilder<SyncWorker>(2, TimeUnit.HOURS).build())
+        wm.enqueueUniquePeriodicWork("sync", ExistingPeriodicWorkPolicy.UPDATE, PeriodicWorkRequestBuilder<SyncWorker>(30, TimeUnit.MINUTES).build())
         if (app == "student") {
             val c = Calendar.getInstance().apply { set(Calendar.HOUR_OF_DAY, 8); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); if (timeInMillis <= System.currentTimeMillis()) add(Calendar.DAY_OF_YEAR, 1) }
             wm.enqueueUniquePeriodicWork(
@@ -143,6 +164,30 @@ object Live {
                 ExistingWorkPolicy.REPLACE,
                 OneTimeWorkRequestBuilder<TestStartWorker>().setInitialDelay(d, TimeUnit.MILLISECONDS).setInputData(workDataOf("title" to t.title, "group" to t.groupName, "id" to t.id)).build(),
             )
+        }
+    }
+
+    /** Reminder 1 hour before each lesson and another when it starts (re-armed on every sync). */
+    fun scheduleLessons(ctx: Context, lessons: List<LessonItem>, full: Boolean = true) {
+        val wm = WorkManager.getInstance(ctx)
+        val now = System.currentTimeMillis()
+        if (full) {
+            val p = prefs(ctx)
+            val ids = lessons.map { it.id }.toSet()
+            (p.getStringSet("lsn", emptySet())!! - ids).forEach { wm.cancelUniqueWork("lsn-$it-pre"); wm.cancelUniqueWork("lsn-$it-go") }
+            p.edit().putStringSet("lsn", ids).apply()
+        }
+        for (l in lessons) {
+            val start = nextLessonStart(l, now) ?: continue
+            fun arm(tag: String, at: Long, pre: Boolean) {
+                if (at <= now) return
+                val data = workDataOf("title" to l.title, "group" to l.groupName, "time" to l.time, "id" to l.id, "days" to l.weekdays.toIntArray(), "pre" to pre)
+                wm.enqueueUniqueWork("lsn-${l.id}-$tag", ExistingWorkPolicy.REPLACE, OneTimeWorkRequestBuilder<LessonWorker>().setInitialDelay(at - now, TimeUnit.MILLISECONDS).setInputData(data).build())
+            }
+            // Already inside the last hour: this lesson's 1-hour reminder has passed, so arm the next one's.
+            val pre = start - 3_600_000L
+            arm("pre", if (pre > now) pre else (nextLessonStart(l, start) ?: 0L) - 3_600_000L, true)
+            arm("go", start, false)
         }
     }
 
@@ -203,6 +248,7 @@ class SyncWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
                 else -> store.authed("GET", "/api/school/student")
             } as JSONObject
             Live.scheduleTests(applicationContext, parseTests(o))
+            Live.scheduleLessons(applicationContext, parseLessons(o))
             Live.deliverInbox(applicationContext, parseInbox(o))
             Result.success()
         } catch (e: ApiError) {
@@ -226,6 +272,46 @@ class TestStartWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(
         val group = inputData.getString("group").orEmpty()
         Live.notify(applicationContext, (inputData.getString("id") ?: title).hashCode(), "tests", "🚀 Haftalik test boshlandi!", "$title${if (group.isNotEmpty()) " · $group" else ""}. Omad tilaymiz!")
         return Result.success()
+    }
+}
+
+class LessonWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
+    override suspend fun doWork(): Result {
+        val title = inputData.getString("title") ?: "Dars"
+        val group = inputData.getString("group").orEmpty()
+        val time = inputData.getString("time").orEmpty()
+        val id = inputData.getString("id") ?: title
+        val g = if (group.isNotEmpty()) " · $group" else ""
+        if (inputData.getBoolean("pre", false)) {
+            Live.notify(applicationContext, (id + "pre").hashCode(), "tests", "⏰ 1 soatdan keyin dars", "$title$g — soat $time da boshlanadi. Tayyorlaning!")
+        } else {
+            Live.notify(applicationContext, (id + "go").hashCode(), "tests", "🔔 Dars boshlandi!", "$title$g — soat $time. Darsga kiring!")
+        }
+        // Arm next week's reminders right away, even if the app is not opened.
+        val days = inputData.getIntArray("days")?.toList().orEmpty()
+        if (days.isNotEmpty()) Live.scheduleLessons(applicationContext, listOf(LessonItem(id, group, title, days, time)), full = false)
+        return Result.success()
+    }
+}
+
+/** Weekly schedule with the next lesson highlighted. */
+@Composable
+fun LessonsCard(lessons: List<LessonItem>) {
+    if (lessons.isEmpty()) return
+    val b = CompositionLocalBrand.brand
+    val next = lessons.mapNotNull { l -> nextLessonStart(l)?.let { l to it } }.minByOrNull { it.second }
+    AppCard(Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("📅 DARS JADVALI", color = b.primary, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+            next?.let { (l, at) ->
+                val z = java.time.Instant.ofEpochMilli(at).atZone(TASHKENT)
+                Text("Keyingi dars: ${WEEKDAYS[z.dayOfWeek.value - 1]}, soat ${l.time}", fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
+            }
+            lessons.forEach { l ->
+                val g = if (l.groupName.isNotEmpty()) " · ${l.groupName}" else ""
+                Text("${l.title}$g — ${l.weekdays.joinToString(", ") { WEEKDAYS[it - 1] }} ${l.time}", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
     }
 }
 

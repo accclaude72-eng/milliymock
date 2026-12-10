@@ -105,7 +105,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private data class Data(val name: String, val candidateId: String, val groups: List<Group>, val results: List<WeeklyResult>, val mocks: List<MockScore>, val tests: List<uz.milliymock.core.TestItem>, val inbox: List<uz.milliymock.core.InboxItem>)
+private data class Data(val name: String, val candidateId: String, val groups: List<Group>, val results: List<WeeklyResult>, val mocks: List<MockScore>, val tests: List<uz.milliymock.core.TestItem>, val inbox: List<uz.milliymock.core.InboxItem>, val lessons: List<uz.milliymock.core.LessonItem> = emptyList())
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -122,9 +122,10 @@ private fun ParentHome(token: String, onLogout: () -> Unit) {
         try {
             val o = Http.call("GET", "/api/school/parent", bearer = token) as JSONObject
             val c = o.getJSONObject("child")
-            data = Data(c.optString("name"), c.optString("candidateId"), o.optJSONArray("groups").mapObj(Parse::group), o.optJSONArray("results").mapObj(Parse::result), o.optJSONArray("mocks").mapObj(Parse::mock), uz.milliymock.core.parseTests(o), uz.milliymock.core.parseInbox(o))
+            data = Data(c.optString("name"), c.optString("candidateId"), o.optJSONArray("groups").mapObj(Parse::group), o.optJSONArray("results").mapObj(Parse::result), o.optJSONArray("mocks").mapObj(Parse::mock), uz.milliymock.core.parseTests(o), uz.milliymock.core.parseInbox(o), uz.milliymock.core.parseLessons(o))
             error = null
             uz.milliymock.core.Live.scheduleTests(ctx, data!!.tests)
+            uz.milliymock.core.Live.scheduleLessons(ctx, data!!.lessons)
             uz.milliymock.core.Live.deliverInbox(ctx, data!!.inbox)
         } catch (e: ApiError) {
             if (e.status == 401) onLogout() else error = e.message
@@ -157,6 +158,7 @@ private fun ParentHome(token: String, onLogout: () -> Unit) {
                     }
                     item { Spacer(Modifier.height(14.dp)) }
                     items(d.tests, key = { "t" + it.id }) { uz.milliymock.core.CountdownCard(it) }
+                    item { uz.milliymock.core.LessonsCard(d.lessons) }
                     if (d.inbox.isNotEmpty()) {
                         item { SectionTitle("🔔 AI kuzatuvchi xabarlari") }
                         items(d.inbox.take(5), key = { "n" + it.id }) { uz.milliymock.core.InboxCard(it) }

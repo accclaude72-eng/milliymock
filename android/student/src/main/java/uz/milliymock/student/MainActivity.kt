@@ -136,7 +136,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-data class Home(val name: String, val candidateId: String, val groups: List<Group>, val results: List<WeeklyResult>, val lessons: List<Lesson>, val labs: Map<String, Boolean>, val aPlus: APlus, val storageKey: String?, val reviews: List<Review>, val tests: List<uz.milliymock.core.TestItem>, val inbox: List<uz.milliymock.core.InboxItem>)
+data class Home(val name: String, val candidateId: String, val groups: List<Group>, val results: List<WeeklyResult>, val lessons: List<Lesson>, val labs: Map<String, Boolean>, val aPlus: APlus, val storageKey: String?, val reviews: List<Review>, val tests: List<uz.milliymock.core.TestItem>, val inbox: List<uz.milliymock.core.InboxItem>, val lessonTimes: List<uz.milliymock.core.LessonItem> = emptyList())
 
 private fun parseHome(o: JSONObject): Home {
     val me = o.getJSONObject("me")
@@ -153,6 +153,7 @@ private fun parseHome(o: JSONObject): Home {
         reviews = o.optJSONArray("reviews").mapObj(Parse::review),
         tests = uz.milliymock.core.parseTests(o),
         inbox = uz.milliymock.core.parseInbox(o),
+        lessonTimes = uz.milliymock.core.parseLessons(o),
     )
 }
 
@@ -180,6 +181,7 @@ private fun StudentApp(store: SessionStore, onLogout: () -> Unit) {
             home = hh
             error = null
             uz.milliymock.core.Live.scheduleTests(ctx, hh.tests)
+            uz.milliymock.core.Live.scheduleLessons(ctx, hh.lessonTimes)
             uz.milliymock.core.Live.deliverInbox(ctx, hh.inbox)
         } catch (e: ApiError) {
             if (e.status == 401) onLogout() else error = e.message
@@ -230,6 +232,7 @@ private fun ResultsTab(h: Home) {
         header(h, "Salom, ${h.name.substringBefore(' ')}", "Haftalik natijalar", h.groups.joinToString { it.name }.ifBlank { null })
         item { Box(Modifier.appear(0)) { uz.milliymock.core.LevelCard(h.results, h.name) } }
         itemsIndexed(h.tests, key = { _, t -> "t" + t.id }) { i, t -> Box(Modifier.appear(i + 1)) { uz.milliymock.core.CountdownCard(t) } }
+        item { Box(Modifier.appear(2)) { uz.milliymock.core.LessonsCard(h.lessonTimes) } }
         item { Box(Modifier.appear(2)) { uz.milliymock.core.MotivationCard() } }
         if (h.inbox.isNotEmpty()) {
             item { SectionTitle("🔔 Bildirishnomalar") }

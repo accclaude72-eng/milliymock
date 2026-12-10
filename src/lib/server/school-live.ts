@@ -133,14 +133,19 @@ export interface TestOut {
 /** Upcoming weekly tests (and ones that started in the last 3 hours) of a student's groups, plus their inbox. */
 export async function liveFor(uid: string, groupIds: { id: string; name: string }[]) {
   const names = new Map(groupIds.map((g) => [g.id, g.name]));
-  const [tests, inbox] = await Promise.all([
+  const [tests, inbox, lessons] = await Promise.all([
     groupIds.length
       ? sb().from("group_tests").select("id, group_id, title, starts_at").in("group_id", groupIds.map((g) => g.id)).gte("starts_at", new Date(Date.now() - 3 * 3600e3).toISOString()).order("starts_at").limit(10)
       : Promise.resolve({ data: [], error: null }),
     sb().from("app_inbox").select("id, kind, title, body, created_at").eq("user_id", uid).order("created_at", { ascending: false }).limit(30),
+    groupIds.length
+      ? sb().from("group_schedule").select("id, group_id, title, weekdays, at_time").in("group_id", groupIds.map((g) => g.id)).order("at_time").limit(40)
+      : Promise.resolve({ data: [], error: null }),
   ]);
   return {
     tests: ((must(tests, "tests") ?? []) as { id: string; group_id: string; title: string; starts_at: string }[]).map((t) => ({ id: t.id, groupId: t.group_id, groupName: names.get(t.group_id) ?? "", title: t.title, startsAt: t.starts_at })),
+    // Weekly lessons in Tashkent time (HH:MM); apps schedule the 1-hour and start reminders.
+    lessons: ((lessons.error ? [] : (lessons.data ?? [])) as { id: string; group_id: string; title: string; weekdays: number[]; at_time: string }[]).map((l) => ({ id: l.id, groupId: l.group_id, groupName: names.get(l.group_id) ?? "", title: l.title, weekdays: l.weekdays, time: l.at_time.slice(0, 5) })),
     inbox: ((must(inbox, "inbox") ?? []) as { id: string; kind: string; title: string; body: string; created_at: string }[]).map((n) => ({ id: n.id, kind: n.kind, title: n.title, body: n.body, createdAt: n.created_at })),
   };
 }

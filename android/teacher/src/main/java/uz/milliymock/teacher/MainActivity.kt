@@ -285,7 +285,7 @@ internal fun GroupScreen(g: TGroup, store: SessionStore, onMembers: () -> Unit, 
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Orqaga", tint = Color.White) }
         }
         PrimaryScrollableTabRow(selectedTabIndex = tab, containerColor = MaterialTheme.colorScheme.background, edgePadding = 8.dp) {
-            listOf("📝 Natija", "📈 Tarix", "📚 Darslar", "✅ Tekshirish", "👥 O‘quvchilar ${g.students.size}", "⏰ Taymer").forEachIndexed { i, t -> Tab(selected = tab == i, onClick = { tab = i }, text = { Text(t) }) }
+            listOf("📝 Natija", "📈 Tarix", "📚 Darslar", "✅ Tekshirish", "👥 O‘quvchilar ${g.students.size}", "⏰ Taymer", "🔔 Jadval").forEachIndexed { i, t -> Tab(selected = tab == i, onClick = { tab = i }, text = { Text(t) }) }
         }
         if (error != null) Text(error!!, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(16.dp))
         val names = remember(g) { g.students.associate { it.id to it.name } }
@@ -298,7 +298,8 @@ internal fun GroupScreen(g: TGroup, store: SessionStore, onMembers: () -> Unit, 
             2 -> Lessons(g, lessons, store) { nonce++ }
             3 -> ReviewScreen(g, reviews, store) { nonce++ }
             4 -> Members(g, store, onMembers)
-            else -> TestDateTab(g, store)
+            5 -> TestDateTab(g, store)
+            else -> ScheduleTab(g, store)
         }
     }
 }
