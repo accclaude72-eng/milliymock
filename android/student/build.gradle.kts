@@ -18,7 +18,7 @@ android {
     namespace = "uz.milliymock.student"
     compileSdk = 36
     defaultConfig {
-        applicationId = "uz.milliymock.student"
+        applicationId = "uz.bestacademy.student"
         minSdk = 26
         targetSdk = 36
         versionCode = 7
