@@ -4,6 +4,7 @@ import { ApiError } from "./http";
 import { verifyAdminToken } from "./admin-session";
 import { fullName, profilesOf } from "./school";
 import { must, sb } from "./supabase";
+import { pushTo } from "./push";
 
 /* ------------------------------------------------------------ Base44 AI agents */
 
@@ -116,7 +117,8 @@ export async function monitorProgress(opts: { students?: string[] } = {}): Promi
       body: `${c.week}: ${c.prev}% → ${c.last}%.\n\n${texts.get(i) ?? (up ? "Ajoyib! Shu sur’atda davom eting — A+ sertifikat yaqin." : "Tushkunlikka tushmang: xatolaringizni ko‘rib chiqing va o‘qituvchingiz bilan bog‘laning. Keyingi hafta albatta yaxshiroq bo‘ladi.")}`,
     };
   });
-  must(await sb().from("app_inbox").insert(out), "inbox insert");
+  const sentRows = (must(await sb().from("app_inbox").insert(out).select("id, user_id, title, body"), "inbox insert") ?? []) as { id: string; user_id: string; title: string; body: string }[];
+  await Promise.all(sentRows.map((r) => pushTo([r.user_id], { type: "inbox", id: r.id, title: r.title, body: r.body.slice(0, 300) })));
   return { checked: by.size, sent: out.length };
 }
 

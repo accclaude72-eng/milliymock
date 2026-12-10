@@ -2,6 +2,7 @@ import { z } from "zod";
 import { ApiError, assertSameOrigin, ok, readJson, route } from "@/lib/server/http";
 import { audit } from "@/lib/server/repo";
 import { assertTeachesGroup, requireTeacher } from "@/lib/server/school";
+import { groupStudentIds, pushTo } from "@/lib/server/push";
 import { must, sb } from "@/lib/server/supabase";
 
 const Input = z.object({ groupId: z.string().uuid(), title: z.string().trim().min(1).max(140), startsAt: z.string().datetime({ offset: true }) });
@@ -15,6 +16,9 @@ export const POST = route(async (req) => {
   const at = new Date(b.startsAt);
   if (at.getTime() < Date.now() - 60_000 || at.getTime() > Date.now() + 120 * 864e5) throw new ApiError(400, "bad_date", "Sana kelajakda va 4 oy ichida bo‘lishi kerak.");
   const row = must(await sb().from("group_tests").insert({ group_id: b.groupId, title: b.title, starts_at: at.toISOString(), teacher_id: t.user_id }).select("id").single(), "test insert") as { id: string };
+  const ids = await groupStudentIds(b.groupId);
+  await pushTo(ids, { type: "sync" });
+  await pushTo(ids, { type: "test", id: `test-set:${row.id}`, title: `⏰ Haftalik test belgilandi: ${b.title}`, body: `Boshlanishi: ${at.toLocaleString("uz-UZ", { timeZone: "Asia/Tashkent", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })}. Taymer ilovada.` });
   await audit("school.test_date", `groups/${b.groupId}`, { at: at.toISOString() }, `teacher:${t.user_id}`);
   return ok({ id: row.id });
 });

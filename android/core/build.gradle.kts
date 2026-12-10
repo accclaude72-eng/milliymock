@@ -41,4 +41,5 @@ dependencies {
     api("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
     api("androidx.webkit:webkit:1.14.0")
     api("androidx.work:work-runtime-ktx:2.10.2")
+    implementation("com.google.firebase:firebase-messaging:24.1.2")
 }

@@ -6,6 +6,9 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+// Firebase push (instant notifications with the app closed): drop google-services.json from the Firebase console here.
+if (file("google-services.json").exists()) apply(plugin = "com.google.gms.google-services")
+
 val ks = Properties().apply {
     val f = rootProject.file("keystore.properties")
     if (f.exists()) f.inputStream().use { load(it) }
@@ -18,8 +21,8 @@ android {
         applicationId = "uz.milliymock.parent"
         minSdk = 26
         targetSdk = 36
-        versionCode = 6
-        versionName = "1.5.0"
+        versionCode = 7
+        versionName = "1.6.0"
     }
     signingConfigs {
         create("release") {

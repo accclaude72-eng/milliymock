@@ -137,7 +137,8 @@ object Live {
         channels(ctx)
         prefs(ctx).edit().putString("app", app).apply()
         val wm = WorkManager.getInstance(ctx)
-        wm.enqueueUniquePeriodicWork("sync", ExistingPeriodicWorkPolicy.UPDATE, PeriodicWorkRequestBuilder<SyncWorker>(30, TimeUnit.MINUTES).build())
+        wm.enqueueUniquePeriodicWork("sync", ExistingPeriodicWorkPolicy.UPDATE, PeriodicWorkRequestBuilder<SyncWorker>(15, TimeUnit.MINUTES).build())
+        if (app == "student" || app == "parent") enqueueSync(ctx)
         if (app == "student") {
             val c = Calendar.getInstance().apply { set(Calendar.HOUR_OF_DAY, 8); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); if (timeInMillis <= System.currentTimeMillis()) add(Calendar.DAY_OF_YEAR, 1) }
             wm.enqueueUniquePeriodicWork(
@@ -149,46 +150,68 @@ object Live {
     }
 
     fun stop(ctx: Context) {
+        Push.forget(ctx)
+        val p = prefs(ctx)
+        p.getStringSet("lsn", emptySet())!!.forEach { Alarms.cancel(ctx, "lsn-$it-pre"); Alarms.cancel(ctx, "lsn-$it-go") }
+        p.getStringSet("tst", emptySet())!!.forEach { Alarms.cancel(ctx, "test-$it") }
         WorkManager.getInstance(ctx).cancelAllWork()
         prefs(ctx).edit().clear().apply()
     }
 
-    /** A "test started" notification exactly when each countdown ends. */
+    /** A "test started" notification exactly when each countdown ends (exact alarm, works with the app closed). */
     fun scheduleTests(ctx: Context, tests: List<TestItem>) {
+        val p = prefs(ctx)
+        val now = System.currentTimeMillis()
         val wm = WorkManager.getInstance(ctx)
+        val ids = tests.filter { it.startsAt > now }.map { it.id }.toSet()
+        (p.getStringSet("tst", emptySet())!! - ids).forEach { Alarms.cancel(ctx, "test-$it") }
         for (t in tests) {
-            val d = t.startsAt - System.currentTimeMillis()
-            if (d <= 0) continue
-            wm.enqueueUniqueWork(
-                "test-${t.id}",
-                ExistingWorkPolicy.REPLACE,
-                OneTimeWorkRequestBuilder<TestStartWorker>().setInitialDelay(d, TimeUnit.MILLISECONDS).setInputData(workDataOf("title" to t.title, "group" to t.groupName, "id" to t.id)).build(),
-            )
+            if (t.startsAt <= now) continue
+            wm.cancelUniqueWork("test-${t.id}") // older versions used WorkManager for this
+            Alarms.set(ctx, "test-${t.id}", t.startsAt, mapOf("kind" to "test", "title" to t.title, "group" to t.groupName, "id" to t.id))
         }
+        val arr = org.json.JSONArray(tests.filter { it.startsAt > now }.map { JSONObject().put("id", it.id).put("groupName", it.groupName).put("title", it.title).put("startsAt", java.time.Instant.ofEpochMilli(it.startsAt).toString()) })
+        p.edit().putStringSet("tst", ids).putString("tstJson", JSONObject().put("tests", arr).toString()).apply()
     }
 
-    /** Reminder 1 hour before each lesson and another when it starts (re-armed on every sync). */
-    fun scheduleLessons(ctx: Context, lessons: List<LessonItem>, full: Boolean = true) {
+    /** Reminder 1 hour before each lesson and another when it starts (exact alarms, re-armed after each one fires). */
+    fun scheduleLessons(ctx: Context, lessons: List<LessonItem>) {
+        val p = prefs(ctx)
         val wm = WorkManager.getInstance(ctx)
         val now = System.currentTimeMillis()
-        if (full) {
-            val p = prefs(ctx)
-            val ids = lessons.map { it.id }.toSet()
-            (p.getStringSet("lsn", emptySet())!! - ids).forEach { wm.cancelUniqueWork("lsn-$it-pre"); wm.cancelUniqueWork("lsn-$it-go") }
-            p.edit().putStringSet("lsn", ids).apply()
-        }
+        val ids = lessons.map { it.id }.toSet()
+        (p.getStringSet("lsn", emptySet())!! - ids).forEach { Alarms.cancel(ctx, "lsn-$it-pre"); Alarms.cancel(ctx, "lsn-$it-go") }
         for (l in lessons) {
+            wm.cancelUniqueWork("lsn-${l.id}-pre"); wm.cancelUniqueWork("lsn-${l.id}-go") // older versions
             val start = nextLessonStart(l, now) ?: continue
-            fun arm(tag: String, at: Long, pre: Boolean) {
-                if (at <= now) return
-                val data = workDataOf("title" to l.title, "group" to l.groupName, "time" to l.time, "id" to l.id, "days" to l.weekdays.toIntArray(), "pre" to pre)
-                wm.enqueueUniqueWork("lsn-${l.id}-$tag", ExistingWorkPolicy.REPLACE, OneTimeWorkRequestBuilder<LessonWorker>().setInitialDelay(at - now, TimeUnit.MILLISECONDS).setInputData(data).build())
-            }
+            val base = mapOf("title" to l.title, "group" to l.groupName, "time" to l.time, "id" to l.id)
             // Already inside the last hour: this lesson's 1-hour reminder has passed, so arm the next one's.
-            val pre = start - 3_600_000L
-            arm("pre", if (pre > now) pre else (nextLessonStart(l, start) ?: 0L) - 3_600_000L, true)
-            arm("go", start, false)
+            val pre = (start - 3_600_000L).let { if (it > now) it else (nextLessonStart(l, start) ?: 0L) - 3_600_000L }
+            if (pre > now) Alarms.set(ctx, "lsn-${l.id}-pre", pre, base + ("kind" to "pre"))
+            Alarms.set(ctx, "lsn-${l.id}-go", start, base + ("kind" to "go"))
         }
+        val arr = org.json.JSONArray(lessons.map { JSONObject().put("id", it.id).put("groupName", it.groupName).put("title", it.title).put("weekdays", org.json.JSONArray(it.weekdays)).put("time", it.time) })
+        p.edit().putStringSet("lsn", ids).putString("lsnJson", JSONObject().put("lessons", arr).toString()).apply()
+    }
+
+    /** Re-arms every alarm from the last saved schedule (after a reboot, or after a lesson alarm fired). */
+    fun rearmFromCache(ctx: Context) {
+        val p = prefs(ctx)
+        p.getString("lsnJson", null)?.let { runCatching { scheduleLessons(ctx, parseLessons(JSONObject(it))) } }
+        p.getString("tstJson", null)?.let { runCatching { scheduleTests(ctx, parseTests(JSONObject(it))) } }
+    }
+
+    fun app(ctx: Context): String? = prefs(ctx).getString("app", null)
+
+    fun syncNow(ctx: Context) = enqueueSync(ctx)
+
+    /** Marks an inbox item as shown; false if it was shown already (push and sync never double-notify). */
+    fun markSeen(ctx: Context, id: String): Boolean {
+        val p = prefs(ctx)
+        val seen = p.getStringSet("seen", null) ?: emptySet()
+        if (id in seen) return false
+        p.edit().putStringSet("seen", (seen + id).toList().takeLast(300).toSet()).apply()
+        return true
     }
 
     /** Shows notifications for inbox items not seen yet (the very first sync only marks them as seen). */
@@ -198,7 +221,7 @@ object Live {
         if (seen != null) {
             items.filter { it.id !in seen }.take(5).forEach { notify(ctx, it.id.hashCode(), CH_NEWS, it.title, it.body) }
         }
-        p.edit().putStringSet("seen", ((seen ?: emptySet()) + items.map { it.id }).toSet()).apply()
+        p.edit().putStringSet("seen", ((seen ?: emptySet()) + items.map { it.id }).toList().takeLast(300).toSet()).apply()
     }
 
     fun locationConsent(ctx: Context): Boolean? = prefs(ctx).let { if (it.contains("loc")) it.getBoolean("loc", false) else null }
@@ -250,6 +273,10 @@ class SyncWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
             Live.scheduleTests(applicationContext, parseTests(o))
             Live.scheduleLessons(applicationContext, parseLessons(o))
             Live.deliverInbox(applicationContext, parseInbox(o))
+            Push.register(applicationContext) { body ->
+                if (app == "parent") Http.call("POST", "/api/school/push-token", body, bearer = store.parentToken ?: return@register)
+                else store.authed("POST", "/api/school/push-token", body)
+            }
             Result.success()
         } catch (e: ApiError) {
             if (e.status == 401) Result.success() else Result.retry()
@@ -289,7 +316,7 @@ class LessonWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx
         }
         // Arm next week's reminders right away, even if the app is not opened.
         val days = inputData.getIntArray("days")?.toList().orEmpty()
-        if (days.isNotEmpty()) Live.scheduleLessons(applicationContext, listOf(LessonItem(id, group, title, days, time)), full = false)
+        if (days.isNotEmpty()) Live.rearmFromCache(applicationContext)
         return Result.success()
     }
 }
@@ -394,9 +421,20 @@ fun StartupPermissions(app: String, report: suspend (JSONObject) -> Unit) {
             3 -> {
                 Live.setup(ctx, app)
                 Live.reportPresence(ctx, app, report)
-                step = 4
+                val asked = ctx.getSharedPreferences("mm_live", Context.MODE_PRIVATE).getBoolean("batAsked", false)
+                step = if ((app == "student" || app == "parent") && !asked && !Push.ignoringBattery(ctx)) 5 else 4
             }
         }
+    }
+    if (step == 5) {
+        val done = { ctx.getSharedPreferences("mm_live", Context.MODE_PRIVATE).edit().putBoolean("batAsked", true).apply(); step = 4 }
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = {},
+            title = { Text("🔔 Bildirishnomalar o‘z vaqtida kelsin") },
+            text = { Text("Ilova yopiq bo‘lsa ham dars, test va o‘qituvchi xabarlari kechikmasdan kelishi uchun ilovaga fonda ishlashga ruxsat bering.\n\nXiaomi/Redmi/POCO: Sozlamalar → Ilovalar → shu ilova → «Avtozapusk»ni yoqing va «Batareya» → «Cheklovsiz» ni tanlang.") },
+            confirmButton = { androidx.compose.material3.TextButton(onClick = { Push.askBattery(ctx); done() }) { Text("Ruxsat beraman") } },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { done() }) { Text("Keyinroq") } },
+        )
     }
     if (step == 2) {
         androidx.compose.material3.AlertDialog(

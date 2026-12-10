@@ -2,6 +2,7 @@ import { z } from "zod";
 import { ApiError, assertSameOrigin, ok, readJson, route } from "@/lib/server/http";
 import { audit } from "@/lib/server/repo";
 import { assertTeachesGroup, requireTeacher } from "@/lib/server/school";
+import { groupStudentIds, pushTo } from "@/lib/server/push";
 import { must, sb } from "@/lib/server/supabase";
 
 const Input = z.object({
@@ -23,6 +24,7 @@ export const POST = route(async (req) => {
     await sb().from("group_schedule").insert({ group_id: b.groupId, title: b.title, weekdays: [...new Set(b.weekdays)].sort(), at_time: b.time, teacher_id: t.user_id }).select("id").single(),
     "schedule insert",
   ) as { id: string };
+  await pushTo(await groupStudentIds(b.groupId), { type: "sync" });
   await audit("school.schedule", `groups/${b.groupId}`, { weekdays: b.weekdays, time: b.time }, `teacher:${t.user_id}`);
   return ok({ id: row.id });
 });
