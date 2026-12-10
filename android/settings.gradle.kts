@@ -13,4 +13,4 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "MilliyMockApps"
-include(":core", ":student", ":parent", ":teacher")
+include(":core", ":student", ":parent", ":teacher", ":admin")

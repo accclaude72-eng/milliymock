@@ -74,11 +74,11 @@ function Verify() {
             <dd className="num">{fmtDate(r.issuedAt)}</dd>
           </dl>
           <p className="mt-6 border-t border-hair pt-4 text-xs text-muted">
-            Bu rasmiy davlat sertifikati emas. Milliy Mock platformasida topshirilgan mock imtihon natijasini tasdiqlaydi. Maxfiylik uchun nomzodning familiyasi qisqartirib ko‘rsatiladi.
+            Bu rasmiy davlat sertifikati emas. Best Academy platformasida topshirilgan mock imtihon natijasini tasdiqlaydi. Maxfiylik uchun nomzodning familiyasi qisqartirib ko‘rsatiladi.
           </p>
           <p className="mt-4 text-center">
             <Link href="/" className="btn btn-sm">
-              Milliy Mock
+              Best Academy
             </Link>
           </p>
         </div>

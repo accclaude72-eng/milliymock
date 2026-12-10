@@ -19,7 +19,7 @@ const STEPS = [
 const FAQ: [string, React.ReactNode][] = [
   [
     "Platforma rasmiy sertifikat beradimi?",
-    "Yo‘q. Milliy Mock — mustaqil tayyorgarlik platformasi. U davlat sertifikatini bermaydi va Bilim va malakalarni baholash agentligi nomidan ish yuritmaydi. Rasmiy imtihonga ro‘yxatdan o‘tish faqat agentlikning rasmiy kanallari orqali amalga oshiriladi.",
+    "Yo‘q. Best Academy — mustaqil tayyorgarlik platformasi. U davlat sertifikatini bermaydi va Bilim va malakalarni baholash agentligi nomidan ish yuritmaydi. Rasmiy imtihonga ro‘yxatdan o‘tish faqat agentlikning rasmiy kanallari orqali amalga oshiriladi.",
   ],
   [
     "Nega natijam “Rasch balli” yoki “A+ daraja” sifatida ko‘rsatilmaydi?",

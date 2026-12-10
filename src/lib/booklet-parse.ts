@@ -1,5 +1,5 @@
 /**
- * Extracts individual questions from a Milliy Mock booklet (pure, no I/O — unit tested).
+ * Extracts individual questions from a Best Academy booklet (pure, no I/O — unit tested).
  *
  * Booklets mark each task as <section class="task" id="tN"> with the stem in <p class="q">
  * and options as <ul class="opts"><li><b>A</b>…</li></ul> (or <button class="opt" data-opt="A">).

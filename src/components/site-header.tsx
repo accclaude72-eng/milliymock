@@ -129,7 +129,7 @@ export function SiteHeader() {
   return (
     <header className="sticky top-0 z-40 border-b-[1.5px] border-ink bg-paper/95 backdrop-blur-sm no-print">
       <div className="mx-auto flex h-16 max-w-7xl items-center gap-6 px-4 sm:px-6">
-        <Link href="/" className="shrink-0 text-[1.05rem]" aria-label="Milliy Mock — bosh sahifa">
+        <Link href="/" className="shrink-0 text-[1.05rem]" aria-label="Best Academy — bosh sahifa">
           <Logo />
         </Link>
         <Suspense fallback={<DesktopNav pathname={null} />}>

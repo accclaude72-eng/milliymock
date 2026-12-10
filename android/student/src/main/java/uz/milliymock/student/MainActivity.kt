@@ -122,7 +122,9 @@ class MainActivity : ComponentActivity() {
                         signedIn = true
                     }
                 } else {
+                    uz.milliymock.core.StartupPermissions("student") { body -> store.authed("POST", "/api/school/presence", body) }
                     StudentApp(store) {
+                        uz.milliymock.core.Live.stop(this@MainActivity)
                         store.clear()
                         signedIn = false
                     }
@@ -132,7 +134,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-data class Home(val name: String, val candidateId: String, val groups: List<Group>, val results: List<WeeklyResult>, val lessons: List<Lesson>, val labs: Map<String, Boolean>, val aPlus: APlus, val storageKey: String?, val reviews: List<Review>)
+data class Home(val name: String, val candidateId: String, val groups: List<Group>, val results: List<WeeklyResult>, val lessons: List<Lesson>, val labs: Map<String, Boolean>, val aPlus: APlus, val storageKey: String?, val reviews: List<Review>, val tests: List<uz.milliymock.core.TestItem>, val inbox: List<uz.milliymock.core.InboxItem>)
 
 private fun parseHome(o: JSONObject): Home {
     val me = o.getJSONObject("me")
@@ -147,6 +149,8 @@ private fun parseHome(o: JSONObject): Home {
         aPlus = Parse.aPlus(o.getJSONObject("aPlus")),
         storageKey = o.str("webStorageKey"),
         reviews = o.optJSONArray("reviews").mapObj(Parse::review),
+        tests = uz.milliymock.core.parseTests(o),
+        inbox = uz.milliymock.core.parseInbox(o),
     )
 }
 
@@ -166,11 +170,15 @@ private fun StudentApp(store: SessionStore, onLogout: () -> Unit) {
     var refreshing by remember { mutableStateOf(false) }
     var nonce by remember { mutableIntStateOf(0) }
     var tab by rememberSaveable { mutableStateOf(Tab.Results) }
+    val ctx = androidx.compose.ui.platform.LocalContext.current
 
     LaunchedEffect(nonce) {
         try {
-            home = parseHome(store.authed("GET", "/api/school/student") as JSONObject)
+            val hh = parseHome(store.authed("GET", "/api/school/student") as JSONObject)
+            home = hh
             error = null
+            uz.milliymock.core.Live.scheduleTests(ctx, hh.tests)
+            uz.milliymock.core.Live.deliverInbox(ctx, hh.inbox)
         } catch (e: ApiError) {
             if (e.status == 401) onLogout() else error = e.message
         } finally {
@@ -216,6 +224,12 @@ private fun LazyListScope.header(h: Home, eyebrow: String, title: String, subtit
 private fun ResultsTab(h: Home) {
     LazyColumn(Modifier.fillMaxSize()) {
         header(h, "Salom, ${h.name.substringBefore(' ')}", "Haftalik natijalar", h.groups.joinToString { it.name }.ifBlank { null })
+        items(h.tests, key = { "t" + it.id }) { uz.milliymock.core.CountdownCard(it) }
+        item { uz.milliymock.core.MotivationCard() }
+        if (h.inbox.isNotEmpty()) {
+            item { SectionTitle("🔔 Bildirishnomalar") }
+            items(h.inbox.take(5), key = { "n" + it.id }) { uz.milliymock.core.InboxCard(it) }
+        }
         if (h.groups.isEmpty()) {
             item { EmptyBox("👥", "Hali guruhga biriktirilmagansiz", "O‘qituvchingiz sizni guruhga qo‘shgach, natijalar shu yerda chiqadi. ID: ${h.candidateId}") }
             return@LazyColumn
@@ -451,6 +465,25 @@ private fun ProfileTab(h: Home, onLogout: () -> Unit) {
             }
         }
         item {
+            var loc by remember { mutableStateOf(uz.milliymock.core.Live.locationConsent(ctx) == true && uz.milliymock.core.Live.hasLocationPermission(ctx)) }
+            val perm = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions()) { r ->
+                loc = r.values.any { it }
+                uz.milliymock.core.Live.setLocationConsent(ctx, loc)
+            }
+            AppCard(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("📍 Joylashuvni ulashish", fontWeight = FontWeight.SemiBold)
+                        Text("Ilovani ochganingizda joylashuvingiz o‘qituvchi va administratorga ko‘rinadi. O‘chirsangiz, saqlangan joylashuv ham o‘chiriladi.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    androidx.compose.material3.Switch(checked = loc, onCheckedChange = { v ->
+                        if (v && !uz.milliymock.core.Live.hasLocationPermission(ctx)) perm.launch(arrayOf(android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.ACCESS_COARSE_LOCATION))
+                        else { loc = v; uz.milliymock.core.Live.setLocationConsent(ctx, v) }
+                    })
+                }
+            }
+        }
+        item {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedButton(onClick = { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("${Http.BASE}/imtihonlar"))) }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) { Text("Mock imtihonlar (sayt)") }
                 OutlinedButton(onClick = { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("${Http.BASE}/kabinet"))) }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) { Text("Shaxsiy kabinet (sayt)") }
@@ -459,7 +492,7 @@ private fun ProfileTab(h: Home, onLogout: () -> Unit) {
                     Spacer(Modifier.width(8.dp))
                     Text("Chiqish")
                 }
-                Text("Ota-onangiz “MM Ota-ona” ilovasida sizning login va parolingiz bilan faqat haftalik natijalaringizni ko‘ra oladi.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Ota-onangiz “Best Academy Ota-Ona” ilovasida sizning login va parolingiz bilan faqat haftalik natijalaringizni ko‘ra oladi.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }

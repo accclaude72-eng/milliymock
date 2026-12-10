@@ -210,6 +210,7 @@ function TeacherHome({ call, onLogout }: { call: Call; onLogout: () => void }) {
             ))}
           </div>
           {g && <GroupWork key={g.id} g={g} call={call} onMembers={reloadHome} />}
+          <AiAgents call={call} groups={home.groups} />
         </>
       )}
     </div>
@@ -218,7 +219,7 @@ function TeacherHome({ call, onLogout }: { call: Call; onLogout: () => void }) {
 
 function GroupWork({ g, call, onMembers }: { g: TGroup; call: Call; onMembers: () => void }) {
   const [detail, setDetail] = useState<{ results: (WeeklyResult & { studentId: string })[]; lessons: TLesson[]; reviews: ReviewOut[] } | null>(null);
-  const [tab, setTab] = useState<"enter" | "history" | "lessons" | "reviews" | "members">("enter");
+  const [tab, setTab] = useState<"enter" | "history" | "lessons" | "reviews" | "members" | "test">("enter");
   const [nonce, setNonce] = useState(0);
   useEffect(() => {
     call<{ results: (WeeklyResult & { studentId: string })[]; lessons: TLesson[]; reviews: ReviewOut[] }>(`/api/school/teacher/group?id=${g.id}`).then(setDetail, () => setDetail({ results: [], lessons: [], reviews: [] }));
@@ -234,6 +235,7 @@ function GroupWork({ g, call, onMembers }: { g: TGroup; call: Call; onMembers: (
             ["lessons", "Darslar va testlar"],
             ["reviews", "Javoblarni tekshirish"],
             ["members", `O‘quvchilar (${g.students.length})`],
+            ["test", "⏰ Test sanasi"],
           ] as const
         ).map(([id, l]) => (
           <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)} className={cx("shrink-0 rounded-xl px-3 py-2 text-sm font-medium", tab === id ? "bg-card shadow-sm" : "text-ink-2")}>
@@ -241,7 +243,9 @@ function GroupWork({ g, call, onMembers }: { g: TGroup; call: Call; onMembers: (
           </button>
         ))}
       </div>
-      {tab === "members" ? (
+      {tab === "test" ? (
+        <TestDate g={g} call={call} />
+      ) : tab === "members" ? (
         <Members g={g} call={call} onChange={onMembers} />
       ) : tab === "reviews" && detail ? (
         <Reviews g={g} reviews={detail.reviews} call={call} onChange={reload} />
@@ -631,5 +635,151 @@ function Reviews({ g, reviews, call, onChange }: { g: TGroup; reviews: ReviewOut
         {reviews.length === 0 && <p className="rounded-2xl border border-dashed border-hair p-5 text-center text-sm text-muted">Hali tekshiruv yo‘q.</p>}
       </div>
     </div>
+  );
+}
+
+function TestDate({ g, call }: { g: TGroup; call: Call }) {
+  const [tests, setTests] = useState<{ id: string; title: string; startsAt: string }[] | null>(null);
+  const [title, setTitle] = useState("Haftalik test");
+  const [at, setAt] = useState("");
+  const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null);
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    call<{ tests: { id: string; title: string; startsAt: string }[] }>(`/api/school/teacher/tests?groupId=${g.id}`).then((r) => setTests(r.tests), () => setTests([]));
+  }, [call, g.id, n]);
+  return (
+    <div className="grid gap-6 lg:grid-cols-2">
+      <form
+        className="space-y-3 rounded-2xl border border-hair bg-card p-4"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          setMsg(null);
+          try {
+            await call("/api/school/teacher/tests", { method: "POST", body: { groupId: g.id, title, startsAt: new Date(at).toISOString() } });
+            setMsg({ ok: true, t: "Taymer ishga tushdi: o‘quvchilar va ota-onalar teskari sanoqni ko‘radi, vaqt tugaganda “Haftalik test boshlandi” bildirishnomasi boradi." });
+            setN((x) => x + 1);
+          } catch (e) {
+            setMsg({ ok: false, t: (e as Error).message });
+          }
+        }}
+      >
+        <h3 className="font-semibold">Haftalik test sanasi va taymer</h3>
+        <input className="field" maxLength={140} value={title} onChange={(e) => setTitle(e.target.value)} aria-label="Test nomi" />
+        <input className="field" type="datetime-local" required value={at} onChange={(e) => setAt(e.target.value)} aria-label="Boshlanish vaqti" />
+        {msg && <Alert tone={msg.ok ? "ok" : "error"}>{msg.t}</Alert>}
+        <button className="btn" disabled={!at || !title.trim()}>
+          ▶ Taymerni boshlash
+        </button>
+      </form>
+      <ul className="space-y-2">
+        {(tests ?? []).map((t) => (
+          <li key={t.id} className="flex items-center justify-between rounded-2xl border border-hair bg-card px-4 py-3 text-sm">
+            <span>
+              <b>{t.title}</b> · {new Date(t.startsAt).toLocaleString("uz-UZ")}
+            </span>
+            <button className="btn-ghost btn-sm" onClick={() => call(`/api/school/teacher/tests?id=${t.id}`, { method: "DELETE" }).then(() => setN((x) => x + 1), () => undefined)}>
+              Bekor qilish
+            </button>
+          </li>
+        ))}
+        {tests?.length === 0 && <li className="rounded-2xl border border-dashed border-hair p-5 text-center text-sm text-muted">Rejalashtirilgan test yo‘q.</li>}
+      </ul>
+    </div>
+  );
+}
+
+interface AiTask {
+  id: string;
+  agent: number;
+  kind: string;
+  prompt: string;
+  status: string;
+  result: string | null;
+  createdAt: string;
+}
+
+const AI_KINDS = [
+  ["analyze", "📊 Guruh tahlili"],
+  ["feedback", "💬 Har o‘quvchiga fikr"],
+  ["questions", "🧾 Test savollari tuzish"],
+  ["lesson", "📚 Dars rejasi"],
+  ["free", "✍️ Erkin topshiriq"],
+] as const;
+
+/** Teacher gives tasks to the Base44 AI agents (one, the other, or both in parallel). */
+function AiAgents({ call, groups }: { call: Call; groups: TGroup[] }) {
+  const [kind, setKind] = useState<(typeof AI_KINDS)[number][0]>("analyze");
+  const [agent, setAgent] = useState<"1" | "2" | "both">("both");
+  const [groupId, setGroupId] = useState(groups[0]?.id ?? "");
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const [tasks, setTasks] = useState<AiTask[]>([]);
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    call<{ tasks: AiTask[] }>("/api/school/teacher/ai").then((r) => setTasks(r.tasks), () => undefined);
+  }, [call, n]);
+  return (
+    <section className="mt-10 space-y-4">
+      <h2 className="display text-2xl">🤖 AI agentlar</h2>
+      <div className="space-y-3 rounded-2xl border border-hair bg-card p-4">
+        <div className="flex flex-wrap gap-1">
+          {AI_KINDS.map(([k, l]) => (
+            <button key={k} type="button" onClick={() => setKind(k)} className={cx("rounded-xl px-3 py-2 text-sm", kind === k ? "bg-ink text-paper" : "bg-paper-2")}>
+              {l}
+            </button>
+          ))}
+        </div>
+        <div className="grid gap-2 sm:grid-cols-2">
+          <select className="field" value={groupId} onChange={(e) => setGroupId(e.target.value)} aria-label="Guruh">
+            <option value="">Guruhsiz</option>
+            {groups.map((g) => (
+              <option key={g.id} value={g.id}>
+                {g.name}
+              </option>
+            ))}
+          </select>
+          <select className="field" value={agent} onChange={(e) => setAgent(e.target.value as "1" | "2" | "both")} aria-label="Agent">
+            <option value="both">⚡ Ikkala agent parallel (tezroq)</option>
+            <option value="1">Agent 1</option>
+            <option value="2">Agent 2</option>
+          </select>
+        </div>
+        <textarea className="field min-h-24" maxLength={4000} placeholder="Topshiriq / mavzu (masalan: “Organik kimyo, 10 ta savol, o‘rta daraja”)" value={text} onChange={(e) => setText(e.target.value)} aria-label="Topshiriq" />
+        {err && <Alert tone="error">{err}</Alert>}
+        <button
+          className="btn"
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true);
+            setErr(null);
+            try {
+              await call("/api/school/teacher/ai", { method: "POST", body: { kind, agent, groupId: groupId || null, text } });
+              setN((x) => x + 1);
+            } catch (e) {
+              setErr((e as Error).message);
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          {busy ? "AI ishlayapti… (1–3 daqiqa)" : "Topshiriqni berish"}
+        </button>
+      </div>
+      {tasks.map((t) => (
+        <details key={t.id} className="rounded-2xl border border-hair bg-card p-4">
+          <summary className="cursor-pointer">
+            <b>Agent {t.agent}</b> · {AI_KINDS.find(([k]) => k === t.kind)?.[1] ?? t.kind} · {t.status === "done" ? "✅" : t.status === "error" ? "⚠️" : "⏳"} <span className="text-xs text-muted">{new Date(t.createdAt).toLocaleString("uz-UZ")}</span>
+            <span className="block truncate text-sm text-muted">{t.prompt}</span>
+          </summary>
+          <p className="mt-3 whitespace-pre-line text-sm">{t.result ?? "Bajarilmoqda…"}</p>
+          {t.result && (
+            <button className="btn-ghost btn-sm mt-2" onClick={() => navigator.clipboard?.writeText(t.result ?? "")}>
+              Nusxalash
+            </button>
+          )}
+        </details>
+      ))}
+    </section>
   );
 }

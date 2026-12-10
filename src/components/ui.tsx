@@ -8,7 +8,7 @@ import { CountUp } from "./reveal";
 /** Wordmark: the "O" in MOCK is a filled answer bubble. */
 export function Logo({ className, compact = false }: { className?: string; compact?: boolean }) {
   return (
-    <span className={cx("inline-flex items-baseline gap-[0.18em] font-mono font-semibold tracking-[0.08em] text-ink select-none", className)} aria-label="Milliy Mock">
+    <span className={cx("inline-flex items-baseline gap-[0.18em] font-mono font-semibold tracking-[0.08em] text-ink select-none", className)} aria-label="Best Academy">
       {!compact && <span aria-hidden>MILLIY</span>}
       <span aria-hidden className="inline-flex items-baseline">
         M

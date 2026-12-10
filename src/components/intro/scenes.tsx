@@ -66,7 +66,7 @@ export function DeskScene({ className }: { className?: string }) {
         <rect x="120" y="120" width="170" height="108" rx="8" fill={INK} />
         <rect x="128" y="128" width="154" height="92" rx="3" fill={CARD} />
         <rect x="128" y="128" width="154" height="12" fill={ACC} opacity=".9" />
-        <text x="134" y="137.5" fontSize="7" fill="#fff" fontFamily="var(--font-mono)">MILLIY MOCK · 59:42</text>
+        <text x="134" y="137.5" fontSize="7" fill="#fff" fontFamily="var(--font-mono)">BEST ACADEMY · 59:42</text>
         {[0, 1, 2, 3].map((r) => (
           <g key={r} transform={`translate(140 ${152 + r * 16})`}>
             <text x="-6" y="4" fontSize="7" fill={INK} fontFamily="var(--font-mono)">

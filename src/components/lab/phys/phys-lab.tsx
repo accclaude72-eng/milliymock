@@ -78,7 +78,7 @@ export default function PhysLab() {
     <div ref={root} className={cx("lab-root text-ink", dark && "lab-dark")}>
       <div className="flex flex-wrap items-center gap-2 border-b border-hair bg-card px-3 py-2">
         <Link href="/lab" className="text-sm font-bold">
-          Milliy Mock <span className="text-muted">·</span> <span className="text-accent">Virtual laboratoriya</span>
+          Best Academy <span className="text-muted">·</span> <span className="text-accent">Virtual laboratoriya</span>
         </Link>
         <span className="chip chip-info">Fizika laboratoriyasi</span>
         <div className="relative ml-auto">

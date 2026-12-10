@@ -113,7 +113,7 @@ class MainActivity : ComponentActivity() {
                     LoginScreen(
                         appName = "Teacher",
                         emoji = "📘",
-                        intro = "Guruhlaringizga haftalik test natijalarini kiriting, video va fayllarni yuklang.",
+                        intro = "Natijalar, darslar, test taymeri, AI agentlar va o‘quvchilar trackeri — hammasi bir joyda.",
                         loginLabel = "Login",
                         loginHint = "masalan: dilnoza.karimova",
                         passwordLabel = "Parol",
@@ -125,6 +125,7 @@ class MainActivity : ComponentActivity() {
                     }
                 } else {
                     TeacherApp(store) {
+                        uz.milliymock.core.Live.stop(this@MainActivity)
                         store.clear()
                         signedIn = false
                     }
@@ -150,6 +151,8 @@ private fun TeacherApp(store: SessionStore, onLogout: () -> Unit) {
     var createMsg by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     var confirm by remember { mutableStateOf(false) }
+    var screen by remember { mutableStateOf<String?>(null) }
+    uz.milliymock.core.StartupPermissions("teacher") { body -> store.authed("POST", "/api/school/presence", body) }
 
     LaunchedEffect(nonce) {
         try {
@@ -176,6 +179,8 @@ private fun TeacherApp(store: SessionStore, onLogout: () -> Unit) {
     }
 
     Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
+        if (screen == "ai") { AiScreen(store, groups.orEmpty()) { screen = null }; return@Surface }
+        if (screen == "tracker") { TrackerScreen(store) { screen = null }; return@Surface }
         val g = groups?.find { it.id == openId }
         if (g != null) {
             BackHandler { openId = null }
@@ -194,6 +199,19 @@ private fun TeacherApp(store: SessionStore, onLogout: () -> Unit) {
                         }
                     }
                     item { Spacer(Modifier.height(12.dp)) }
+                    item {
+                        Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            listOf(Triple("ai", "🤖", "AI agentlar"), Triple("tracker", "📍", "Tracker")).forEach { (k, e, l) ->
+                                AppCard(Modifier.weight(1f).clickable { screen = k }) {
+                                    Column(Modifier.padding(16.dp)) {
+                                        Text(e, fontSize = 28.sp)
+                                        Text(l, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                                        Text(if (k == "ai") "Topshiriq berish" else "Kim qachon kirgan", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                }
+                            }
+                        }
+                    }
                     item {
                         AppCard(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
                             Column(Modifier.padding(14.dp)) {
@@ -267,7 +285,7 @@ private fun GroupScreen(g: TGroup, store: SessionStore, onMembers: () -> Unit, o
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Orqaga", tint = Color.White) }
         }
         PrimaryScrollableTabRow(selectedTabIndex = tab, containerColor = MaterialTheme.colorScheme.background, edgePadding = 8.dp) {
-            listOf("Natija kiritish", "Tarix", "Darslar va testlar", "Javoblarni tekshirish", "O‘quvchilar (${g.students.size})").forEachIndexed { i, t -> Tab(selected = tab == i, onClick = { tab = i }, text = { Text(t) }) }
+            listOf("Natija kiritish", "Tarix", "Darslar va testlar", "Javoblarni tekshirish", "O‘quvchilar (${g.students.size})", "⏰ Test sanasi").forEachIndexed { i, t -> Tab(selected = tab == i, onClick = { tab = i }, text = { Text(t) }) }
         }
         if (error != null) Text(error!!, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(16.dp))
         val names = remember(g) { g.students.associate { it.id to it.name } }
@@ -279,7 +297,8 @@ private fun GroupScreen(g: TGroup, store: SessionStore, onMembers: () -> Unit, o
             }
             2 -> Lessons(g, lessons, store) { nonce++ }
             3 -> ReviewScreen(g, reviews, store) { nonce++ }
-            else -> Members(g, store, onMembers)
+            4 -> Members(g, store, onMembers)
+            else -> TestDateTab(g, store)
         }
     }
 }

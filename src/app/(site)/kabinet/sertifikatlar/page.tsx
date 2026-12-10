@@ -77,7 +77,7 @@ function Certificates() {
       <p className="eyebrow">QR kod bilan tekshiriladi</p>
       <h1 className="display mt-1 text-4xl sm:text-5xl">Sertifikatlar</h1>
       <p className="mt-2 max-w-2xl text-sm text-muted">
-        E’lon qilingan to‘liq mock natijasi uchun sertifikat olishingiz mumkin. Bu <b>rasmiy davlat sertifikati emas</b> — Milliy Mock platformasining mock natija sertifikati. Har birida QR kod bor:
+        E’lon qilingan to‘liq mock natijasi uchun sertifikat olishingiz mumkin. Bu <b>rasmiy davlat sertifikati emas</b> — Best Academy platformasining mock natija sertifikati. Har birida QR kod bor:
         uni skanerlagan odam haqiqiyligini tekshira oladi (ismingiz qisqartirib ko‘rsatiladi).
       </p>
       {err && (

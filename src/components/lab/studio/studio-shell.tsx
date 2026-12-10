@@ -20,7 +20,7 @@ export default function StudioShell() {
     <div className="lab-root text-ink">
       <div className="flex flex-wrap items-center gap-3 border-b border-hair bg-card px-3 py-2">
         <Link href="/lab" className="text-sm font-bold">
-          Milliy Mock <span className="text-muted">·</span> <span className="text-accent">ATLAS LAB</span>
+          Best Academy <span className="text-muted">·</span> <span className="text-accent">ATLAS LAB</span>
         </Link>
         <span className="text-sm font-semibold">Molecular Studio</span>
         <nav className="flex overflow-hidden rounded-lg border border-hair text-sm" aria-label="Studio bo‘limlari">

@@ -3,6 +3,7 @@ import { inQuietHours, uzHour } from "@/lib/certificate";
 import { route } from "@/lib/server/http";
 import { DEFAULT_PREFS, type Prefs, notifyUser, siteBase } from "@/lib/server/notifications";
 import { todayUz } from "@/lib/server/plans";
+import { monitorProgress } from "@/lib/server/school-live";
 import { must, sb } from "@/lib/server/supabase";
 import { morningDigest } from "@/lib/server/telegram-bot";
 
@@ -13,6 +14,8 @@ const same = (a: string, b: string) => a.length === b.length && timingSafeEqual(
  * "Authorization: Bearer <CRON_SECRET>"; without that secret nothing runs.
  * One message per student per day (deduplicated in notification_log).
  */
+export const maxDuration = 300;
+
 export const GET = route(async (req) => {
   const secret = process.env.CRON_SECRET?.trim();
   if (!secret) return new Response("cron not configured", { status: 503 });
@@ -42,5 +45,6 @@ export const GET = route(async (req) => {
     if ((await notifyUser(l.user_id, "system", `digest:${day}`, text, base ? { buttons: [{ text: "Saytni ochish", url: `${base}/kabinet` }] } : {})) === "sent") sent++;
     await new Promise((r) => setTimeout(r, 40)); // well under Telegram's 30 messages per second
   }
-  return Response.json({ ok: true, day, linked: links.length, sent });
+  const progress = await monitorProgress().catch(() => null);
+  return Response.json({ ok: true, day, linked: links.length, sent, progress });
 });

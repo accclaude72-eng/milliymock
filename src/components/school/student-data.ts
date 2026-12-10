@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { api, errorText } from "@/lib/api";
 import type { APlusPath, WeeklyResult } from "@/lib/school";
 import type { ReviewOut } from "./review-view";
+import type { InboxItem, TestOut } from "./live";
 
 export interface Lesson {
   id: string;
@@ -31,6 +32,8 @@ export interface StudentHome {
   labs: Record<"chemistry" | "biology" | "physics", boolean>;
   aPlus: APlusPath;
   reviews: ReviewOut[];
+  tests: TestOut[];
+  inbox: InboxItem[];
 }
 
 /** Loads the signed-in student's school dashboard. */

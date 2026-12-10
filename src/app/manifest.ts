@@ -4,8 +4,8 @@ import type { MetadataRoute } from "next";
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: "/",
-    name: "Milliy Mock — Milliy sertifikatga tayyorgarlik",
-    short_name: "Milliy Mock",
+    name: "Best Academy — Milliy sertifikatga tayyorgarlik",
+    short_name: "Best Academy",
     description: "Milliy sertifikat formatidagi mock imtihonlar, kunlik challenge, flashcards va o‘quv reja.",
     lang: "uz",
     start_url: "/kabinet?manba=pwa",

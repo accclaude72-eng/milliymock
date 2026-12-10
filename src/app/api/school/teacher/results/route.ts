@@ -1,8 +1,10 @@
+import { after } from "next/server";
 import { z } from "zod";
 import { mondayOf } from "@/lib/school";
 import { ApiError, assertSameOrigin, ok, readJson, route } from "@/lib/server/http";
 import { audit } from "@/lib/server/repo";
 import { assertTeachesGroup, requireTeacher } from "@/lib/server/school";
+import { monitorProgress } from "@/lib/server/school-live";
 import { must, sb } from "@/lib/server/supabase";
 
 const Input = z.object({
@@ -17,6 +19,8 @@ const Input = z.object({
 });
 
 /** Saves one weekly test for a whole group (upsert; an empty score removes that student's row). */
+export const maxDuration = 300;
+
 export const POST = route(async (req) => {
   assertSameOrigin(req);
   const t = await requireTeacher(req);
@@ -36,6 +40,8 @@ export const POST = route(async (req) => {
   if (up.length) must(await sb().from("weekly_results").upsert(up, { onConflict: "group_id,student_id,week_start,title" }), "results upsert");
   if (clear.length) must(await sb().from("weekly_results").delete().eq("group_id", b.groupId).eq("week_start", week).eq("title", b.title).in("student_id", clear), "results clear");
   await audit("school.results", `groups/${b.groupId}`, { week, title: b.title, saved: up.length, cleared: clear.length }, `teacher:${t.user_id}`);
+  // AI watches for big jumps or drops and notifies the student and parent apps (after the response).
+  after(() => monitorProgress({ students: b.rows.map((r) => r.studentId) }).catch(() => undefined));
   return ok({ saved: up.length, cleared: clear.length, weekStart: week });
 });
 

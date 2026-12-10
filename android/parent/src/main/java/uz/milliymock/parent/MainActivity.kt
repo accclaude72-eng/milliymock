@@ -95,6 +95,7 @@ class MainActivity : ComponentActivity() {
                     }
                 } else {
                     ParentHome(t) {
+                        uz.milliymock.core.Live.stop(this@MainActivity)
                         store.clear()
                         token = null
                     }
@@ -104,7 +105,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private data class Data(val name: String, val candidateId: String, val groups: List<Group>, val results: List<WeeklyResult>, val mocks: List<MockScore>)
+private data class Data(val name: String, val candidateId: String, val groups: List<Group>, val results: List<WeeklyResult>, val mocks: List<MockScore>, val tests: List<uz.milliymock.core.TestItem>, val inbox: List<uz.milliymock.core.InboxItem>)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -114,13 +115,17 @@ private fun ParentHome(token: String, onLogout: () -> Unit) {
     var refreshing by remember { mutableStateOf(false) }
     var nonce by remember { mutableIntStateOf(0) }
     var confirm by remember { mutableStateOf(false) }
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    uz.milliymock.core.StartupPermissions("parent") { body -> Http.call("POST", "/api/school/presence", body, bearer = token) }
 
     LaunchedEffect(nonce) {
         try {
             val o = Http.call("GET", "/api/school/parent", bearer = token) as JSONObject
             val c = o.getJSONObject("child")
-            data = Data(c.optString("name"), c.optString("candidateId"), o.optJSONArray("groups").mapObj(Parse::group), o.optJSONArray("results").mapObj(Parse::result), o.optJSONArray("mocks").mapObj(Parse::mock))
+            data = Data(c.optString("name"), c.optString("candidateId"), o.optJSONArray("groups").mapObj(Parse::group), o.optJSONArray("results").mapObj(Parse::result), o.optJSONArray("mocks").mapObj(Parse::mock), uz.milliymock.core.parseTests(o), uz.milliymock.core.parseInbox(o))
             error = null
+            uz.milliymock.core.Live.scheduleTests(ctx, data!!.tests)
+            uz.milliymock.core.Live.deliverInbox(ctx, data!!.inbox)
         } catch (e: ApiError) {
             if (e.status == 401) onLogout() else error = e.message
         } finally {
@@ -151,6 +156,11 @@ private fun ParentHome(token: String, onLogout: () -> Unit) {
                         }
                     }
                     item { Spacer(Modifier.height(14.dp)) }
+                    items(d.tests, key = { "t" + it.id }) { uz.milliymock.core.CountdownCard(it) }
+                    if (d.inbox.isNotEmpty()) {
+                        item { SectionTitle("🔔 AI kuzatuvchi xabarlari") }
+                        items(d.inbox.take(5), key = { "n" + it.id }) { uz.milliymock.core.InboxCard(it) }
+                    }
                     item { StatsRow(d.results) }
                     item { Spacer(Modifier.height(12.dp)) }
                     item { WeeklyChart(d.results) }

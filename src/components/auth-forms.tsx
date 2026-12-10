@@ -40,7 +40,7 @@ export function AuthShell({ title, subtitle, children, aside }: { title: string;
   return (
     <div className="mx-auto grid max-w-6xl gap-10 px-4 py-12 sm:px-6 lg:grid-cols-[1fr_1.05fr] lg:py-20">
       <div className="hidden lg:block">
-        <p className="eyebrow">Milliy Mock</p>
+        <p className="eyebrow">Best Academy</p>
         <h1 className="display mt-4 text-6xl">{title}</h1>
         {subtitle && <div className="mt-5 max-w-md text-lg text-ink-2">{subtitle}</div>}
         {aside}

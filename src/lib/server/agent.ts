@@ -63,7 +63,7 @@ async function sendToAgent(content: string, timeoutMs: number): Promise<string> 
 
 /* -------------------------------------------------------------- protocol */
 
-const PROTOCOL = `Sen "Milliy Mock" (milliy sertifikat va Multilevel mock-imtihon platformasi) saytining admin yordamchisisan.
+const PROTOCOL = `Sen "Best Academy" (milliy sertifikat va Multilevel mock-imtihon platformasi) saytining admin yordamchisisan.
 Seni faqat sayt administratori boshqaradi. Saytda amal bajarish uchun javobingiz OXIRIDA bitta JSON blok yoz:
 
 \`\`\`json
@@ -251,5 +251,5 @@ export async function resolvePending(id: string, decision: "confirm" | "decline"
 
 /** Quick health check that reaches Base44 without touching the site. */
 export async function pingAgent(): Promise<string> {
-  return sendToAgent("Milliy Mock admin panelidan ulanish tekshiruvi. Faqat bitta qisqa jumla bilan javob ber: “Ulanish ishlayapti”.", 60_000);
+  return sendToAgent("Best Academy admin panelidan ulanish tekshiruvi. Faqat bitta qisqa jumla bilan javob ber: “Ulanish ishlayapti”.", 60_000);
 }

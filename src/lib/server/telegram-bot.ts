@@ -45,7 +45,7 @@ interface Update {
 }
 
 const HELP =
-  "Men Milliy Mock botiman. Buyruqlar:\n" + COMMANDS.map((c) => `/${c.command} — ${c.description}`).join("\n") + "\n\nHisobni ulash uchun saytda: Kabinet → Bildirishnomalar → “Telegramni ulash”.";
+  "Men Best Academy botiman. Buyruqlar:\n" + COMMANDS.map((c) => `/${c.command} — ${c.description}`).join("\n") + "\n\nHisobni ulash uchun saytda: Kabinet → Bildirishnomalar → “Telegramni ulash”.";
 
 async function uidOf(chatId: number): Promise<string | null> {
   const r = must(await sb().from("telegram_links").select("user_id").eq("chat_id", chatId).maybeSingle(), "uid by chat");

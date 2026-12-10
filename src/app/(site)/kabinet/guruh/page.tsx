@@ -5,6 +5,7 @@ import { Suspense, useState } from "react";
 import { CabinetNav } from "@/components/cabinet-nav";
 import { RequireCandidate } from "@/components/guards";
 import { APlusRoad, ResultList, ResultStats, WeeklyChart } from "@/components/school/results";
+import { InboxList, MotivationCard, TestCountdown } from "@/components/school/live";
 import { ReviewCard } from "@/components/school/review-view";
 import { fmtSize, openLesson, useStudentHome, type Lesson } from "@/components/school/student-data";
 import { Alert, EmptyState, PageLoader } from "@/components/ui";
@@ -44,6 +45,10 @@ function Group() {
               ))}
             </div>
           )}
+
+          <TestCountdown tests={data.tests ?? []} />
+          <MotivationCard />
+          <InboxList items={data.inbox ?? []} />
 
           <Link href="/kabinet/a-plus" className="block transition hover:-translate-y-0.5">
             <APlusRoad path={data.aPlus} compact />

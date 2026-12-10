@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { InboxList, TestCountdown, type InboxItem, type TestOut } from "@/components/school/live";
 import { ResultList, ResultStats, WeeklyChart } from "@/components/school/results";
 import { Alert, PageLoader } from "@/components/ui";
 import type { WeeklyResult } from "@/lib/school";
@@ -13,6 +14,8 @@ import type { WeeklyResult } from "@/lib/school";
 const KEY = "mm-parent-token";
 
 interface ParentHome {
+  tests?: TestOut[];
+  inbox?: InboxItem[];
   child: { name: string; candidateId: string; firstName: string };
   groups: { id: string; name: string; subject: string | null; teacher: string | null }[];
   results: WeeklyResult[];
@@ -85,7 +88,7 @@ function Login({ onDone }: { onDone: (token: string) => void }) {
         <ul className="mt-6 space-y-2 text-sm text-ink-2">
           <li>📈 Haftalik o‘rtacha va o‘sish grafigi</li>
           <li>💬 O‘qituvchi izohlari</li>
-          <li>📱 Android uchun alohida “MM Ota-ona” ilovasi ham bor</li>
+          <li>📱 Android uchun alohida “Best Academy Ota-Ona” ilovasi ham bor</li>
         </ul>
       </div>
       <form onSubmit={submit} className="rounded-3xl border border-hair bg-card p-6 shadow-sm">
@@ -136,6 +139,8 @@ function Dashboard({ token, onLogout }: { token: string; onLogout: () => void })
           Chiqish
         </button>
       </div>
+      <TestCountdown tests={data.tests ?? []} />
+      <InboxList items={data.inbox ?? []} />
       <ResultStats results={data.results} />
       <WeeklyChart results={data.results} />
       <section>

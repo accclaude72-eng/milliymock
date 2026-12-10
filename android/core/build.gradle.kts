@@ -40,4 +40,5 @@ dependencies {
     api("androidx.lifecycle:lifecycle-runtime-compose:2.9.1")
     api("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
     api("androidx.webkit:webkit:1.14.0")
+    api("androidx.work:work-runtime-ktx:2.10.2")
 }

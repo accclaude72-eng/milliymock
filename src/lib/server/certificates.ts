@@ -86,8 +86,8 @@ export async function issueCertificate(uid: string, attemptId: string): Promise<
 /** A4 landscape PDF with a QR code pointing to the public verification page. */
 export async function certificatePdf(c: CertificateRow, origin?: string): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
-  doc.setTitle(`Milliy Mock sertifikat ${c.serial}`);
-  doc.setAuthor("Milliy Mock");
+  doc.setTitle(`Best Academy sertifikat ${c.serial}`);
+  doc.setAuthor("Best Academy");
   doc.setCreationDate(new Date(c.issued_at));
   const page = doc.addPage([842, 595]);
   const serif = await doc.embedFont(StandardFonts.TimesRoman);
@@ -113,7 +113,7 @@ export async function certificatePdf(c: CertificateRow, origin?: string): Promis
     return size;
   };
 
-  center("MILLIY MOCK", 520, sans, 12, accent);
+  center("BEST ACADEMY", 520, sans, 12, accent);
   center("MOCK NATIJA SERTIFIKATI", 488, serifB, 30);
   center("Ushbu sertifikat platformada topshirilgan mock imtihon natijasini tasdiqlaydi", 462, serif, 12, muted);
   center(c.candidate_name, 400, serifB, fit(c.candidate_name, serifB, 34, 640));
@@ -137,7 +137,7 @@ export async function certificatePdf(c: CertificateRow, origin?: string): Promis
   page.drawText("Haqiqiyligini tekshirish:", { x: W - 70 - 200, y: 78, size: 9, font: sans, color: muted });
   page.drawText(pdfSafe(url.replace(/^https?:\/\//, "")), { x: W - 70 - 200, y: 66, size: 7, font: mono, color: muted, maxWidth: 200 });
 
-  const note = "Bu rasmiy davlat sertifikati emas. Milliy Mock platformasi bergan mock natija sertifikati; ball xom ball / platforma bahosi sifatida ko'rsatilgan.";
+  const note = "Bu rasmiy davlat sertifikati emas. Best Academy platformasi bergan mock natija sertifikati; ball xom ball / platforma bahosi sifatida ko'rsatilgan.";
   page.drawText(pdfSafe(note), { x: left, y: 52, size: 8.5, font: sans, color: muted, maxWidth: 480, lineHeight: 11 });
   return doc.save();
 }

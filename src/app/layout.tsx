@@ -26,11 +26,11 @@ const dmSerif = DM_Serif_Display({ variable: "--font-dmserif", subsets: ["latin"
 const FONT_VARS = [serif, sans, mono, sora, jet, playfair, manrope, baloo, nunito, outfit, grotesk, fraunces, dmSerif].map((f) => f.variable).join(" ");
 
 export const metadata: Metadata = {
-  title: { default: "Milliy Mock — Milliy sertifikat imtihoniga real formatda tayyorlaning", template: "%s · Milliy Mock" },
+  title: { default: "Best Academy — Milliy sertifikat imtihoniga real formatda tayyorlaning", template: "%s · Best Academy" },
   description:
     "Biologiya, kimyo, matematika va fizika bo‘yicha Milliy sertifikat formatidagi mock-imtihonlar: Y1, Y2, O1 va O2 topshiriqlari, server vaqti, natijalar tahlili va yozma ishlarni ekspert baholashi.",
-  applicationName: "Milliy Mock",
-  appleWebApp: { capable: true, title: "Milliy Mock", statusBarStyle: "default" },
+  applicationName: "Best Academy",
+  appleWebApp: { capable: true, title: "Best Academy", statusBarStyle: "default" },
   icons: { apple: "/pwa-icon/apple-180" },
 };
 

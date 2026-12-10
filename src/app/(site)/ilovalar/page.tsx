@@ -3,36 +3,36 @@ import Link from "next/link";
 
 export const metadata: Metadata = {
   title: "Android ilovalar",
-  description: "Milliy Mock ilovalari: o‘quvchi, ota-ona va o‘qituvchi uchun alohida Android ilovalar.",
+  description: "Best Academy ilovalari: o‘quvchi, ota-ona va o‘qituvchi uchun alohida Android ilovalar.",
 };
 
 const APPS = [
   {
     file: "/ilovalar/milliy-mock-oquvchi.apk",
-    name: "Milliy Mock",
+    name: "Best Academy Student",
     who: "O‘quvchilar uchun",
     emoji: "🎓",
-    grad: "from-[#07343F] via-[#0B7A8C] to-[#39D0C3]",
+    grad: "from-[#2E1065] via-[#7C3AED] to-[#F472B6]",
     login: "Saytdagi ID raqam (yoki email) va parol",
-    points: ["Haftalik test natijalari va o‘sish grafigi", "O‘qituvchi yuklagan video va fayllar", "Kimyo, biologiya, fizika 3D laboratoriyalari", "A+ sertifikat yo‘l xaritasi"],
+    points: ["Haftalik test natijalari va o‘sish grafigi", "O‘qituvchi yuklagan video va fayllar", "Kimyo, biologiya, fizika 3D laboratoriyalari", "A+ sertifikat yo‘l xaritasi", "Haftalik test taymeri va kunlik motivatsiya bildirishnomalari"],
   },
   {
     file: "/ilovalar/milliy-mock-ota-ona.apk",
-    name: "MM Ota-ona",
+    name: "Best Academy Ota-Ona",
     who: "Ota-onalar uchun",
     emoji: "👨‍👩‍👧",
-    grad: "from-[#4A1C0B] via-[#C2541B] to-[#FFB36B]",
+    grad: "from-[#7C2D12] via-[#EA580C] to-[#FBBF24]",
     login: "Farzandingizning logini va paroli",
-    points: ["Farzandning haftalik natijalari", "O‘qituvchi izohlari", "Mock imtihon ballari", "Faqat ko‘rish — hisobni o‘zgartirib bo‘lmaydi"],
+    points: ["Farzandning haftalik natijalari", "O‘qituvchi izohlari", "Mock imtihon ballari", "Natija keskin o‘zgarsa — AI xabari va test taymeri", "Faqat ko‘rish — hisobni o‘zgartirib bo‘lmaydi"],
   },
   {
     file: "/ilovalar/milliy-mock-oqituvchi.apk",
-    name: "MM O‘qituvchi",
+    name: "Best Academy Teacher",
     who: "O‘qituvchilar uchun",
     emoji: "📘",
-    grad: "from-[#14204F] via-[#3B5BDB] to-[#8FA8FF]",
+    grad: "from-[#0C2A6B] via-[#0EA5E9] to-[#34D399]",
     login: "Administrator bergan login va parol",
-    points: ["Guruhlar va o‘quvchilar ro‘yxati", "Haftalik test ballarini kiritish", "Video, fayl va havolalarni yuklash", "Natijalar tarixi"],
+    points: ["Guruhlar va o‘quvchilar ro‘yxati", "Haftalik test ballarini kiritish", "Video, fayl va havolalarni yuklash", "Natijalar tarixi", "AI agentlarga topshiriq berish", "Test sanasi va taymer, o‘quvchilar trackeri"],
   },
 ];
 

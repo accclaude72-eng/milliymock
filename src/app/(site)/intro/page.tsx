@@ -8,7 +8,7 @@ import "./intro.css";
 
 export const metadata: Metadata = {
   title: "Tanishuv",
-  description: "Milliy Mock bilan tanishing: Milliy sertifikat va Multilevel (CEFR) imtihonlariga real formatda tayyorlanish platformasi.",
+  description: "Best Academy bilan tanishing: Milliy sertifikat va Multilevel (CEFR) imtihonlariga real formatda tayyorlanish platformasi.",
 };
 
 const SUBJECTS = [
@@ -76,7 +76,7 @@ export default function IntroPage() {
               Xush kelibsiz · Platforma bilan tanishuv
             </p>
             <h1 className="display mt-5 text-[3.2rem] leading-[0.95] sm:text-7xl xl:text-[6.2rem]">
-              <LetterTitle text="Milliy Mock" />
+              <LetterTitle text="Best Academy" />
             </h1>
             <p className="mt-5 text-2xl font-medium leading-snug text-ink-2 sm:text-3xl">
               <Typewriter words={["Biologiya", "Kimyo", "Matematika", "Fizika", "Multilevel English"]} className="font-semibold text-accent" />

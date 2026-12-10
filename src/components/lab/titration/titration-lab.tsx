@@ -100,7 +100,7 @@ export default function TitrationLab() {
     <div className="lab-root text-ink">
       <div className="flex flex-wrap items-center gap-2 border-b border-hair bg-card px-3 py-2">
         <Link href="/lab" className="text-sm font-bold">
-          Milliy Mock <span className="text-muted">·</span> <span className="text-accent">ATLAS LAB</span>
+          Best Academy <span className="text-muted">·</span> <span className="text-accent">ATLAS LAB</span>
         </Link>
         <span className="chip chip-info">Titrlash laboratoriyasi</span>
         <select className="field ml-auto !w-auto !py-1 text-xs" value={quality} onChange={(e) => setQuality(e.target.value as Quality)} aria-label="Grafika sifati">

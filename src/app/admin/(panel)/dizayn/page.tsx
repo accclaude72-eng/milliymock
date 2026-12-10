@@ -63,7 +63,7 @@ function Mock({ t }: { t: ThemeInfo }) {
       style={{ background: bg, backgroundImage: bgImage, backgroundSize: t.id === "default" ? "14px 14px" : t.id === "brutal" ? "12px 12px" : undefined, color: text, fontFamily: m.font }}
     >
       <div className="flex items-center justify-between px-3 py-2 text-[0.6rem]" style={{ borderBottom: t.id === "minimal" ? "1px solid #e6e8ee" : `1px solid ${t.dark ? "rgba(255,255,255,.14)" : text + "33"}` }}>
-        <b style={{ fontFamily: m.head }}>Milliy Mock</b>
+        <b style={{ fontFamily: m.head }}>Best Academy</b>
         <span className="flex gap-2 opacity-70">
           <span>Fanlar</span>
           <span>Imtihonlar</span>

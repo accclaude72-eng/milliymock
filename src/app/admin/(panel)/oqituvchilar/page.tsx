@@ -37,7 +37,7 @@ interface Found extends Member {
 /** Shown once after create/reset: the admin hands these to the teacher. */
 function Credentials({ c, onClose }: { c: { name: string; login: string; password: string }; onClose: () => void }) {
   const [copied, setCopied] = useState(false);
-  const text = `Milliy Mock — o‘qituvchi ilovasi\nO‘qituvchi: ${c.name}\nLogin: ${c.login}\nParol: ${c.password}`;
+  const text = `Best Academy — o‘qituvchi ilovasi\nO‘qituvchi: ${c.name}\nLogin: ${c.login}\nParol: ${c.password}`;
   return (
     <div className="rounded-2xl border-2 border-ok bg-ok-soft p-4">
       <p className="font-semibold">{c.name} uchun kirish ma’lumotlari</p>
@@ -138,7 +138,7 @@ export default function TeachersAdmin() {
         <p className="eyebrow">17 · Maktab</p>
         <h1 className="display mt-1 text-4xl">O‘qituvchilar va guruhlar</h1>
         <p className="mt-2 max-w-2xl text-sm text-ink-2">
-          O‘qituvchiga ism-familiya bo‘yicha login va parol yarating, guruh oching va o‘quvchilarni biriktiring. O‘qituvchi “Milliy Mock O‘qituvchi” ilovasi orqali haftalik test natijalari va qo‘shimcha darslarni yuklaydi. Natijalarni o‘quvchi va ota-ona,
+          O‘qituvchiga ism-familiya bo‘yicha login va parol yarating, guruh oching va o‘quvchilarni biriktiring. O‘qituvchi “Best Academy O‘qituvchi” ilovasi orqali haftalik test natijalari va qo‘shimcha darslarni yuklaydi. Natijalarni o‘quvchi va ota-ona,
           darslarni esa faqat o‘quvchi ko‘radi.
         </p>
       </div>
