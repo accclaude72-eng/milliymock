@@ -18,8 +18,8 @@ android {
         applicationId = "uz.milliymock.teacher"
         minSdk = 26
         targetSdk = 36
-        versionCode = 4
-        versionName = "1.3.0"
+        versionCode = 5
+        versionName = "1.4.0"
     }
     signingConfigs {
         create("release") {
@@ -50,4 +50,19 @@ kotlin { jvmToolchain(21) }
 
 dependencies {
     implementation(project(":core"))
+}
+
+android.testOptions.unitTests.isIncludeAndroidResources = true
+tasks.withType<Test>().configureEach {
+    systemProperty("roborazzi.test.record", "true")
+    systemProperty("robolectric.graphicsMode", "NATIVE")
+}
+dependencies {
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.robolectric:robolectric:4.15.1")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi:1.43.0")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi-compose:1.43.0")
+    testImplementation(platform("androidx.compose:compose-bom:2025.06.01"))
+    testImplementation("androidx.compose.ui:ui-test-junit4")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
 }

@@ -1,0 +1,90 @@
+package uz.milliymock.teacher
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onRoot
+import androidx.test.core.app.ApplicationProvider
+import com.github.takahirom.roborazzi.captureRoboImage
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import uz.milliymock.core.Brands
+import uz.milliymock.core.MilliyTheme
+import uz.milliymock.core.SessionStore
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], qualifiers = "w393dp-h852dp-xxhdpi")
+class Shots {
+    @get:Rule val rule = createComposeRule()
+
+    private val students = (1..6).map { Student("s$it", listOf("Abdulazizxon Rahmatullayev", "Mohinur Karimova", "Javohir Toshpo‘latov", "Sevinch Abdurahmonova", "Bekzod Ergashev", "Nilufar Yo‘ldosheva")[it - 1], "MM-26-00012$it") }
+    private val g = TGroup("g1", "9-B kimyo (chuqurlashtirilgan)", "Kimyo", students)
+
+    private fun fake() {
+        SessionStore.fake = { _, path ->
+            when {
+                path.startsWith("/api/school/teacher/group?") -> JSONObject().put("results", JSONArray()).put("lessons", JSONArray()).put("reviews", JSONArray())
+                path.startsWith("/api/school/teacher/tests") -> JSONObject().put("tests", JSONArray().put(JSONObject().put("id", "t1").put("title", "Haftalik test №12 — organik kimyo").put("startsAt", "2026-12-14T05:00:00Z")))
+                path.startsWith("/api/school/teacher/ai") -> JSONObject().put("tasks", JSONArray().put(JSONObject().put("id", "a1").put("agent", 1).put("kind", "analyze").put("prompt", "9-B guruh natijalarini tahlil qil va keyingi haftaga reja tuz").put("status", "done").put("result", "Guruh o‘rtacha natijasi 74%. Mohinur va Javohir o‘sishda...").put("createdAt", "2026-12-10T08:00:00Z")))
+                path.startsWith("/api/school/teacher/tracker") -> JSONObject().put("rows", JSONArray().put(JSONObject().put("name", "Mohinur Karimova").put("candidateId", "MM-26-000122").put("apps", JSONArray().put(JSONObject().put("app", "student").put("lastSeenAt", "2026-12-10T08:00:00Z").put("opens", 12))).put("location", JSONObject().put("lat", 41.3).put("lng", 69.2).put("at", "2026-12-10T08:00:00Z"))))
+                path == "/api/school/teacher" -> JSONObject().put("me", JSONObject().put("name", "Dilnoza Karimova").put("login", "dilnoza.karimova")).put("groups", JSONArray().put(JSONObject().put("id", "g1").put("name", g.name).put("subject", "Kimyo").put("students", JSONArray(students.map { JSONObject().put("id", it.id).put("name", it.name).put("candidateId", it.candidateId) }))))
+                else -> JSONObject()
+            }
+        }
+    }
+
+    private fun shot(name: String, content: @Composable (SessionStore) -> Unit) {
+        fake()
+        val store = SessionStore(ApplicationProvider.getApplicationContext())
+        rule.setContent { MilliyTheme(Brands.Teacher) { Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { Box(Modifier.fillMaxSize()) { content(store) } } } }
+        rule.waitForIdle()
+        rule.onRoot().captureRoboImage("../shots/teacher-$name.png")
+    }
+
+    @Test fun enter() = shot("1-enter") { GroupScreen(g, it, {}, {}) }
+    @Test fun members() = shot("2-members") { Members(g, it) {} }
+    @Test fun lessons() = shot("3-lessons") { Lessons(g, emptyList(), it) {} }
+    @Test fun review() = shot("4-review") { ReviewScreen(g, emptyList(), it) {} }
+    @Test fun test() = shot("5-testdate") { TestDateTab(g, it) }
+    @Test fun ai() = shot("6-ai") { AiScreen(it, listOf(g)) {} }
+    @Test fun tracker() = shot("7-tracker") { TrackerScreen(it) {} }
+}
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], qualifiers = "w393dp-h852dp-xxhdpi")
+class StudentShots {
+    @get:Rule val rule = createComposeRule()
+
+    @Test fun level() {
+        val rs = listOf(62.0, 71.0, 88.0).mapIndexed { i, p -> uz.milliymock.core.WeeklyResult("r$i", "9-B", "2026-11-${10 + i * 7}", "Test", p, 100.0, p, null, null) }
+        rule.setContent {
+            MilliyTheme(Brands.Student) {
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    androidx.compose.foundation.layout.Column {
+                        uz.milliymock.core.HeroHeader("Salom, Mohinur", "Haftalik natijalar", "9-B kimyo") { uz.milliymock.core.AtomBadge(Modifier.size(64.dp)) }
+                        uz.milliymock.core.LevelCard(rs, "Mohinur Karimova")
+                        uz.milliymock.core.CountdownCard(uz.milliymock.core.TestItem("t", "9-B kimyo", "Haftalik test 12", System.currentTimeMillis() + 2 * 86_400_000L + 3_600_000L))
+                        uz.milliymock.core.MotivationCard()
+                        uz.milliymock.core.EmptyBox("📝", "Hali natija yo‘q", "O‘qituvchi natijani kiritgach shu yerda ko‘rasiz.")
+                    }
+                }
+            }
+        }
+        rule.mainClock.advanceTimeBy(2000)
+        rule.onRoot().captureRoboImage("../shots/student-home.png")
+    }
+}

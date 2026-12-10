@@ -84,6 +84,8 @@ import uz.milliymock.core.MilliyTheme
 import uz.milliymock.core.Parse
 import uz.milliymock.core.Pill
 import uz.milliymock.core.ResultCard
+import uz.milliymock.core.appear
+import androidx.compose.foundation.lazy.itemsIndexed
 import uz.milliymock.core.Review
 import uz.milliymock.core.ReviewCard
 import uz.milliymock.core.Ring
@@ -202,6 +204,7 @@ private fun StudentApp(store: SessionStore, onLogout: () -> Unit) {
                 h == null && error != null -> ErrorBox(error!!) { nonce++ }
                 h == null -> Loading()
                 else -> PullToRefreshBox(isRefreshing = refreshing, onRefresh = { refreshing = true; nonce++ }) {
+                    val great = (uz.milliymock.core.summarize(h.results).last ?: 0.0) >= 85.0
                     when (tab) {
                         Tab.Results -> ResultsTab(h)
                         Tab.Lessons -> LessonsTab(h, store)
@@ -209,6 +212,7 @@ private fun StudentApp(store: SessionStore, onLogout: () -> Unit) {
                         Tab.APlusTab -> APlusTabView(h)
                         Tab.Profile -> ProfileTab(h, onLogout)
                     }
+                    if (great && tab == Tab.Results) uz.milliymock.core.Confetti()
                 }
             }
         }
@@ -224,8 +228,9 @@ private fun LazyListScope.header(h: Home, eyebrow: String, title: String, subtit
 private fun ResultsTab(h: Home) {
     LazyColumn(Modifier.fillMaxSize()) {
         header(h, "Salom, ${h.name.substringBefore(' ')}", "Haftalik natijalar", h.groups.joinToString { it.name }.ifBlank { null })
-        items(h.tests, key = { "t" + it.id }) { uz.milliymock.core.CountdownCard(it) }
-        item { uz.milliymock.core.MotivationCard() }
+        item { Box(Modifier.appear(0)) { uz.milliymock.core.LevelCard(h.results, h.name) } }
+        itemsIndexed(h.tests, key = { _, t -> "t" + t.id }) { i, t -> Box(Modifier.appear(i + 1)) { uz.milliymock.core.CountdownCard(t) } }
+        item { Box(Modifier.appear(2)) { uz.milliymock.core.MotivationCard() } }
         if (h.inbox.isNotEmpty()) {
             item { SectionTitle("🔔 Bildirishnomalar") }
             items(h.inbox.take(5), key = { "n" + it.id }) { uz.milliymock.core.InboxCard(it) }
@@ -245,8 +250,8 @@ private fun ResultsTab(h: Home) {
         if (h.results.isEmpty()) item { EmptyBox("📝", "Hali natija yo‘q", "O‘qituvchi haftalik test natijasini kiritgach, shu yerda ko‘rasiz.") }
         h.results.groupBy { it.weekStart }.toSortedMap(compareByDescending { it }).forEach { (w, xs) ->
             item(key = "w$w") { WeekHeading(w) }
-            items(xs, key = { it.id }) { r ->
-                ResultCard(r)
+            itemsIndexed(xs, key = { _, it -> it.id }) { i, r ->
+                Box(Modifier.appear(i)) { ResultCard(r) }
                 Spacer(Modifier.height(8.dp))
             }
         }
@@ -344,7 +349,8 @@ private fun LabsTab(h: Home, store: SessionStore, onUnlocked: () -> Unit) {
     var msg by remember { mutableStateOf<Pair<Boolean, String>?>(null) }
     val anyLocked = h.labs.values.any { !it }
     LazyColumn(Modifier.fillMaxSize()) {
-        header(h, "Virtual fan", "3D laboratoriyalar", "Telefoningizda haqiqiy tajribalar")
+        item { HeroHeader("Virtual fan", "3D laboratoriyalar", "Telefoningizda haqiqiy tajribalar") { uz.milliymock.core.AtomBadge(Modifier.size(64.dp)) } }
+        item { Spacer(Modifier.height(14.dp)) }
         items(LABS) { lab ->
             val open = lab.key == null || h.labs[lab.key] == true
             Box(
@@ -492,7 +498,7 @@ private fun ProfileTab(h: Home, onLogout: () -> Unit) {
                     Spacer(Modifier.width(8.dp))
                     Text("Chiqish")
                 }
-                Text("Ota-onangiz “Best Academy Ota-Ona” ilovasida sizning login va parolingiz bilan faqat haftalik natijalaringizni ko‘ra oladi.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Ota-onangiz “BA Ota-Ona” ilovasida sizning login va parolingiz bilan faqat haftalik natijalaringizni ko‘ra oladi.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }

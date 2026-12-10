@@ -94,6 +94,12 @@ object Http {
  * parents keep only the read-only parent token.
  */
 class SessionStore(context: Context) {
+    companion object {
+        /** Screenshot tests only: canned API answers instead of the network. */
+        @androidx.annotation.VisibleForTesting
+        var fake: ((method: String, path: String) -> Any?)? = null
+    }
+
     private val prefs = context.applicationContext.getSharedPreferences("mm_session", Context.MODE_PRIVATE)
     private val lock = Mutex()
 
@@ -140,6 +146,7 @@ class SessionStore(context: Context) {
 
     /** Calls the API with the stored student/teacher session. */
     suspend fun authed(method: String, path: String, body: JSONObject? = null): Any? {
+        fake?.let { return it(method, path) }
         return try {
             Http.call(method, path, body, accessToken())
         } catch (e: ApiError) {

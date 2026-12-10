@@ -9,7 +9,7 @@ export const metadata: Metadata = {
 const APPS = [
   {
     file: "/ilovalar/milliy-mock-oquvchi.apk",
-    name: "Best Academy Student",
+    name: "BA Student",
     who: "O‘quvchilar uchun",
     emoji: "🎓",
     grad: "from-[#2E1065] via-[#7C3AED] to-[#F472B6]",
@@ -18,7 +18,7 @@ const APPS = [
   },
   {
     file: "/ilovalar/milliy-mock-ota-ona.apk",
-    name: "Best Academy Ota-Ona",
+    name: "BA Ota-Ona",
     who: "Ota-onalar uchun",
     emoji: "👨‍👩‍👧",
     grad: "from-[#7C2D12] via-[#EA580C] to-[#FBBF24]",
@@ -27,7 +27,7 @@ const APPS = [
   },
   {
     file: "/ilovalar/milliy-mock-oqituvchi.apk",
-    name: "Best Academy Teacher",
+    name: "BA Teacher",
     who: "O‘qituvchilar uchun",
     emoji: "📘",
     grad: "from-[#0C2A6B] via-[#0EA5E9] to-[#34D399]",

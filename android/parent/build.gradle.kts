@@ -18,8 +18,8 @@ android {
         applicationId = "uz.milliymock.parent"
         minSdk = 26
         targetSdk = 36
-        versionCode = 4
-        versionName = "1.3.0"
+        versionCode = 5
+        versionName = "1.4.0"
     }
     signingConfigs {
         create("release") {

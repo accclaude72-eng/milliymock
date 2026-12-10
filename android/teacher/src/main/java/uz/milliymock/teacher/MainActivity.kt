@@ -261,7 +261,7 @@ private fun TeacherApp(store: SessionStore, onLogout: () -> Unit) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun GroupScreen(g: TGroup, store: SessionStore, onMembers: () -> Unit, onBack: () -> Unit) {
+internal fun GroupScreen(g: TGroup, store: SessionStore, onMembers: () -> Unit, onBack: () -> Unit) {
     var tab by remember { mutableIntStateOf(0) }
     var results by remember { mutableStateOf<List<WeeklyResult>?>(null) }
     var lessons by remember { mutableStateOf<List<Lesson>>(emptyList()) }
@@ -285,7 +285,7 @@ private fun GroupScreen(g: TGroup, store: SessionStore, onMembers: () -> Unit, o
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Orqaga", tint = Color.White) }
         }
         PrimaryScrollableTabRow(selectedTabIndex = tab, containerColor = MaterialTheme.colorScheme.background, edgePadding = 8.dp) {
-            listOf("Natija kiritish", "Tarix", "Darslar va testlar", "Javoblarni tekshirish", "O‘quvchilar (${g.students.size})", "⏰ Test sanasi").forEachIndexed { i, t -> Tab(selected = tab == i, onClick = { tab = i }, text = { Text(t) }) }
+            listOf("📝 Natija", "📈 Tarix", "📚 Darslar", "✅ Tekshirish", "👥 O‘quvchilar ${g.students.size}", "⏰ Taymer").forEachIndexed { i, t -> Tab(selected = tab == i, onClick = { tab = i }, text = { Text(t) }) }
         }
         if (error != null) Text(error!!, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(16.dp))
         val names = remember(g) { g.students.associate { it.id to it.name } }
@@ -304,7 +304,7 @@ private fun GroupScreen(g: TGroup, store: SessionStore, onMembers: () -> Unit, o
 }
 
 @Composable
-private fun EnterResults(g: TGroup, store: SessionStore, onSaved: () -> Unit) {
+internal fun EnterResults(g: TGroup, store: SessionStore, onSaved: () -> Unit) {
     val scope = rememberCoroutineScope()
     var week by remember { mutableStateOf(mondayOf(LocalDate.now())) }
     var title by remember { mutableStateOf("Haftalik test") }
@@ -399,7 +399,7 @@ private fun EnterResults(g: TGroup, store: SessionStore, onSaved: () -> Unit) {
 }
 
 @Composable
-private fun History(results: List<WeeklyResult>, names: Map<String, String>, store: SessionStore, onChange: () -> Unit) {
+internal fun History(results: List<WeeklyResult>, names: Map<String, String>, store: SessionStore, onChange: () -> Unit) {
     val scope = rememberCoroutineScope()
     var del by remember { mutableStateOf<WeeklyResult?>(null) }
     del?.let { r ->
@@ -450,7 +450,7 @@ private fun fileInfo(ctx: Context, uri: Uri): Triple<String, Long, String> {
 }
 
 @Composable
-private fun Lessons(g: TGroup, lessons: List<Lesson>, store: SessionStore, onChange: () -> Unit) {
+internal fun Lessons(g: TGroup, lessons: List<Lesson>, store: SessionStore, onChange: () -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var kind by remember { mutableStateOf("video") }
@@ -496,8 +496,8 @@ private fun Lessons(g: TGroup, lessons: List<Lesson>, store: SessionStore, onCha
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Yangi qo‘shimcha dars", fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
                     Text("Faqat shu guruh o‘quvchilari ko‘radi.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf("test" to "🧾 Test", "video" to "🎬", "file" to "📄", "link" to "🔗", "text" to "📝").forEach { (k, l) ->
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("test" to "🧾 Test", "video" to "🎬 Video", "file" to "📄 Fayl", "link" to "🔗 Havola", "text" to "📝 Matn").forEach { (k, l) ->
                             FilterChip(selected = kind == k, onClick = { kind = k; if (k == "text" || k == "link") file = null }, label = { Text(l, fontSize = 12.sp) })
                         }
                     }
@@ -583,7 +583,7 @@ private suspend fun uploadUri(ctx: Context, store: SessionStore, groupId: String
 }
 
 @Composable
-private fun Members(g: TGroup, store: SessionStore, onChange: () -> Unit) {
+internal fun Members(g: TGroup, store: SessionStore, onChange: () -> Unit) {
     val scope = rememberCoroutineScope()
     var id by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
@@ -641,7 +641,7 @@ private class QRow(val q: String) {
 }
 
 @Composable
-private fun ReviewScreen(g: TGroup, reviews: List<Review>, store: SessionStore, onChange: () -> Unit) {
+internal fun ReviewScreen(g: TGroup, reviews: List<Review>, store: SessionStore, onChange: () -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var student by remember { mutableStateOf(g.students.firstOrNull()?.id) }

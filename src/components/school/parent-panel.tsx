@@ -88,7 +88,7 @@ function Login({ onDone }: { onDone: (token: string) => void }) {
         <ul className="mt-6 space-y-2 text-sm text-ink-2">
           <li>📈 Haftalik o‘rtacha va o‘sish grafigi</li>
           <li>💬 O‘qituvchi izohlari</li>
-          <li>📱 Android uchun alohida “Best Academy Ota-Ona” ilovasi ham bor</li>
+          <li>📱 Android uchun alohida “BA Ota-Ona” ilovasi ham bor</li>
         </ul>
       </div>
       <form onSubmit={submit} className="rounded-3xl border border-hair bg-card p-6 shadow-sm">

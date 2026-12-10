@@ -73,6 +73,8 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.em
 import kotlinx.coroutines.launch
 
 /* ------------------------------------------------------------------ theme */
@@ -102,7 +104,14 @@ fun MilliyTheme(brand: Brand, content: @Composable () -> Unit) {
         lightColorScheme(primary = brand.primary, onPrimary = Color.White, secondary = brand.deep, background = Color(0xFFF6F4EF), surface = Color.White, surfaceVariant = Color(0xFFEDEAE2), onSurface = Color(0xFF16181B), onSurfaceVariant = Color(0xFF5E6168))
     }
     CompositionLocalBrand.brand = brand
-    MaterialTheme(colorScheme = scheme, content = content)
+    val base = androidx.compose.material3.Typography()
+    val tight = { t: androidx.compose.ui.text.TextStyle -> t.copy(lineHeight = 1.35.em, letterSpacing = 0.1.sp) }
+    val typo = base.copy(
+        bodyLarge = tight(base.bodyLarge), bodyMedium = tight(base.bodyMedium), bodySmall = tight(base.bodySmall),
+        labelLarge = base.labelLarge.copy(letterSpacing = 0.1.sp), labelMedium = base.labelMedium.copy(letterSpacing = 0.2.sp),
+        titleMedium = base.titleMedium.copy(letterSpacing = 0.sp),
+    )
+    MaterialTheme(colorScheme = scheme, typography = typo, content = content)
 }
 
 /** Simple holder so components can reach the current brand without threading it through. */
@@ -129,7 +138,8 @@ fun HeroHeader(eyebrow: String, title: String, subtitle: String? = null, trailin
             Column(Modifier.weight(1f)) {
                 Text(eyebrow.uppercase(), color = Color.White.copy(alpha = 0.75f), fontSize = 12.sp, letterSpacing = 1.4.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(6.dp))
-                Text(title, color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold, lineHeight = 32.sp)
+                val big = title.length <= 18
+                Text(title, color = Color.White, fontSize = if (big) 28.sp else 22.sp, fontWeight = FontWeight.Bold, lineHeight = if (big) 32.sp else 27.sp, maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 if (subtitle != null) {
                     Spacer(Modifier.height(4.dp))
                     Text(subtitle, color = Color.White.copy(alpha = 0.85f), fontSize = 14.sp)
@@ -257,7 +267,8 @@ fun WeekHeading(monday: String) {
 @Composable
 fun EmptyBox(icon: String, title: String, text: String) {
     Column(Modifier.fillMaxWidth().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(icon, fontSize = 44.sp)
+        val y by androidx.compose.animation.core.rememberInfiniteTransition(label = "float").animateFloat(0f, -10f, androidx.compose.animation.core.infiniteRepeatable(tween(1200), androidx.compose.animation.core.RepeatMode.Reverse), label = "y")
+        Text(icon, fontSize = 48.sp, modifier = Modifier.graphicsLayer { translationY = y * density })
         Spacer(Modifier.height(8.dp))
         Text(title, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
         Spacer(Modifier.height(4.dp))
