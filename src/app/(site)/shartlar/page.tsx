@@ -9,7 +9,7 @@ export default function Page() {
       <h1 className="display mt-2 text-5xl">Foydalanish shartlari</h1>
       <ol className="mt-8 list-decimal space-y-4 pl-5 leading-relaxed text-ink-2 marker:font-mono marker:text-accent">
         <li>
-          Best Academy — Milliy sertifikat imtihonlariga tayyorlanish uchun mustaqil mock-imtihon platformasi. U Bilim va malakalarni baholash agentligining
+          Best — Milliy sertifikat imtihonlariga tayyorlanish uchun mustaqil mock-imtihon platformasi. U Bilim va malakalarni baholash agentligining
           rasmiy imtihoni emas, davlat sertifikatini bermaydi va rasmiy natija yoki daraja va’da qilmaydi.
         </li>
         <li>

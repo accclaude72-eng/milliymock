@@ -265,7 +265,7 @@ export default function ChemLab() {
     if (!c) return flash("Avval 3D sahna yuklansin");
     const a = document.createElement("a");
     a.href = c.toDataURL("image/png");
-    a.download = `milliy-mock-lab-${Date.now()}.png`;
+    a.download = `best-lab-${Date.now()}.png`;
     a.click();
   };
 
@@ -392,7 +392,7 @@ export default function ChemLab() {
       {/* top bar */}
       <div className="flex flex-wrap items-center gap-2 border-b border-hair bg-card px-3 py-2">
         <Link href="/lab" className="text-sm font-bold">
-          Best Academy <span className="text-muted">·</span> <span className="text-accent">Virtual laboratoriya</span>
+          Best <span className="text-muted">·</span> <span className="text-accent">Virtual laboratoriya</span>
         </Link>
         <span className="chip chip-info">Kimyo laboratoriyasi</span>
         <input className="field !w-44 !py-1 text-sm" value={project} onChange={(e) => setProject(e.target.value)} aria-label="Loyiha nomi" />

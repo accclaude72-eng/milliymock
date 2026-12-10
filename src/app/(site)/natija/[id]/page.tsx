@@ -500,7 +500,7 @@ function ResultView() {
       </section>
 
       <p className="mt-10 border-t border-hair pt-4 text-xs text-muted">
-        Best Academy — mustaqil mock-imtihon platformasi. Ushbu hisobot rasmiy sertifikat yoki rasmiy natija emas. Format manbasi: {r.format.sourceUrl || "—"}
+        Best — mustaqil mock-imtihon platformasi. Ushbu hisobot rasmiy sertifikat yoki rasmiy natija emas. Format manbasi: {r.format.sourceUrl || "—"}
       </p>
     </div>
   );

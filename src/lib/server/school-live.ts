@@ -18,14 +18,14 @@ function agentCfg(n: AgentNo) {
   return { base: `https://app.base44.com/api/agents/${id}`, headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" } };
 }
 
-const SYSTEM = "Sen Best Academy o‘quv markazining AI yordamchisisan. O‘qituvchi topshirig‘ini to‘liq va aniq bajar. Faqat o‘zbek tilida (lotin yozuvida) yoz. Boshqa mavzular, avvalgi suhbatlar yoki shaxsiy rejalar haqida gapirma.";
+const SYSTEM = "Sen Best o‘quv markazining AI yordamchisisan. O‘qituvchi topshirig‘ini to‘liq va aniq bajar. Faqat o‘zbek tilida (lotin yozuvida) yoz. Boshqa mavzular, avvalgi suhbatlar yoki shaxsiy rejalar haqida gapirma.";
 
 /** Sends one task to a Base44 agent and returns its answer text. */
 export async function askAgent(n: AgentNo, task: string, timeoutMs = 240_000): Promise<string> {
   const c = agentCfg(n);
   let cid = convCache.get(n);
   if (!cid) {
-    const r = await fetch(`${c.base}/conversations`, { method: "POST", headers: c.headers, body: JSON.stringify({ metadata: { name: "Best Academy" } }), signal: AbortSignal.timeout(20_000) });
+    const r = await fetch(`${c.base}/conversations`, { method: "POST", headers: c.headers, body: JSON.stringify({ metadata: { name: "Best" } }), signal: AbortSignal.timeout(20_000) });
     if (!r.ok) throw new ApiError(502, "ai_unavailable", `AI agent ${n} javob bermadi (${r.status}).`);
     cid = ((await r.json()) as { id: string }).id;
     convCache.set(n, cid);

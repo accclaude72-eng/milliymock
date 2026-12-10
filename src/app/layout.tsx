@@ -8,6 +8,7 @@ import "./globals.css";
 import "./themes.css";
 import "./themes-2.css";
 import "./themes-3.css";
+import "./themes-4.css";
 
 const serif = Newsreader({ variable: "--font-newsreader", subsets: ["latin", "latin-ext"], style: ["normal", "italic"], display: "swap" });
 const sans = IBM_Plex_Sans({ variable: "--font-plex-sans", subsets: ["latin", "latin-ext"], weight: ["400", "500", "600", "700"], display: "swap" });
@@ -26,11 +27,11 @@ const dmSerif = DM_Serif_Display({ variable: "--font-dmserif", subsets: ["latin"
 const FONT_VARS = [serif, sans, mono, sora, jet, playfair, manrope, baloo, nunito, outfit, grotesk, fraunces, dmSerif].map((f) => f.variable).join(" ");
 
 export const metadata: Metadata = {
-  title: { default: "Best Academy — Milliy sertifikat imtihoniga real formatda tayyorlaning", template: "%s · Best Academy" },
+  title: { default: "Best — Milliy sertifikat imtihoniga real formatda tayyorlaning", template: "%s · Best" },
   description:
     "Biologiya, kimyo, matematika va fizika bo‘yicha Milliy sertifikat formatidagi mock-imtihonlar: Y1, Y2, O1 va O2 topshiriqlari, server vaqti, natijalar tahlili va yozma ishlarni ekspert baholashi.",
-  applicationName: "Best Academy",
-  appleWebApp: { capable: true, title: "Best Academy", statusBarStyle: "default" },
+  applicationName: "Best",
+  appleWebApp: { capable: true, title: "Best", statusBarStyle: "default" },
   icons: { apple: "/pwa-icon/apple-180" },
 };
 

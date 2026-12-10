@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
@@ -83,10 +84,11 @@ import kotlinx.coroutines.launch
 data class Brand(val primary: Color, val deep: Color, val glow: Color)
 
 object Brands {
-    val Student = Brand(Color(0xFF7C3AED), Color(0xFF2E1065), Color(0xFFF472B6))
-    val Parent = Brand(Color(0xFFEA580C), Color(0xFF7C2D12), Color(0xFFFBBF24))
-    val Teacher = Brand(Color(0xFF0EA5E9), Color(0xFF0C2A6B), Color(0xFF34D399))
-    val Admin = Brand(Color(0xFF10B981), Color(0xFF0F172A), Color(0xFFA3E635))
+    // New Year palette: Best blue / Santa red / pine green on a winter-night navy, gold & ice glows.
+    val Student = Brand(Color(0xFFC8102E), Color(0xFF0B1D4A), Color(0xFFFFD166))
+    val Parent = Brand(Color(0xFF1F7A4D), Color(0xFF0B2E22), Color(0xFFF4C430))
+    val Teacher = Brand(Color(0xFF2563EB), Color(0xFF0B1D4A), Color(0xFF9AD7FF))
+    val Admin = Brand(Color(0xFFB3122A), Color(0xFF14102E), Color(0xFFE9C46A))
 }
 
 val Good = Color(0xFF1D7A4B)
@@ -99,9 +101,9 @@ fun scoreColor(p: Double) = if (p >= 85) Good else if (p >= 60) Mid else Low
 fun MilliyTheme(brand: Brand, content: @Composable () -> Unit) {
     val dark = isSystemInDarkTheme()
     val scheme: ColorScheme = if (dark) {
-        darkColorScheme(primary = brand.glow, onPrimary = Color(0xFF0A0A0A), secondary = brand.glow, background = Color(0xFF101214), surface = Color(0xFF181B1F), surfaceVariant = Color(0xFF22262B), onSurface = Color(0xFFECEDEF), onSurfaceVariant = Color(0xFFA9AEB5))
+        darkColorScheme(primary = brand.glow, onPrimary = Color(0xFF0A0A0A), secondary = brand.glow, background = Color(0xFF0A1330), surface = Color(0xFF111C40), surfaceVariant = Color(0xFF1B2852), onSurface = Color(0xFFECEDEF), onSurfaceVariant = Color(0xFFA9AEB5))
     } else {
-        lightColorScheme(primary = brand.primary, onPrimary = Color.White, secondary = brand.deep, background = Color(0xFFF6F4EF), surface = Color.White, surfaceVariant = Color(0xFFEDEAE2), onSurface = Color(0xFF16181B), onSurfaceVariant = Color(0xFF5E6168))
+        lightColorScheme(primary = brand.primary, onPrimary = Color.White, secondary = brand.deep, background = Color(0xFFF1F5FC), surface = Color.White, surfaceVariant = Color(0xFFE4EBF7), onSurface = Color(0xFF16181B), onSurfaceVariant = Color(0xFF5E6168))
     }
     CompositionLocalBrand.brand = brand
     val base = androidx.compose.material3.Typography()
@@ -111,7 +113,13 @@ fun MilliyTheme(brand: Brand, content: @Composable () -> Unit) {
         labelLarge = base.labelLarge.copy(letterSpacing = 0.1.sp), labelMedium = base.labelMedium.copy(letterSpacing = 0.2.sp),
         titleMedium = base.titleMedium.copy(letterSpacing = 0.sp),
     )
-    MaterialTheme(colorScheme = scheme, typography = typo, content = content)
+    MaterialTheme(colorScheme = scheme, typography = typo) {
+        Box(Modifier.fillMaxSize()) {
+            content()
+            // Light snowfall over every screen; draws only, never takes touches.
+            Snow(Modifier.fillMaxSize(), if (dark) Color.White.copy(alpha = 0.55f) else Color(0xFF8FB3E8).copy(alpha = 0.45f), count = 26)
+        }
+    }
 }
 
 /** Simple holder so components can reach the current brand without threading it through. */
@@ -134,8 +142,11 @@ fun HeroHeader(eyebrow: String, title: String, subtitle: String? = null, trailin
             .padding(start = 20.dp, end = 12.dp, top = 18.dp, bottom = 26.dp),
     ) {
         Bubbles(Modifier.matchParentSize())
+        Snow(Modifier.matchParentSize(), Color.White.copy(alpha = 0.85f), count = 34)
+        Garland(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(18.dp).offset(y = (-16).dp))
         Row(verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f)) {
+                Text("🎄 YANGI YIL MUBORAK · BEST", color = Color(0xFFFFE08A), fontSize = 10.sp, letterSpacing = 1.4.sp, fontWeight = FontWeight.Bold)
                 Text(eyebrow.uppercase(), color = Color.White.copy(alpha = 0.75f), fontSize = 12.sp, letterSpacing = 1.4.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(6.dp))
                 val big = title.length <= 18
@@ -337,10 +348,12 @@ fun LoginScreen(appName: String, emoji: String, intro: String, loginLabel: Strin
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(bottomStart = 40.dp, bottomEnd = 40.dp)).background(Brush.linearGradient(listOf(b.deep, b.primary, b.glow))).statusBarsPadding().padding(28.dp),
             ) {
                 Bubbles(Modifier.matchParentSize())
+                Snow(Modifier.matchParentSize(), Color.White.copy(alpha = 0.9f), count = 40)
                 Column {
-                    Box(Modifier.size(64.dp).clip(RoundedCornerShape(20.dp)).background(Color.White.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) { Text(emoji, fontSize = 32.sp) }
+                    Box(Modifier.size(72.dp).clip(RoundedCornerShape(22.dp)).background(Color.White), contentAlignment = Alignment.Center) { androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(R.drawable.best_newyear), "Best", Modifier.size(70.dp)) }
                     Spacer(Modifier.height(18.dp))
-                    Text("BEST ACADEMY", color = Color.White.copy(alpha = 0.85f), fontWeight = FontWeight.Black, letterSpacing = 3.sp)
+                    Text("BEST  $emoji", color = Color.White, fontWeight = FontWeight.Black, letterSpacing = 4.sp)
+                    Text("THE BEST OR NOTHING · 🎄 YANGI YIL MUBORAK", color = Color(0xFFFFE08A), fontSize = 10.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.6.sp)
                     Text(appName, color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(8.dp))
                     Text(intro, color = Color.White.copy(alpha = 0.88f), fontSize = 15.sp)
@@ -422,6 +435,46 @@ fun OutlineBox(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
 }
 
 /** Slowly drifting glowing bubbles behind headers. */
+/** Falling snowflakes: each flake has its own speed, size and sway, seeded so they don't jump between frames. */
+@Composable
+fun Snow(modifier: Modifier = Modifier, color: Color = Color.White, count: Int = 30) {
+    val flakes = remember(count) { val r = java.util.Random(7L + count); List(count) { floatArrayOf(r.nextFloat(), r.nextFloat(), 0.6f + r.nextFloat() * 1.4f, 1.2f + r.nextFloat() * 2.6f, r.nextFloat() * 6.28f) } }
+    val t by rememberInfiniteTransition(label = "snow").animateFloat(0f, 1f, infiniteRepeatable(tween(16000, easing = LinearEasing), RepeatMode.Restart), label = "t")
+    Canvas(modifier) {
+        val w = size.width
+        val h = size.height
+        flakes.forEach { f ->
+            val y = ((f[1] + t * f[2]) % 1f) * (h + 20f) - 10f
+            val x = (f[0] * w + 18f * kotlin.math.sin(t * 6.2832f * f[2] + f[4])) % w
+            drawCircle(color, radius = f[3] * density / 2.2f, center = Offset(x, y))
+        }
+    }
+}
+
+/** A string of twinkling Christmas-tree lights. */
+@Composable
+fun Garland(modifier: Modifier = Modifier) {
+    val t by rememberInfiniteTransition(label = "garland").animateFloat(0f, 1f, infiniteRepeatable(tween(1600, easing = LinearEasing), RepeatMode.Restart), label = "t")
+    val bulbs = listOf(Color(0xFFFF4D5E), Color(0xFFFFD166), Color(0xFF4ADE80), Color(0xFF60A5FA), Color(0xFFF472B6))
+    Canvas(modifier) {
+        val step = 26.dp.toPx()
+        val n = (size.width / step).toInt() + 1
+        val mid = size.height * 0.25f
+        val path = androidx.compose.ui.graphics.Path().apply {
+            moveTo(0f, mid)
+            for (i in 0 until n) quadraticTo(i * step + step / 2, mid + size.height * 0.35f, (i + 1) * step, mid)
+        }
+        drawPath(path, Color(0xFF14361F), style = Stroke(1.5f.dp.toPx()))
+        for (i in 0 until n) {
+            val on = ((i + (t * 3).toInt()) % 3) != 0
+            val c = bulbs[i % bulbs.size]
+            val center = Offset(i * step + step / 2, mid + size.height * 0.42f)
+            if (on) drawCircle(c.copy(alpha = 0.35f), radius = 7.dp.toPx(), center = center)
+            drawCircle(if (on) c else c.copy(alpha = 0.45f), radius = 3.5f.dp.toPx(), center = center)
+        }
+    }
+}
+
 @Composable
 fun Bubbles(modifier: Modifier = Modifier) {
     val t by rememberInfiniteTransition(label = "bubbles").animateFloat(0f, 6.2832f, infiniteRepeatable(tween(14000, easing = LinearEasing), RepeatMode.Restart), label = "t")

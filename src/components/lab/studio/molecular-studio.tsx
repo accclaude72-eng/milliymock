@@ -219,7 +219,7 @@ export default function MolecularStudio({ seed, embedded = false }: { seed?: { m
         {!embedded && (
           <>
             <Link href="/lab" className="text-sm font-bold">
-              Best Academy <span className="text-muted">·</span> <span className="text-accent">ATLAS LAB</span>
+              Best <span className="text-muted">·</span> <span className="text-accent">ATLAS LAB</span>
             </Link>
             <span className="chip chip-info">Molecular Studio</span>
           </>

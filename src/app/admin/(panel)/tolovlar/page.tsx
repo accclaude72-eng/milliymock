@@ -102,7 +102,7 @@ export default function PaymentsPage() {
           {/* live card preview */}
           <div className="mt-4 overflow-hidden rounded-xl bg-ink p-5 text-paper shadow-lg">
             <div className="flex items-center justify-between">
-              <span className="font-mono text-[0.65rem] uppercase tracking-[0.2em] opacity-70">Best Academy · to‘lov</span>
+              <span className="font-mono text-[0.65rem] uppercase tracking-[0.2em] opacity-70">Best · to‘lov</span>
               <span className="h-7 w-10 rounded-md bg-gradient-to-br from-yellow-200 to-yellow-500 opacity-90" aria-hidden />
             </div>
             <p className="num mt-6 text-xl tracking-[0.12em]">{form.cardNumber || "0000 0000 0000 0000"}</p>

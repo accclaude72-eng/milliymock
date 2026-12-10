@@ -2,7 +2,7 @@
  * Site-wide design themes. The admin picks one in /admin/dizayn; it is applied as
  * <html data-theme="…"> and styled in src/app/themes.css. "default" is the original paper design.
  */
-export const THEME_IDS = ["default", "aurora", "samarqand", "minimal", "terminal", "konfet", "okean", "brutal", "sahro", "kiber", "bahor", "atlas"] as const;
+export const THEME_IDS = ["default", "aurora", "samarqand", "minimal", "terminal", "konfet", "okean", "brutal", "sahro", "kiber", "bahor", "atlas", "yangiyil"] as const;
 export type ThemeId = (typeof THEME_IDS)[number];
 
 export interface ThemeInfo {
@@ -138,6 +138,16 @@ export const THEMES: ThemeInfo[] = [
     swatch: ["#f5f7f9", "#ffffff", "#0e1a2b", "#08788a", "#2453c9"],
     themeColor: "#f5f7f9",
     fonts: "Space Grotesk · Manrope · JetBrains Mono",
+  },
+  {
+    id: "yangiyil",
+    name: "Yangi yil",
+    tagline: "Qorli tun, archa chiroqlari va Santa",
+    description: "Qishki tungi ko‘k fon, yog‘ayotgan qor, yuqorida miltillovchi archa chiroqlari, Santa qizili va oltin urg‘ular. Logoda Santa qalpoqchasi, bosh sahifada bayram banneri.",
+    dark: true,
+    swatch: ["#0b1d4a", "#14306b", "#f4f8ff", "#e11d2e", "#ffd166"],
+    themeColor: "#0b1d4a",
+    fonts: "Outfit · JetBrains Mono",
   },
 ];
 

@@ -86,8 +86,8 @@ export async function issueCertificate(uid: string, attemptId: string): Promise<
 /** A4 landscape PDF with a QR code pointing to the public verification page. */
 export async function certificatePdf(c: CertificateRow, origin?: string): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
-  doc.setTitle(`Best Academy sertifikat ${c.serial}`);
-  doc.setAuthor("Best Academy");
+  doc.setTitle(`Best sertifikat ${c.serial}`);
+  doc.setAuthor("Best");
   doc.setCreationDate(new Date(c.issued_at));
   const page = doc.addPage([842, 595]);
   const serif = await doc.embedFont(StandardFonts.TimesRoman);
@@ -137,7 +137,7 @@ export async function certificatePdf(c: CertificateRow, origin?: string): Promis
   page.drawText("Haqiqiyligini tekshirish:", { x: W - 70 - 200, y: 78, size: 9, font: sans, color: muted });
   page.drawText(pdfSafe(url.replace(/^https?:\/\//, "")), { x: W - 70 - 200, y: 66, size: 7, font: mono, color: muted, maxWidth: 200 });
 
-  const note = "Bu rasmiy davlat sertifikati emas. Best Academy platformasi bergan mock natija sertifikati; ball xom ball / platforma bahosi sifatida ko'rsatilgan.";
+  const note = "Bu rasmiy davlat sertifikati emas. Best platformasi bergan mock natija sertifikati; ball xom ball / platforma bahosi sifatida ko'rsatilgan.";
   page.drawText(pdfSafe(note), { x: left, y: 52, size: 8.5, font: sans, color: muted, maxWidth: 480, lineHeight: 11 });
   return doc.save();
 }

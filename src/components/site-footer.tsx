@@ -44,7 +44,7 @@ export function SiteFooter() {
       </div>
       <div className="border-t border-paper/15">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-5 font-mono text-xs text-paper/60 sm:px-6">
-          <span>© Best Academy — mustaqil ta’lim loyihasi</span>
+          <span>© Best — mustaqil ta’lim loyihasi</span>
           <span>Vaqt mintaqasi: Asia/Tashkent · UTC+5</span>
         </div>
       </div>

@@ -1,0 +1,290 @@
+/*
+ * BEST — "Yangi yil" (New Year) design: winter-night navy, Santa red, gold, falling snow and
+ * twinkling tree lights. Same contract as themes.css / themes-2.css; built on the Okean structure.
+ */
+html[data-theme="yangiyil"] {
+  color-scheme: dark;
+}
+html[data-theme="yangiyil"] .bg-white {
+  background-color: var(--color-card);
+}
+html[data-theme="yangiyil"] {
+  --color-paper: #0b1d4a;
+  --color-paper-2: #0f2558;
+  --color-card: #14306b;
+  --color-ink: #f4f8ff;
+  --color-ink-2: #d6e2ff;
+  --color-muted: #9fb3e0;
+  --color-hair: #2a4a8f;
+  --color-hair-2: #223f7d;
+  --color-accent: #e11d2e;
+  --color-accent-ink: #ffb3ba;
+  --color-accent-soft: #4a1630;
+  --color-ok: #4ade80;
+  --color-ok-soft: #0f3d2e;
+  --color-warn: #ffc857;
+  --color-warn-soft: #43391b;
+  --color-info: #ffd166;
+  --color-info-soft: #1d3a7a;
+  --font-serif: var(--font-outfit), system-ui, sans-serif;
+  --font-sans: var(--font-outfit), system-ui, sans-serif;
+  --font-mono: var(--font-jet), ui-monospace, monospace;
+  --shadow-hard: 0 18px 40px -18px rgba(225, 29, 46, 0.55);
+  --shadow-hard-sm: 0 6px 18px -8px rgba(225, 29, 46, 0.6);
+  --shadow-hard-accent: 0 0 0 3px rgba(225, 29, 46, 0.4);
+}
+html[data-theme="yangiyil"] body {
+  background:
+    radial-gradient(900px 500px at 20% -10%, rgba(255, 209, 102, 0.35), transparent 65%), radial-gradient(700px 400px at 100% 30%, rgba(225, 29, 46, 0.15), transparent 60%),
+    linear-gradient(180deg, #0b1d4a 0%, #081640 60%, #06102e 100%);
+  background-attachment: fixed;
+}
+html[data-theme="yangiyil"] body::before {
+  /* two drifting wave layers at the bottom of the screen */
+  content: "";
+  position: fixed;
+  inset: auto 0 0 0;
+  height: 140px;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='140' viewBox='0 0 600 140'%3E%3Cpath d='M0 70 Q75 30 150 70 T300 70 T450 70 T600 70 V140 H0Z' fill='%232ee6c5' fill-opacity='.10'/%3E%3C/svg%3E")
+      repeat-x 0 20px / 600px 140px,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='800' height='140' viewBox='0 0 800 140'%3E%3Cpath d='M0 80 Q100 40 200 80 T400 80 T600 80 T800 80 V140 H0Z' fill='%234aa8ff' fill-opacity='.12'/%3E%3C/svg%3E")
+      repeat-x 0 40px / 800px 140px;
+  animation: ny-garland-x 18s linear infinite;
+}
+html[data-theme="yangiyil"] body::after {
+  /* rising bubbles */
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image:
+    radial-gradient(circle, rgba(230, 247, 255, 0.35) 1.5px, transparent 2.5px), radial-gradient(circle, rgba(225, 29, 46, 0.3) 2px, transparent 3px),
+    radial-gradient(circle, rgba(255, 209, 102, 0.3) 1px, transparent 2px);
+  background-size:
+    220px 260px,
+    300px 340px,
+    160px 200px;
+  background-position:
+    20px 0,
+    120px 60px,
+    60px 140px;
+  animation: ny-snow 24s linear infinite;
+  opacity: 0.6;
+}
+@keyframes ny-garland-x {
+  to {
+    background-position:
+      600px 20px,
+      -800px 40px;
+  }
+}
+@keyframes ny-snow {
+  to {
+    background-position:
+      20px -1040px,
+      120px -1300px,
+      60px -660px;
+  }
+}
+html[data-theme="yangiyil"] .display {
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+html[data-theme="yangiyil"] .display em,
+html[data-theme="yangiyil"] .display .text-accent {
+  font-style: normal;
+  background: linear-gradient(90deg, #e11d2e, #ffd166);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+html[data-theme="yangiyil"] .eyebrow {
+  color: #ffb3ba;
+  letter-spacing: 0.2em;
+}
+html[data-theme="yangiyil"] .sheet,
+html[data-theme="yangiyil"] .sheet-hard {
+  background: linear-gradient(180deg, rgba(24, 52, 112, 0.75), rgba(14, 36, 86, 0.75));
+  border: 1px solid rgba(225, 29, 46, 0.22);
+  border-radius: 18px;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+html[data-theme="yangiyil"] .sheet-hard {
+  box-shadow:
+    0 22px 50px -22px rgba(225, 29, 46, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+html[data-theme="yangiyil"] .crop::before,
+html[data-theme="yangiyil"] .crop::after {
+  display: none;
+}
+html[data-theme="yangiyil"] .border-ink {
+  border-color: rgba(225, 29, 46, 0.3);
+}
+html[data-theme="yangiyil"] .border-hair,
+html[data-theme="yangiyil"] .border-hair-2 {
+  border-color: rgba(159, 179, 224, 0.18);
+}
+html[data-theme="yangiyil"] .bg-ink {
+  background: linear-gradient(90deg, #9b1022, #e11d2e 55%, #c2410c);
+  color: #fff;
+}
+html[data-theme="yangiyil"] .bg-ink.text-paper,
+html[data-theme="yangiyil"] .bg-ink .text-paper {
+  color: #fff;
+}
+html[data-theme="yangiyil"] .btn {
+  border-radius: 999px;
+  border: 1px solid rgba(225, 29, 46, 0.35);
+  background: rgba(225, 29, 46, 0.06);
+  color: var(--color-ink);
+  box-shadow: none;
+}
+html[data-theme="yangiyil"] .btn:hover {
+  transform: translateY(-2px);
+  background: rgba(225, 29, 46, 0.14);
+  box-shadow: 0 10px 26px -12px rgba(225, 29, 46, 0.8);
+}
+html[data-theme="yangiyil"] .btn-primary {
+  border: 0;
+  color: #06102e;
+  font-weight: 700;
+  background: linear-gradient(110deg, #e11d2e, #ffd166);
+  box-shadow: 0 10px 26px -10px rgba(225, 29, 46, 0.8);
+}
+html[data-theme="yangiyil"] .btn-primary:hover {
+  background: linear-gradient(110deg, #ff4d5e, #ffdd8a);
+}
+html[data-theme="yangiyil"] .btn-ink {
+  background: #f4f8ff;
+  color: #0b1d4a;
+}
+html[data-theme="yangiyil"] .btn-ghost {
+  border-color: transparent;
+  background: transparent;
+}
+html[data-theme="yangiyil"] .field {
+  border-radius: 14px;
+  border: 1px solid rgba(225, 29, 46, 0.28);
+  background: rgba(6, 16, 46, 0.55);
+}
+html[data-theme="yangiyil"] .field:focus {
+  border-color: #e11d2e;
+}
+html[data-theme="yangiyil"] .chip {
+  border-radius: 999px;
+  border-color: transparent;
+}
+html[data-theme="yangiyil"] .bubble {
+  border-color: #e11d2e;
+  color: #ffb3ba;
+  background: rgba(6, 16, 46, 0.55);
+}
+html[data-theme="yangiyil"] .bubble[aria-checked="true"],
+html[data-theme="yangiyil"] .bubble[data-filled="true"] {
+  background: linear-gradient(135deg, #e11d2e, #ffd166);
+  color: #06102e;
+  border-color: transparent;
+  box-shadow: 0 0 14px rgba(225, 29, 46, 0.7);
+}
+html[data-theme="yangiyil"] .lift:hover {
+  transform: translateY(-6px);
+  box-shadow: 0 24px 50px -20px rgba(225, 29, 46, 0.6);
+}
+html[data-theme="yangiyil"] [class*="rounded-[2px]"],
+html[data-theme="yangiyil"] [class*="rounded-[3px]"] {
+  border-radius: 12px;
+}
+html[data-theme="yangiyil"] .table th {
+  border-bottom: 1px solid rgba(225, 29, 46, 0.3);
+}
+html[data-theme="yangiyil"] ::selection {
+  background: #e11d2e;
+  color: #06102e;
+}
+
+/* ── garland of tree lights along the top (replaces the waves) ── */
+html[data-theme="yangiyil"] body::before {
+  inset: 0 0 auto 0;
+  height: 30px;
+  z-index: 60;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='30' viewBox='0 0 160 30'%3E%3Cpath d='M0 4 Q40 18 80 4 T160 4' fill='none' stroke='%2314361f' stroke-width='1.6'/%3E%3Cg%3E%3Ccircle cx='20' cy='14' r='4' fill='%23ff4d5e'/%3E%3Ccircle cx='60' cy='14' r='4' fill='%23ffd166'/%3E%3Ccircle cx='100' cy='14' r='4' fill='%234ade80'/%3E%3Ccircle cx='140' cy='14' r='4' fill='%2360a5fa'/%3E%3C/g%3E%3C/svg%3E")
+    repeat-x 0 0 / 160px 30px;
+  filter: drop-shadow(0 0 4px rgba(255, 209, 102, 0.8));
+  animation: ny-twinkle 1.6s steps(2) infinite;
+}
+@keyframes ny-twinkle {
+  50% {
+    filter: drop-shadow(0 0 7px rgba(255, 77, 94, 0.95)) brightness(1.35);
+  }
+}
+/* ── falling snow (replaces the bubbles) ── */
+html[data-theme="yangiyil"] body::after {
+  opacity: 0.9;
+  background-image:
+    radial-gradient(circle, rgba(255, 255, 255, 0.95) 1.6px, transparent 2.6px), radial-gradient(circle, rgba(255, 255, 255, 0.7) 2.4px, transparent 3.4px),
+    radial-gradient(circle, rgba(214, 226, 255, 0.75) 1.1px, transparent 2px);
+  animation: ny-snow 26s linear infinite;
+}
+@keyframes ny-snow {
+  from {
+    background-position:
+      20px 0,
+      120px 60px,
+      60px 140px;
+  }
+  to {
+    background-position:
+      80px 1040px,
+      40px 1360px,
+      120px 800px;
+  }
+}
+html[data-theme="yangiyil"] body {
+  background:
+    radial-gradient(900px 520px at 15% -10%, rgba(37, 99, 235, 0.45), transparent 65%), radial-gradient(700px 420px at 100% 20%, rgba(225, 29, 46, 0.18), transparent 60%),
+    linear-gradient(180deg, #0b1d4a 0%, #081640 60%, #06102e 100%);
+  background-attachment: fixed;
+}
+html[data-theme="yangiyil"] .display em,
+html[data-theme="yangiyil"] .display .text-accent {
+  background: linear-gradient(90deg, #ff4d5e, #ffd166);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* ── logo: Santa hat on the Best mark ── */
+.logo-best .logo-hat {
+  display: none;
+}
+html[data-theme="yangiyil"] .logo-best .logo-hat {
+  display: block;
+  position: absolute;
+  width: 72%;
+  left: 22%;
+  top: -42%;
+  transform: rotate(14deg);
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.35));
+}
+
+/* ── New Year-only blocks (banner on the home page) ── */
+.ny-only {
+  display: none !important;
+}
+html[data-theme="yangiyil"] .ny-only {
+  display: block !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-theme="yangiyil"] body::before,
+  html[data-theme="yangiyil"] body::after {
+    animation: none;
+  }
+}

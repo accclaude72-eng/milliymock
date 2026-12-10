@@ -5,15 +5,22 @@ import { useEffect, useRef } from "react";
 import { cx } from "@/lib/format-utils";
 import { CountUp } from "./reveal";
 
-/** Wordmark: the "O" in MOCK is a filled answer bubble. */
+/** Best wordmark: the Best mark + "BEST"; in the New Year theme a Santa hat sits on the mark (themes-4.css). */
 export function Logo({ className, compact = false }: { className?: string; compact?: boolean }) {
   return (
-    <span className={cx("inline-flex items-baseline gap-[0.18em] font-mono font-semibold tracking-[0.08em] text-ink select-none", className)} aria-label="Best Academy">
-      {!compact && <span aria-hidden>MILLIY</span>}
-      <span aria-hidden className="inline-flex items-baseline">
-        M
-        <span className="relative mx-[0.04em] inline-block h-[0.74em] w-[0.74em] translate-y-[0.02em] rounded-full bg-accent ring-[1.5px] ring-ink" />
-        CK
+    <span className={cx("logo-best inline-flex items-center gap-[0.45em] font-sans font-extrabold tracking-[0.14em] text-ink select-none", className)} aria-label="Best">
+      <span aria-hidden className="relative inline-block h-[1.35em] w-[1.35em] shrink-0">
+        {/* eslint-disable-next-line @next/next/no-img-element -- tiny static logo, no optimisation needed */}
+        <img src="/brand/best-logo.png" alt="" width={36} height={36} className="h-full w-full" />
+        <svg className="logo-hat" viewBox="0 0 24 20" aria-hidden>
+          <path d="M4 15 C5 8 10 3 18 3 C16 6 15 10 15 15 Z" fill="#e11d2e" />
+          <rect x="2" y="13.5" width="15" height="4.5" rx="2.2" fill="#fff" />
+          <circle cx="18.5" cy="3.5" r="2.6" fill="#fff" />
+        </svg>
+      </span>
+      <span aria-hidden className="inline-flex flex-col leading-none">
+        <span>BEST</span>
+        {!compact && <span className="logo-tag mt-[0.3em] text-[0.42em] font-semibold tracking-[0.22em] opacity-70">THE BEST OR NOTHING</span>}
       </span>
     </span>
   );

@@ -14,7 +14,7 @@ export const GET = route<{ params: Promise<{ id: string }> }>(async (req, { para
   return new Response(Buffer.from(pdf), {
     headers: {
       "Content-Type": "application/pdf",
-      "Content-Disposition": `attachment; filename="milliy-mock-${c.serial}.pdf"`,
+      "Content-Disposition": `attachment; filename="best-${c.serial}.pdf"`,
       "Cache-Control": "private, no-store",
     },
   });

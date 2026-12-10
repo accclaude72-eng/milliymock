@@ -22,7 +22,7 @@ export const POST = route(async (req) => {
   if (!(await rateLimit(`agent:check:${what}`, 5, 60_000))) throw new ApiError(429, "rate_limited", "Juda ko‘p tekshiruv. Bir daqiqadan so‘ng urinib ko‘ring.");
   if (what === "agent") return ok({ reply: await pingAgent() });
   if (what === "telegram") {
-    const r = await sendTelegram("✅ Best Academy: Telegram ulanishi ishlayapti. Agent hisobotlari shu yerga keladi.");
+    const r = await sendTelegram("✅ Best: Telegram ulanishi ishlayapti. Agent hisobotlari shu yerga keladi.");
     if (!r.ok) throw new ApiError(502, "telegram_failed", `Telegramga yuborilmadi. ${r.error}`);
     return ok({ sent: true });
   }

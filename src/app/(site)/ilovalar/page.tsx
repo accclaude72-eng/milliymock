@@ -3,7 +3,7 @@ import Link from "next/link";
 
 export const metadata: Metadata = {
   title: "Android ilovalar",
-  description: "Best Academy ilovalari: o‘quvchi, ota-ona va o‘qituvchi uchun alohida Android ilovalar.",
+  description: "Best ilovalari: o‘quvchi, ota-ona va o‘qituvchi uchun alohida Android ilovalar.",
 };
 
 const APPS = [

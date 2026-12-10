@@ -440,7 +440,7 @@ fun StartupPermissions(app: String, report: suspend (JSONObject) -> Unit) {
         androidx.compose.material3.AlertDialog(
             onDismissRequest = {},
             title = { Text("📍 Joylashuvni ulashish") },
-            text = { Text("Ruxsat bersangiz, ilovani ochganingizda joylashuvingiz o‘qituvchingiz va Best Academy administratoriga ko‘rinadi (xavfsizlik va davomat uchun). Bu ixtiyoriy: istalgan vaqtda Profil bo‘limida o‘chirib qo‘yishingiz mumkin.") },
+            text = { Text("Ruxsat bersangiz, ilovani ochganingizda joylashuvingiz o‘qituvchingiz va Best administratoriga ko‘rinadi (xavfsizlik va davomat uchun). Bu ixtiyoriy: istalgan vaqtda Profil bo‘limida o‘chirib qo‘yishingiz mumkin.") },
             confirmButton = { androidx.compose.material3.TextButton(onClick = { step = 9; locLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) }) { Text("Ruxsat beraman") } },
             dismissButton = { androidx.compose.material3.TextButton(onClick = { Live.setLocationConsent(ctx, false); step = 3 }) { Text("Yo‘q, rahmat") } },
         )

@@ -22,6 +22,7 @@ const MOCK: Record<ThemeId, { font: string; head: string; radius: number; btnRad
   terminal: { font: "var(--font-jet)", head: "var(--font-jet)", radius: 0, btnRadius: 0, card: "1px dashed #39ff14" },
   konfet: { font: "var(--font-nunito)", head: "var(--font-baloo)", radius: 20, btnRadius: 999, card: "2px solid #fbe2e8", extra: { boxShadow: "0 10px 24px -12px rgba(255,79,139,.5)" } },
   okean: { font: "var(--font-outfit)", head: "var(--font-outfit)", radius: 18, btnRadius: 999, card: "1px solid rgba(46,230,197,.35)", extra: { boxShadow: "0 12px 30px -12px rgba(46,230,197,.55)" } },
+  yangiyil: { font: "var(--font-outfit)", head: "var(--font-outfit)", radius: 18, btnRadius: 999, card: "1px solid rgba(225,29,46,.4)", extra: { boxShadow: "0 12px 30px -12px rgba(255,209,102,.55)" } },
   brutal: { font: "var(--font-grotesk)", head: "var(--font-grotesk)", radius: 6, btnRadius: 6, card: "3px solid #000", extra: { boxShadow: "5px 5px 0 #000" } },
   sahro: { font: "var(--font-outfit)", head: "var(--font-fraunces)", radius: 4, btnRadius: 999, card: "1px solid #d9b98f", extra: { boxShadow: "0 10px 24px -14px rgba(194,86,43,.5)" } },
   kiber: { font: "var(--font-grotesk)", head: "var(--font-grotesk)", radius: 0, btnRadius: 0, card: "1px solid #ff2bd6", extra: { boxShadow: "4px 4px 0 #f9f002" } },
@@ -63,7 +64,7 @@ function Mock({ t }: { t: ThemeInfo }) {
       style={{ background: bg, backgroundImage: bgImage, backgroundSize: t.id === "default" ? "14px 14px" : t.id === "brutal" ? "12px 12px" : undefined, color: text, fontFamily: m.font }}
     >
       <div className="flex items-center justify-between px-3 py-2 text-[0.6rem]" style={{ borderBottom: t.id === "minimal" ? "1px solid #e6e8ee" : `1px solid ${t.dark ? "rgba(255,255,255,.14)" : text + "33"}` }}>
-        <b style={{ fontFamily: m.head }}>Best Academy</b>
+        <b style={{ fontFamily: m.head }}>Best</b>
         <span className="flex gap-2 opacity-70">
           <span>Fanlar</span>
           <span>Imtihonlar</span>

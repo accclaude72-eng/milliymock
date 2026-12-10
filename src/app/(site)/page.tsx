@@ -7,6 +7,7 @@ import { Reveal } from "@/components/reveal";
 import { SectionHead } from "@/components/ui";
 import { LabsSection, ScienceHero, StudioSection, ToolsSection } from "@/components/landing/science";
 import { DEFAULT_GRADE_BOUNDARIES } from "@/lib/formats";
+import { NewYearBanner } from "@/components/landing/new-year-banner";
 
 const STEPS = [
   ["Ro‘yxatdan o‘ting", "Email orqali hisob oching. Tizim sizga noyob Candidate ID beradi — u har bir javoblar varaqasida ko‘rinadi."],
@@ -19,7 +20,7 @@ const STEPS = [
 const FAQ: [string, React.ReactNode][] = [
   [
     "Platforma rasmiy sertifikat beradimi?",
-    "Yo‘q. Best Academy — mustaqil tayyorgarlik platformasi. U davlat sertifikatini bermaydi va Bilim va malakalarni baholash agentligi nomidan ish yuritmaydi. Rasmiy imtihonga ro‘yxatdan o‘tish faqat agentlikning rasmiy kanallari orqali amalga oshiriladi.",
+    "Yo‘q. Best — mustaqil tayyorgarlik platformasi. U davlat sertifikatini bermaydi va Bilim va malakalarni baholash agentligi nomidan ish yuritmaydi. Rasmiy imtihonga ro‘yxatdan o‘tish faqat agentlikning rasmiy kanallari orqali amalga oshiriladi.",
   ],
   [
     "Nega natijam “Rasch balli” yoki “A+ daraja” sifatida ko‘rsatilmaydi?",
@@ -43,6 +44,7 @@ const FAQ: [string, React.ReactNode][] = [
 export default function Home() {
   return (
     <>
+      <NewYearBanner />
       <ScienceHero />
 
       {/* ------------------------------------------------------------ RIBBON */}
