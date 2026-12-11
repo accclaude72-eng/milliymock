@@ -147,8 +147,11 @@ html[data-theme="atlas"] [class*="rounded-[3px]"] {
 html[data-theme="atlas"] .table th {
   border-bottom: 1px solid var(--color-hair);
 }
+/* Fainter grid only — never fade the content inside .graph-paper. */
 html[data-theme="atlas"] .graph-paper {
-  opacity: 0.35;
+  background-image:
+    linear-gradient(rgba(20, 20, 18, 0.02) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(20, 20, 18, 0.02) 1px, transparent 1px);
 }
 html[data-theme="atlas"] ::selection {
   background: var(--color-accent);

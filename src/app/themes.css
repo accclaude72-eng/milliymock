@@ -430,9 +430,12 @@ html[data-theme="minimal"] .sheet-hard {
   box-shadow: none;
 }
 html[data-theme="minimal"] .crop::before,
-html[data-theme="minimal"] .crop::after,
-html[data-theme="minimal"] .graph-paper {
+html[data-theme="minimal"] .crop::after {
   display: none;
+}
+/* Only the grid pattern goes: .graph-paper wraps real content (e.g. the admin sign-in form). */
+html[data-theme="minimal"] .graph-paper {
+  background-image: none;
 }
 html[data-theme="minimal"] .border-ink {
   border-color: #e6e8ee;
