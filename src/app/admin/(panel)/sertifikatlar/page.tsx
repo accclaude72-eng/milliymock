@@ -134,7 +134,7 @@ export default function CertificatesAdmin() {
             {step(
               !!bot.webhook?.url,
               <>
-                Pastdagi “Webhookni o‘rnatish” tugmasini <b>joylangan saytda</b> (milliymock.vercel.app/admin) bosing.
+                Pastdagi “Webhookni o‘rnatish” tugmasini <b>joylangan saytda</b> (bestacademyweb.vercel.app/admin) bosing.
               </>,
             )}
           </ol>

@@ -5,7 +5,7 @@ plugins {
 }
 
 // Server the apps talk to. Override for local testing: ./gradlew assembleRelease -Pmm.base=http://10.0.2.2:3005
-val base = (project.findProperty("mm.base") as String?) ?: "https://milliymock.vercel.app"
+val base = (project.findProperty("mm.base") as String?) ?: "https://bestacademyweb.vercel.app"
 
 android {
     namespace = "uz.milliymock.core"

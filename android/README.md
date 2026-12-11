@@ -1,7 +1,7 @@
 # Milliy Mock — Android ilovalar
 
 Uchta alohida, to‘liq native (Kotlin + Jetpack Compose) ilova. Hammasi saytning API’si orqali
-(`https://milliymock.vercel.app/api/school/...`) jonli Supabase bazasiga ulanadi. Ilovalarda hech qanday
+(`https://bestacademyweb.vercel.app/api/school/...`) jonli Supabase bazasiga ulanadi. Ilovalarda hech qanday
 kalit yoki maxfiy ma’lumot yo‘q — kirish server orqali bo‘ladi.
 
 | Modul     | Ilova          | Paket                  | Kirish                                   |

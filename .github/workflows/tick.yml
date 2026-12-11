@@ -15,4 +15,4 @@ jobs:
         env:
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
         run: |
-          curl -fsS --max-time 300 -H "Authorization: Bearer $CRON_SECRET" https://milliymock.vercel.app/api/cron/tick
+          curl -fsS --max-time 300 -H "Authorization: Bearer $CRON_SECRET" https://bestacademyweb.vercel.app/api/cron/tick
