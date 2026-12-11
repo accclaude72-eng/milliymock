@@ -446,7 +446,7 @@ export default function MoleculeSearch({ onOpenBuilder }: { onOpenBuilder: (m: S
               </div>
             </div>
 
-            <div ref={viewport} className={cx("relative h-[62vh] min-h-[380px] lg:h-[74vh]", dark ? "bg-[#0a1018]" : "bg-[#f1f4f7]")}>
+            <div ref={viewport} className={cx("lab-vp relative h-[62svh] min-h-[340px] lg:h-[74vh]", dark ? "bg-[#0a1018]" : "bg-[#f1f4f7]")}>
               {engine === "atlas" && <MoleculeViewer structure={s} mode={mode} colorBy={colorBy} labels={labels} q={q} dark={dark} pick={pick} onPick={setPick} frameSignal={frame} spin={spin} />}
               {engine === "3dmol" && <Mol3dView raw={loaded.raw} format={loaded.type === "macro" ? "pdb" : "sdf"} style={m3options.includes(m3) ? m3 : m3options[0]} dark={dark} onAtom={loaded.type === "compound" ? on3dmolAtom : undefined} onReady={onReady3} />}
               {engine === "2d" && loaded.type === "compound" && loaded.flat && (

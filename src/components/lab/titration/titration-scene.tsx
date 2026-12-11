@@ -3,7 +3,8 @@
 /* 3D titration rig: 50 mL burette with PTFE stopcock, 250 mL Erlenmeyer flask on a magnetic stirrer, pH meter. */
 
 import { useMemo, useRef } from "react";
-import { Canvas, useFrame } from "@react-three/fiber";
+import { useFrame } from "@react-three/fiber";
+import { LabCanvas } from "../lab-canvas";
 import { ContactShadows, OrbitControls, RoundedBox } from "@react-three/drei";
 import * as THREE from "three";
 import { prettyFormula } from "@/lib/lab/formula";
@@ -35,13 +36,13 @@ const FLASK_X = 0;
 
 export default function TitrationScene(props: Props) {
   return (
-    <Canvas flat={props.q.effects > 0} shadows={props.q.shadows} dpr={props.q.dpr} gl={{ antialias: props.q.antialias, preserveDrawingBuffer: true }} camera={{ position: [0.26, 0.3, 0.5], fov: 38, near: 0.01, far: 20 }}>
+    <LabCanvas q={props.q} flat={props.q.effects > 0} shadows={props.q.shadows} gl={{ antialias: props.q.antialias, preserveDrawingBuffer: true }} camera={{ position: [0.26, 0.3, 0.5], fov: 38, near: 0.01, far: 20 }}>
       <color attach="background" args={["#e6ebef"]} />
       <LabEnvironment preset="chem" q={props.q} shadows shadowExtent={0.8} />
       <OrbitControls makeDefault target={[0, 0.2, 0]} enableDamping minDistance={0.2} maxDistance={2} maxPolarAngle={1.5} />
       <Rig {...props} />
       <LabEffects q={props.q} aoRadius={0.04} />
-    </Canvas>
+    </LabCanvas>
   );
 }
 

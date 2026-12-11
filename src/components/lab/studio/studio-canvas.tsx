@@ -7,7 +7,8 @@
  */
 
 import { useEffect, useMemo, useRef } from "react";
-import { Canvas, useThree, type ThreeEvent } from "@react-three/fiber";
+import { useThree, type ThreeEvent } from "@react-three/fiber";
+import { LabCanvas } from "../lab-canvas";
 import { OrbitControls } from "@react-three/drei";
 import * as THREE from "three";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
@@ -37,12 +38,12 @@ export interface StudioCanvasProps {
 
 export default function StudioCanvas(props: StudioCanvasProps) {
   return (
-    <Canvas flat={props.q.effects > 0} dpr={props.q.dpr} gl={{ antialias: props.q.antialias, preserveDrawingBuffer: true }} camera={{ position: [0, 0, 9], fov: 40 }}>
+    <LabCanvas q={props.q} flat={props.q.effects > 0} gl={{ antialias: props.q.antialias, preserveDrawingBuffer: true }} camera={{ position: [0, 0, 9], fov: 40 }}>
       <color attach="background" args={[props.dark ? "#0b1220" : "#eef1f5"]} />
       <LabEnvironment preset="studio" q={props.q} />
       <Scene {...props} />
       <LabEffects q={props.q} aoRadius={0.6} dark={props.dark} />
-    </Canvas>
+    </LabCanvas>
   );
 }
 

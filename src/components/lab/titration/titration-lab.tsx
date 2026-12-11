@@ -99,8 +99,11 @@ export default function TitrationLab() {
   return (
     <div className="lab-root text-ink">
       <div className="flex flex-wrap items-center gap-2 border-b border-hair bg-card px-3 py-2">
-        <Link href="/lab" className="text-sm font-bold">
-          Best <span className="text-muted">·</span> <span className="text-accent">ATLAS LAB</span>
+        <Link href="/lab" className="inline-flex min-h-10 min-w-10 items-center text-sm font-bold sm:min-w-0" aria-label="Laboratoriyalar ro‘yxati">
+          <span className="sm:hidden" aria-hidden>←</span>
+          <span className="hidden sm:inline">
+            Best <span className="text-muted">·</span> <span className="text-accent">ATLAS LAB</span>
+          </span>
         </Link>
         <span className="chip chip-info">Titrlash laboratoriyasi</span>
         <select className="field ml-auto !w-auto !py-1 text-xs" value={quality} onChange={(e) => setQuality(e.target.value as Quality)} aria-label="Grafika sifati">
@@ -150,7 +153,7 @@ export default function TitrationLab() {
         </aside>
 
         <div className="order-1 min-w-0 lg:order-2">
-          <div className="relative h-[52vh] min-h-[340px] bg-paper-2">
+          <div className="lab-vp relative h-[52svh] min-h-[340px] bg-paper-2">
             {device?.webgl === false ? (
               <p className="grid h-full place-items-center text-sm">WebGL yo‘q — grafik va jadval ishlayveradi.</p>
             ) : (

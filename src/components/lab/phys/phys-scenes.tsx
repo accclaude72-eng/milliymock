@@ -6,8 +6,9 @@
  * Units: metres (mechanics); optics bench uses 1 unit = 1 cm × 0.01.
  */
 
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { useFrame, useThree } from "@react-three/fiber";
+import { LabCanvas, useInterruptFlight } from "../lab-canvas";
 import { ContactShadows, OrbitControls, Sky } from "@react-three/drei";
 import * as THREE from "three";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
@@ -21,6 +22,9 @@ import { PHYS_EQUIPMENT, PHYS_EQUIPMENT_BY_ID } from "@/lib/lab/phys/equipment";
 import PhysRoom from "./phys-room";
 import { useCanvasTexture } from "../room-kit";
 import type { LabClock, QualityPreset } from "../lab-runtime";
+
+/** Rapier (WebAssembly physics engine) — its own chunk, fetched only for the engine experiments. */
+const RapierScene = lazy(() => import("./rapier-scenes"));
 
 export interface PhysSceneProps {
   scene: string;
@@ -44,6 +48,8 @@ const CAM: Record<string, { pos: [number, number, number]; target: [number, numb
   lens: { pos: [0, 0.2, 0.62], target: [0, 0.1, 0] },
   gas: { pos: [0.4, 0.5, 0.9], target: [0, 0.3, 0] },
   waves: { pos: [0.4, 0.5, 1.6], target: [0.5, 0.3, 0] },
+  rolling: { pos: [0.2, 1.05, 2.7], target: [0, 0.2, 0] },
+  bounce: { pos: [0.2, 0.75, 1.9], target: [0, 0.5, 0] },
 };
 
 /** walls at x = ±3.4, back wall z = −1.1, ceiling 2.0, floor −0.9 */
@@ -58,10 +64,9 @@ export default function PhysScene(props: PhysSceneProps) {
   const info = selected ? PHYS_EQUIPMENT_BY_ID[selected] : null;
   return (
     <div className="relative h-full w-full">
-      <Canvas
+      <LabCanvas q={props.q}
         flat={props.q.effects > 0}
         shadows={props.q.shadows}
-        dpr={props.q.dpr}
         gl={{ antialias: props.q.antialias, preserveDrawingBuffer: true }}
         camera={{ position: cam.pos, fov: 40, near: 0.01, far: 400 }}
         onPointerMissed={() => setSelected(null)}
@@ -85,9 +90,9 @@ export default function PhysScene(props: PhysSceneProps) {
           <LabEffects q={props.q} aoRadius={props.scene === "projectile" ? 1 : 0.06} dark={props.dark} />
         <AutoQuality q={props.q} />
         </LabSceneContext.Provider>
-      </Canvas>
+      </LabCanvas>
       {info && (
-        <div className="absolute bottom-2 left-2 right-2 max-h-[42%] overflow-auto rounded-xl border border-hair bg-card/95 p-2.5 text-xs leading-snug shadow-lg backdrop-blur-sm sm:right-auto sm:max-w-[300px]">
+        <div className="absolute bottom-2 left-2 right-16 z-[6] max-h-[42%] overflow-auto rounded-xl border border-hair bg-card/95 p-2.5 text-xs leading-snug shadow-lg backdrop-blur-sm sm:right-auto sm:max-w-[300px]">
           <div className="flex items-start justify-between gap-2">
             <div>
               <p className="font-semibold">{info.uz}</p>
@@ -115,7 +120,7 @@ export default function PhysScene(props: PhysSceneProps) {
       )}
       {indoor && (
         <select
-          className="field absolute right-2 top-2 !w-auto !py-1 text-xs"
+          className="field absolute right-2 top-2 z-[6] !w-auto max-w-[60%] !py-1 text-xs"
           value={selected ?? ""}
           onChange={(e) => (e.target.value ? setSelected(e.target.value) : (setSelected(null), setHome((n) => n + 1)))}
           aria-label="Xona asboblari"
@@ -128,7 +133,7 @@ export default function PhysScene(props: PhysSceneProps) {
           ))}
         </select>
       )}
-      {indoor && !info && <p className="pointer-events-none absolute bottom-2 left-3 text-[11px] text-muted">Xonadagi asboblarni bosing yoki yuqoridagi ro‘yxatdan tanlang — kamera yaqinlashadi va ma’lumot chiqadi.</p>}
+      {indoor && !info && <p className="pointer-events-none absolute bottom-2 left-3 right-16 text-[11px] text-muted">Xonadagi asboblarni bosing yoki yuqoridagi ro‘yxatdan tanlang — kamera yaqinlashadi va ma’lumot chiqadi.</p>}
     </div>
   );
 }
@@ -138,17 +143,27 @@ function Controls({ scene, selected, home, indoor }: { scene: string; selected: 
   const camera = useThree((s) => s.camera);
   const sceneObj = useThree((s) => s.scene);
   const goal = useRef<{ pos: THREE.Vector3; target: THREE.Vector3 } | null>(null);
-  useEffect(() => {
+  useInterruptFlight(ref, goal);
+  // portrait phones see less horizontally: back the camera off along its view line
+  const aspect = useThree((s) => s.size.width / Math.max(1, s.size.height));
+  const view = (scene: string) => {
     const c = CAM[scene] ?? CAM.pendulum;
-    camera.position.set(...c.pos);
-    ref.current?.target.set(...c.target);
+    const k = Math.min(2.2, Math.max(1, 1.25 / aspect));
+    const target = new THREE.Vector3(...c.target);
+    return { pos: new THREE.Vector3(...c.pos).sub(target).multiplyScalar(k).add(target), target };
+  };
+  useEffect(() => {
+    const v = view(scene);
+    camera.position.copy(v.pos);
+    ref.current?.target.copy(v.target);
     ref.current?.update();
+    // re-frame when the experiment changes, not on every resize (keeps the user's own view)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scene, camera]);
   // back to the experiment's own view
   useEffect(() => {
     if (!home) return;
-    const c = CAM[scene] ?? CAM.pendulum;
-    goal.current = { pos: new THREE.Vector3(...c.pos), target: new THREE.Vector3(...c.target) };
+    goal.current = view(scene);
     // only when the user asks to go back
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [home]);
@@ -196,6 +211,16 @@ function Scene(props: PhysSceneProps) {
       return <Gas {...props} />;
     case "waves":
       return <Waves {...props} />;
+    case "rolling":
+    case "bounce":
+      return (
+        <group>
+          <Table />
+          <Suspense fallback={<TextSprite text="Fizika dvigateli yuklanmoqda…" position={[0, 0.3, 0]} height={0.05} />}>
+            <RapierScene {...props} />
+          </Suspense>
+        </group>
+      );
     default:
       return null;
   }

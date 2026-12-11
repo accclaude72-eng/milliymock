@@ -9,6 +9,7 @@ import { PHYS_BY_ID, PHYS_EXPERIMENTS } from "@/lib/lab/phys/models";
 import { cx } from "@/lib/format-utils";
 import { detectDevice, QUALITY, type DeviceInfo, type Quality } from "../lab-runtime";
 import type { SavedExperiment, VizArgs } from "../bio/experiment-view";
+import { ExperimentPicker } from "../experiment-picker";
 import "../lab.css";
 
 const Loading = () => <div className="grid h-full place-items-center text-sm text-muted">3D sahna yuklanmoqda…</div>;
@@ -21,6 +22,7 @@ const GROUPS: [string, string[]][] = [
   ["Elektr", ["circuit", "rc"]],
   ["Optika", ["refraction", "lens"]],
   ["Termodinamika", ["gas"]],
+  ["Fizika dvigateli (Rapier)", ["rolling", "bounce"]],
 ];
 const HISTORY_KEY = "mm-phys-history";
 const SETTINGS_KEY = "mm-lab-settings";
@@ -77,10 +79,13 @@ export default function PhysLab() {
   return (
     <div ref={root} className={cx("lab-root text-ink", dark && "lab-dark")}>
       <div className="flex flex-wrap items-center gap-2 border-b border-hair bg-card px-3 py-2">
-        <Link href="/lab" className="text-sm font-bold">
-          Best <span className="text-muted">·</span> <span className="text-accent">Virtual laboratoriya</span>
+        <Link href="/lab" className="inline-flex min-h-10 min-w-10 items-center text-sm font-bold sm:min-w-0" aria-label="Laboratoriyalar ro‘yxati">
+          <span className="sm:hidden" aria-hidden>←</span>
+          <span className="hidden sm:inline">
+            Best <span className="text-muted">·</span> <span className="text-accent">Virtual laboratoriya</span>
+          </span>
         </Link>
-        <span className="chip chip-info">Fizika laboratoriyasi</span>
+        <span className="chip chip-info">Fizika<span className="hidden sm:inline"> laboratoriyasi</span></span>
         <div className="relative ml-auto">
           <button className="btn btn-ghost btn-sm" onClick={() => setSettings((o) => !o)} aria-expanded={settings} title="Sozlamalar">
             ⚙
@@ -103,8 +108,24 @@ export default function PhysLab() {
           )}
         </div>
       </div>
+      <ExperimentPicker
+        groups={GROUPS.map(([g, ids]) => ({ label: g, items: ids.map((id) => ({ id, label: `${PHYS_BY_ID[id].icon} ${PHYS_BY_ID[id].title}` })) }))}
+        value={expId}
+        onPick={(id) => {
+          setExpId(id);
+          setLoaded(null);
+        }}
+        saved={history}
+        savedAt={loaded?.at ?? null}
+        onPickSaved={(at) => {
+          const h = history.find((x) => x.at === at);
+          if (!h) return;
+          setExpId(h.expId);
+          setLoaded(h);
+        }}
+      />
       <div className="grid lg:grid-cols-[230px_minmax(0,1fr)]">
-        <aside className="border-hair bg-card p-2 lg:border-r">
+        <aside className="hidden border-hair bg-card p-2 lg:block lg:border-r">
           {GROUPS.map(([g, ids]) => (
             <div key={g} className="mb-2">
               <p className="label px-2">{g}</p>

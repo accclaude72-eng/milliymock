@@ -19,8 +19,11 @@ export default function StudioShell() {
   return (
     <div className="lab-root text-ink">
       <div className="flex flex-wrap items-center gap-3 border-b border-hair bg-card px-3 py-2">
-        <Link href="/lab" className="text-sm font-bold">
-          Best <span className="text-muted">·</span> <span className="text-accent">ATLAS LAB</span>
+        <Link href="/lab" className="inline-flex min-h-10 min-w-10 items-center text-sm font-bold sm:min-w-0" aria-label="Laboratoriyalar ro‘yxati">
+          <span className="sm:hidden" aria-hidden>←</span>
+          <span className="hidden sm:inline">
+            Best <span className="text-muted">·</span> <span className="text-accent">ATLAS LAB</span>
+          </span>
         </Link>
         <span className="text-sm font-semibold">Molecular Studio</span>
         <nav className="flex overflow-hidden rounded-lg border border-hair text-sm" aria-label="Studio bo‘limlari">

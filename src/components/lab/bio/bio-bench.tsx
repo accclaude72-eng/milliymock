@@ -5,7 +5,8 @@ import { AutoQuality } from "../auto-quality";
 /* 3D biology workbench: microscope, slides, Petri dishes, specimens and models (procedural). */
 
 import { useEffect, useMemo, useRef } from "react";
-import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import { useFrame, useThree } from "@react-three/fiber";
+import { LabCanvas, useInterruptFlight } from "../lab-canvas";
 import { ContactShadows, OrbitControls } from "@react-three/drei";
 import * as THREE from "three";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
@@ -32,13 +33,13 @@ export interface BioBenchProps {
 export default function BioBench(props: BioBenchProps) {
   const ctx: SceneCtx = { q: props.q, selected: props.selected, select: props.select, offsets: {}, reduced: false };
   return (
-    <Canvas flat={props.q.effects > 0} shadows={props.q.shadows} dpr={props.q.dpr} gl={{ antialias: props.q.antialias, preserveDrawingBuffer: true }} camera={{ position: [0, 0.42, 0.75], fov: 40, near: 0.01, far: 20 }} onPointerMissed={() => props.select(null)}>
+    <LabCanvas q={props.q} flat={props.q.effects > 0} shadows={props.q.shadows} gl={{ antialias: props.q.antialias, preserveDrawingBuffer: true }} camera={{ position: [0, 0.42, 0.75], fov: 40, near: 0.01, far: 20 }} onPointerMissed={() => props.select(null)}>
       <LabSceneContext.Provider value={ctx}>
         <Scene {...props} />
       </LabSceneContext.Provider>
       <LabEffects q={props.q} aoRadius={0.05} />
         <AutoQuality q={props.q} />
-    </Canvas>
+    </LabCanvas>
   );
 }
 
@@ -58,6 +59,7 @@ function Scene({ q, resetSignal, selected, view, viewNonce }: BioBenchProps) {
   }, [resetSignal]);
   // camera presets and discovery-mode framing, animated in useFrame
   const goal = useRef<{ pos: THREE.Vector3; target: THREE.Vector3 } | null>(null);
+  useInterruptFlight(controls, goal);
   useEffect(() => {
     if (!view) return;
     const v = BIO_VIEWS[view];

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buoyancy, collision, dcCircuit, fresnel, gasProcess, incline, pendulum, PHYS_EXPERIMENTS, projectile, rcCircuit, springMass, standingWave, thinLens } from "@/lib/lab/phys/models";
+import { bounceSeries, buoyancy, collision, rollingRace, dcCircuit, fresnel, gasProcess, incline, pendulum, PHYS_EXPERIMENTS, projectile, rcCircuit, springMass, standingWave, thinLens } from "@/lib/lab/phys/models";
 import { defaults } from "@/lib/lab/bio/experiments";
 import { anticodon, codonTable, codonToAa, HELIX_FORMS, helixGeometry, NA_TYPES, transcribe, translate } from "@/lib/lab/bio/nucleic";
 import { analyzeEquation } from "@/lib/lab/analyze";
@@ -63,8 +63,41 @@ describe("physics models", () => {
     const w = standingWave(1, 100, 1, 1);
     expect(w.f).toBeCloseTo(Math.sqrt(100 / 0.001) / 2, 6);
   });
+  it("rolling race: a = g·sinα/(1+k) while friction allows rolling; sphere beats cylinder beats ring", () => {
+    const r = rollingRace(20, 0.5, 9.81);
+    const by = Object.fromEntries(r.map((x) => [x.id, x]));
+    const s = Math.sin((20 * Math.PI) / 180);
+    expect(by.sphere.acc).toBeCloseTo((9.81 * s) / 1.4, 9);
+    expect(by.cylinder.acc).toBeCloseTo((9.81 * s) / 1.5, 9);
+    expect(by.ring.acc).toBeCloseTo((9.81 * s) / 2, 9);
+    expect(by.sphere.t).toBeLessThan(by.cylinder.t);
+    expect(by.cylinder.t).toBeLessThan(by.ring.t);
+    // energy: v² = 2gh/(1+k) at the bottom
+    const h = 1.4 * s;
+    expect(by.ring.v ** 2).toBeCloseTo((2 * 9.81 * h) / 2, 6);
+    // box stays when tanα ≤ μ, slides otherwise
+    expect(by.box.acc).toBe(0);
+    expect(rollingRace(40, 0.3, 9.81).find((x) => x.id === "box")!.acc).toBeGreaterThan(0);
+  });
+  it("rolling race: too little friction → the ring slips (needs μ ≥ k/(1+k)·tanα)", () => {
+    const r = rollingRace(40, 0.2, 9.81);
+    const ring = r.find((x) => x.id === "ring")!;
+    expect(ring.muNeeded).toBeCloseTo(0.5 * Math.tan((40 * Math.PI) / 180), 9);
+    expect(ring.rolls).toBe(false);
+    expect(ring.acc).toBeCloseTo(9.81 * (Math.sin((40 * Math.PI) / 180) - 0.2 * Math.cos((40 * Math.PI) / 180)), 9);
+  });
+  it("bouncing: peaks fall as h0·e^(2n) and the ball stops at t1(1+e)/(1−e)", () => {
+    const b = bounceSeries(1, 0.6, 9.81, 5);
+    expect(b.t1).toBeCloseTo(Math.sqrt(2 / 9.81), 9);
+    expect(b.peaks[0]).toBeCloseTo(0.36, 9);
+    expect(b.tRest).toBeCloseTo(b.t1 * 4, 9);
+    // the sampled curve reaches the first rebound peak and never goes below the floor
+    const after = b.pts.filter(([t]) => t > b.t1 && t < b.impacts[1]);
+    expect(Math.max(...after.map(([, y]) => y))).toBeCloseTo(0.36, 2);
+    expect(Math.min(...b.pts.map(([, y]) => y))).toBeGreaterThanOrEqual(0);
+  });
   it("every physics experiment runs with defaults", () => {
-    expect(PHYS_EXPERIMENTS).toHaveLength(12);
+    expect(PHYS_EXPERIMENTS).toHaveLength(14);
     for (const e of PHYS_EXPERIMENTS) {
       const r = e.run(defaults(e));
       expect(r.summary.length, e.id).toBeGreaterThan(0);

@@ -9,7 +9,8 @@ import { AutoQuality } from "./auto-quality";
  */
 
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import { useFrame, useThree } from "@react-three/fiber";
+import { LabCanvas, useInterruptFlight } from "./lab-canvas";
 import { ContactShadows, OrbitControls } from "@react-three/drei";
 import { LabEnvironment } from "./lighting";
 import { CAMERA_VIEWS, type CameraView } from "./bench-scene-views";
@@ -88,9 +89,8 @@ export default function BenchScene(props: BenchProps) {
   const [drag, setDrag] = useState<{ id: string; base: [number, number, number] } | null>(null);
   const ctx: SceneCtx = { q: props.q, selected: props.selected, select: props.select, offsets: props.offsets, reduced: props.reduced, startDrag: props.onMoveObject ? (id, base) => setDrag({ id, base }) : undefined };
   return (
-    <Canvas flat={props.q.effects > 0}
+    <LabCanvas q={props.q} flat={props.q.effects > 0}
       shadows={props.q.shadows}
-      dpr={props.q.dpr}
       gl={{ antialias: props.q.antialias, preserveDrawingBuffer: true, powerPreference: "high-performance" }}
       camera={{ position: [0, 0.31, 0.6], fov: 40, near: 0.01, far: 20 }}
       onCreated={({ gl }) => {
@@ -105,7 +105,7 @@ export default function BenchScene(props: BenchProps) {
       </LabSceneContext.Provider>
       <LabEffects q={props.q} aoRadius={0.05} />
         <AutoQuality q={props.q} />
-    </Canvas>
+    </LabCanvas>
   );
 }
 
@@ -154,6 +154,7 @@ function Scene({ analysis, clock, q, resetSignal, qty, amounts, view, viewNonce,
   }, [resetSignal]);
   // CameraController: animate to a predefined view
   const goal = useRef<{ pos: THREE.Vector3; target: THREE.Vector3 } | null>(null);
+  useInterruptFlight(controls, goal);
   useEffect(() => {
     if (!view) return;
     const v = CAMERA_VIEWS[view];

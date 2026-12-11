@@ -94,6 +94,24 @@ export interface DeviceInfo {
   recommended: Quality;
 }
 
+/** One tap on the on-screen "+" / "−" buttons moves the camera by this factor. */
+export const ZOOM_STEP = 1.3;
+
+/** Camera distance after one zoom-button step, clamped to the orbit controls' limits. */
+export function zoomedDistance(distance: number, dir: 1 | -1, min = 0, max = Infinity): number {
+  const next = dir > 0 ? distance / ZOOM_STEP : distance * ZOOM_STEP;
+  return Math.min(max, Math.max(min, next));
+}
+
+/** Phone/tablet (coarse pointer) — also true inside the Android apps' WebView. */
+export function isTouchDevice(): boolean {
+  try {
+    return matchMedia("(pointer: coarse)").matches || /Android|iPhone|iPad/i.test(navigator.userAgent);
+  } catch {
+    return false;
+  }
+}
+
 /** Best-effort capability probe; never throws. */
 export function detectDevice(): DeviceInfo {
   const info: DeviceInfo = { webgl: false, webgl2: false, renderer: null, mobile: false, reducedMotion: false, recommended: "medium" };
@@ -108,12 +126,14 @@ export function detectDevice(): DeviceInfo {
       info.renderer = ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : null;
       gl.getExtension("WEBGL_lose_context")?.loseContext();
     }
-    info.mobile = matchMedia("(pointer: coarse)").matches || /Android|iPhone|iPad/i.test(navigator.userAgent);
+    info.mobile = isTouchDevice();
     info.reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const mem = (navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 8;
     const cores = navigator.hardwareConcurrency ?? 4;
     const integrated = /intel|mali|adreno [1-5]|powervr|swiftshader|llvmpipe/i.test(info.renderer ?? "");
-    if (!info.webgl2 || mem <= 2 || /swiftshader|llvmpipe/i.test(info.renderer ?? "")) info.recommended = "low";
+    // low-end Android (≤3 GB RAM, old Mali/Adreno/PowerVR GPUs) → no post-processing, 1× pixels
+    const weakMobile = info.mobile && (mem <= 3 || cores <= 4 || /mali-[2-7]|mali-t|adreno \(tm\) [1-5]\d\d|powervr/i.test(info.renderer ?? ""));
+    if (!info.webgl2 || mem <= 2 || weakMobile || /swiftshader|llvmpipe/i.test(info.renderer ?? "")) info.recommended = "low";
     else if (info.mobile || integrated || mem <= 4 || cores <= 4) info.recommended = "medium";
     else info.recommended = mem >= 8 && cores >= 8 ? "high" : "medium";
   } catch {

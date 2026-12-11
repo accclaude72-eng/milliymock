@@ -32,3 +32,62 @@
 .lab-dark .bg-card {
   backdrop-filter: blur(6px);
 }
+
+/* ---------- phones, tablets, Android WebView ---------- */
+
+/* Landscape phone: the 3D viewport fills the screen height (minus the app's bottom tab bar), so a
+   scroll brings it fully into view instead of showing a 200 px sliver. */
+@media (orientation: landscape) and (max-height: 520px) {
+  .lab-root .lab-vp {
+    height: calc(100svh - 64px);
+    min-height: 240px;
+  }
+}
+
+/* Touch screens: every control at least ~40 px tall (WCAG 2.5.5 target size), bigger checkboxes
+   and taller sliders. Unlayered rules, so they win over the compact Tailwind sizes. */
+@media (pointer: coarse) {
+  .lab-root button,
+  .lab-root select,
+  .lab-root [role="tab"] {
+    min-height: 2.5rem;
+  }
+  .lab-root .btn-sm {
+    min-height: 2.75rem;
+    min-width: 2.75rem;
+  }
+  .lab-root .field {
+    font-size: 16px; /* no zoom-on-focus in iOS / WebView */
+  }
+  .lab-root input[type="checkbox"],
+  .lab-root input[type="radio"] {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+  .lab-root input[type="range"] {
+    min-height: 2.25rem;
+    touch-action: pan-y;
+  }
+}
+
+/* The 3D canvas owns its touches (rotate / pinch); everything around it keeps native scrolling. */
+.lab-canvas canvas {
+  /* !important: drei's OrbitControls writes an inline "touch-action: auto" when a controls instance
+     is disposed after its replacement connected — the browser would then pinch-zoom the page
+     instead of the model. */
+  touch-action: none !important;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.lab-chips {
+  scrollbar-width: none;
+}
+.lab-chips::-webkit-scrollbar {
+  display: none;
+}
+/* keep the zoom / full-screen buttons above the phone's gesture bar */
+.lab-canvas .lab-pad {
+  bottom: max(0.5rem, env(safe-area-inset-bottom));
+  right: max(0.5rem, env(safe-area-inset-right));
+}

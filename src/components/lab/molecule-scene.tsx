@@ -7,7 +7,8 @@ import { LabEffects } from "./effects";
  */
 
 import { useEffect, useMemo, useRef } from "react";
-import { Canvas, useFrame, type ThreeEvent } from "@react-three/fiber";
+import { useFrame, type ThreeEvent } from "@react-three/fiber";
+import { LabCanvas } from "./lab-canvas";
 import { OrbitControls } from "@react-three/drei";
 import { TextSprite } from "./apparatus";
 import { prettyFormula } from "@/lib/lab/formula";
@@ -44,8 +45,7 @@ export default function MoleculeScene(props: MoleculeProps) {
   const model = useMemo(() => buildReactionModel(props.analysis), [props.analysis]);
   const dist = model.extent * 1.9 + 3;
   return (
-    <Canvas flat={props.q.effects > 0}
-      dpr={props.q.dpr}
+    <LabCanvas q={props.q} flat={props.q.effects > 0}
       gl={{ antialias: props.q.antialias, preserveDrawingBuffer: true }}
       camera={{ position: [0, 0, dist], fov: 40, near: 0.1, far: 500 }}
       onCreated={({ gl }) => props.onCanvas?.(gl.domElement)}
@@ -57,7 +57,7 @@ export default function MoleculeScene(props: MoleculeProps) {
       <directionalLight position={[-6, -3, 4]} intensity={0.5} color="#9ec5ff" />
       <Atoms {...props} model={model} dist={dist} />
       <LabEffects q={props.q} aoRadius={1.2} dark={props.dark} />
-    </Canvas>
+    </LabCanvas>
   );
 }
 

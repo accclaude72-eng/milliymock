@@ -84,7 +84,7 @@ export default function NucleicView({ q, dark, resetSignal }: { q: QualityPreset
       </aside>
 
       <div className="order-1 min-w-0 lg:order-2">
-        <div className="h-[58vh] min-h-[360px] bg-paper-2 lg:h-[calc(78vh-60px)]">
+        <div className="lab-vp h-[58svh] min-h-[340px] bg-paper-2 lg:h-[calc(78vh-60px)]">
           <NucleicScene type={type} q={q} clock={clock} seq={seq} labels={labels} dark={dark} resetSignal={resetSignal} />
         </div>
         <div className="flex flex-wrap items-center gap-2 border-t border-hair bg-card px-3 py-2 text-xs">
