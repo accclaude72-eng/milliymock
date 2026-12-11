@@ -218,8 +218,11 @@ export default function MolecularStudio({ seed, embedded = false }: { seed?: { m
       <div className="flex flex-wrap items-center gap-2 border-b border-hair bg-card px-3 py-2">
         {!embedded && (
           <>
-            <Link href="/lab" className="text-sm font-bold">
-              Best <span className="text-muted">·</span> <span className="text-accent">ATLAS LAB</span>
+            <Link href="/lab" className="inline-flex min-h-10 min-w-10 items-center text-sm font-bold sm:min-w-0" aria-label="Laboratoriyalar ro‘yxati">
+              <span className="sm:hidden" aria-hidden>←</span>
+              <span className="hidden sm:inline">
+                Best <span className="text-muted">·</span> <span className="text-accent">ATLAS LAB</span>
+              </span>
             </Link>
             <span className="chip chip-info">Molecular Studio</span>
           </>
@@ -415,7 +418,7 @@ export default function MolecularStudio({ seed, embedded = false }: { seed?: { m
               ⚖ Taqqoslash {compare ? "(yopish)" : ""}
             </button>
           </div>
-          <div className={cx("grid h-[60vh] min-h-[360px] bg-paper-2 lg:h-[calc(80vh-42px)]", compare && "grid-rows-2 md:grid-cols-2 md:grid-rows-1")}>
+          <div className={cx("lab-vp grid h-[60svh] min-h-[340px] bg-paper-2 lg:h-[calc(80vh-42px)]", compare && "grid-rows-2 md:grid-cols-2 md:grid-rows-1")}>
             <div className="relative min-h-0">
               {view === "2d" ? (
                 <Structure2D mol={mol} />

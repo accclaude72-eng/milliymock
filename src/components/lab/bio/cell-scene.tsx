@@ -7,7 +7,8 @@ import { LabEffects } from "../effects";
  */
 
 import { createContext, useContext, useEffect, useMemo, useRef } from "react";
-import { Canvas, useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
+import { useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
+import { LabCanvas } from "../lab-canvas";
 import { OrbitControls, RoundedBox } from "@react-three/drei";
 import * as THREE from "three";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
@@ -78,14 +79,14 @@ const OUTER = new Set(["membrane", "cytoplasm", "cell-wall", "bact-wall", "capsu
 
 export default function CellScene(props: CellSceneProps) {
   return (
-    <Canvas flat={props.q.effects > 0} dpr={props.q.dpr} gl={{ antialias: props.q.antialias, preserveDrawingBuffer: true, localClippingEnabled: true }} camera={{ position: [0, 2.5, 9], fov: 40 }} onPointerMissed={() => props.onSelect(null)}>
+    <LabCanvas q={props.q} flat={props.q.effects > 0} gl={{ antialias: props.q.antialias, preserveDrawingBuffer: true, localClippingEnabled: true }} camera={{ position: [0, 2.5, 9], fov: 40 }} onPointerMissed={() => props.onSelect(null)}>
       <color attach="background" args={[props.dark ? "#0b1220" : "#eef3f8"]} />
       <ambientLight intensity={0.6} />
       <directionalLight position={[5, 8, 6]} intensity={1.6} />
       <directionalLight position={[-6, -2, -4]} intensity={0.5} color="#9ec5ff" />
       <Inner {...props} />
       <LabEffects q={props.q} aoRadius={0.5} dark={props.dark} />
-    </Canvas>
+    </LabCanvas>
   );
 }
 

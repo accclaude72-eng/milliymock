@@ -11,7 +11,8 @@
  */
 
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
-import { Canvas, useThree, type ThreeEvent } from "@react-three/fiber";
+import { useThree, type ThreeEvent } from "@react-three/fiber";
+import { LabCanvas } from "../lab-canvas";
 import { OrbitControls } from "@react-three/drei";
 import * as THREE from "three";
 import { acceleratedRaycast, computeBoundsTree, disposeBoundsTree } from "three-mesh-bvh";
@@ -52,12 +53,12 @@ const CHAIN_COLORS = ["#2f7fd1", "#e0702c", "#2aa876", "#c2417a", "#8a63d2", "#c
 
 export default function MoleculeViewer(props: MoleculeViewerProps) {
   return (
-    <Canvas frameloop="demand" flat={props.q.effects > 0} dpr={props.q.dpr} gl={{ antialias: props.q.antialias, preserveDrawingBuffer: true }} camera={{ position: [0, 0, 20], fov: 35, near: 0.05, far: 4000 }}>
+    <LabCanvas q={props.q} frameloop="demand" flat={props.q.effects > 0} gl={{ antialias: props.q.antialias, preserveDrawingBuffer: true }} camera={{ position: [0, 0, 20], fov: 35, near: 0.05, far: 4000 }}>
       <color attach="background" args={[props.dark ? "#0a1018" : "#f1f4f7"]} />
       <LabEnvironment preset="studio" q={props.q} />
       <Scene {...props} />
       {props.structure.atoms.length < 3000 && <LabEffects q={props.q} aoRadius={0.8} dark={props.dark} />}
-    </Canvas>
+    </LabCanvas>
   );
 }
 

@@ -13,6 +13,7 @@ import { cx } from "@/lib/format-utils";
 import { detectDevice, QUALITY, type DeviceInfo, type Quality } from "../lab-runtime";
 import { BIO_APPARATUS, BIO_APPARATUS_BY_ID, BIO_CATEGORY_UZ, BIO_VIEWS, type BioCategory, type BioView } from "./bio-bench-data";
 import type { SavedExperiment } from "./experiment-view";
+import { ExperimentPicker } from "../experiment-picker";
 import "../lab.css";
 
 const Loading = () => <div className="grid h-full place-items-center text-sm text-muted">3D sahna yuklanmoqda…</div>;
@@ -146,15 +147,18 @@ export default function BioLab() {
     return n;
   };
 
-  const viewport = "h-[58vh] min-h-[360px] lg:h-[calc(78vh-60px)]";
+  const viewport = "lab-vp h-[58svh] min-h-[340px] lg:h-[calc(78vh-60px)]";
 
   return (
     <div ref={root} className={cx("lab-root text-ink", dark && "lab-dark", fullscreen && "h-screen overflow-auto")}>
       <div className="flex flex-wrap items-center gap-2 border-b border-hair bg-card px-3 py-2">
-        <Link href="/lab" className="text-sm font-bold">
-          Best <span className="text-muted">·</span> <span className="text-accent">Virtual laboratoriya</span>
+        <Link href="/lab" className="inline-flex min-h-10 min-w-10 items-center text-sm font-bold sm:min-w-0" aria-label="Laboratoriyalar ro‘yxati">
+          <span className="sm:hidden" aria-hidden>←</span>
+          <span className="hidden sm:inline">
+            Best <span className="text-muted">·</span> <span className="text-accent">Virtual laboratoriya</span>
+          </span>
         </Link>
-        <span className="chip chip-ok">Biologiya laboratoriyasi</span>
+        <span className="chip chip-ok">Biologiya<span className="hidden sm:inline"> laboratoriyasi</span></span>
         <div className="ml-auto flex items-center gap-1">
           <button className="btn btn-ghost btn-sm" onClick={() => setReset((n) => n + 1)} title="Kamerani qaytarish">
             🎥
@@ -211,7 +215,23 @@ export default function BioLab() {
 
       {tab === "experiments" && (
         <div className="grid lg:grid-cols-[230px_minmax(0,1fr)]">
-          <aside className="border-hair bg-card p-2 lg:border-r">
+          <ExperimentPicker
+            groups={[{ label: "Tajribalar", items: EXPERIMENTS.map((e) => ({ id: e.id, label: `${e.icon} ${e.title}` })) }]}
+            value={expId}
+            onPick={(id) => {
+              setExpId(id);
+              setLoaded(null);
+            }}
+            saved={history}
+            savedAt={loaded?.at ?? null}
+            onPickSaved={(at) => {
+              const h = history.find((x) => x.at === at);
+              if (!h) return;
+              setExpId(h.expId);
+              setLoaded(h);
+            }}
+          />
+          <aside className="hidden border-hair bg-card p-2 lg:block lg:border-r">
             <p className="label px-2">Tajribalar</p>
             <ul className="space-y-0.5">
               {EXPERIMENTS.map((e) => (

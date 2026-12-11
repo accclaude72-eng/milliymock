@@ -126,6 +126,68 @@ export function projectile(v0: number, angleDeg: number, h0: number, ball: numbe
   return { s, range: s[s.length - 1][1], flight: s[s.length - 1][0], maxH, vacuumRange, vac, k };
 }
 
+/* ------------------------------------------------------------------ 13. rolling race (Rapier) */
+/** k = I/(m r²): the shape factor that decides who wins a rolling race. */
+export const ROLLERS = [
+  { id: "sphere", label: "Yaxlit shar", short: "Shar", k: 2 / 5, color: "#2563eb" },
+  { id: "cylinder", label: "Yaxlit silindr", short: "Silindr", k: 1 / 2, color: "#16a34a" },
+  { id: "ring", label: "Ichi bo‘sh silindr", short: "Halqa", k: 1, color: "#dc2626" },
+  { id: "box", label: "Quti (sirpanadi)", short: "Quti", k: 0, color: "#ea580c" },
+] as const;
+export type RollerId = (typeof ROLLERS)[number]["id"];
+
+/**
+ * Bodies released together from rest on an incline of length L.
+ * Rolling without slipping: a = g·sinα/(1 + k), possible while μ ≥ k/(1+k)·tanα;
+ * otherwise (and always for the box) the body slides: a = g(sinα − μ·cosα), or stays when tanα ≤ μ.
+ */
+export function rollingRace(angleDeg: number, mu: number, g: number, L = 1.4) {
+  const a = angleDeg * deg;
+  const slide = Math.max(0, g * (Math.sin(a) - mu * Math.cos(a)));
+  return ROLLERS.map((r) => {
+    const isBox = r.id === "box";
+    const muNeeded = isBox ? Infinity : (r.k / (1 + r.k)) * Math.tan(a);
+    const rolls = !isBox && mu >= muNeeded;
+    const acc = rolls ? (g * Math.sin(a)) / (1 + r.k) : isBox && Math.tan(a) <= mu ? 0 : slide;
+    const t = acc > 0 ? Math.sqrt((2 * L) / acc) : Infinity;
+    return { id: r.id, label: r.label, short: r.short, color: r.color, k: r.k, rolls, muNeeded, acc, t, v: acc > 0 ? acc * t : 0 };
+  });
+}
+
+/* ------------------------------------------------------------------ 14. bouncing balls (Rapier) */
+/**
+ * A ball dropped from h0 (bottom of the ball) onto a hard floor with coefficient of restitution e.
+ * Each impact multiplies the speed by e, so peak heights fall as h0·e^(2n) and the ball comes to
+ * rest after t∞ = t₁·(1 + e)/(1 − e) (a geometric series), t₁ = √(2h0/g).
+ */
+export function bounceSeries(h0: number, e: number, g: number, T: number, dt = 0.01) {
+  const t1 = Math.sqrt((2 * h0) / g);
+  const v0 = g * t1;
+  const tRest = e < 1 ? (t1 * (1 + e)) / (1 - e) : Infinity;
+  const pts: [number, number][] = [];
+  const impacts: number[] = [t1];
+  // flight n (n ≥ 1) starts at impacts[n-1] with speed v0·e^n
+  for (let n = 1, start = t1; start < T && n < 200; n++) {
+    const v = v0 * e ** n;
+    if (v < 1e-3) break;
+    start += (2 * v) / g;
+    impacts.push(start);
+  }
+  for (let t = 0; t <= T + 1e-9; t += dt) {
+    let y: number;
+    if (t < t1) y = h0 - 0.5 * g * t * t;
+    else {
+      let i = 0;
+      while (i + 1 < impacts.length && impacts[i + 1] <= t) i++;
+      const v = v0 * e ** (i + 1);
+      const tau = t - impacts[i];
+      y = i + 1 < impacts.length || tau < (2 * v) / g ? Math.max(0, v * tau - 0.5 * g * tau * tau) : 0;
+    }
+    pts.push([Math.round(t * 1000) / 1000, y]);
+  }
+  return { pts, t1, v0, tRest, peaks: [1, 2, 3].map((n) => h0 * e ** (2 * n)), impacts };
+}
+
 /* ------------------------------------------------------------------ 5. collisions */
 export function collision(m1: number, m2: number, v1: number, v2: number, e: number) {
   const v1f = (m1 * v1 + m2 * v2 - m2 * e * (v1 - v2)) / (m1 + m2);
@@ -815,6 +877,104 @@ export const PHYS_EXPERIMENTS: PhysExperiment[] = [
         observations: [`Asosiy ton f₁ = ${fmt(r.harmonics[0][1], 1)} Hz; yuqori garmonikalar uning butun karrali.`, "Taranglik 4 marta oshsa, chastota 2 marta ortadi (gitarani sozlash shu)."],
         conclusion: "Turg‘un to‘lqin — qarama-qarshi yo‘nalishdagi ikki to‘lqinning interferensiyasi; tor faqat L = nλ/2 shartini qanoatlantiradigan to‘lqinlarni saqlaydi.",
         viz: { n: p.n, f: r.f, L: p.L, duration: 8 },
+      };
+    },
+  },
+  {
+    id: "rolling",
+    scene: "rolling",
+    realtime: true,
+    title: "Dumalash poygasi (fizika dvigateli)",
+    en: "Rolling race on an incline",
+    icon: "🛞",
+    intro: "Shar, yaxlit silindr, ichi bo‘sh silindr va quti bir vaqtda qiya tekislikdan qo‘yib yuboriladi. 3D sahnadagi harakatni Rapier fizika dvigateli hisoblaydi: ishqalanish, aylanish va inersiya momenti haqiqiy.",
+    objective: "Inersiya momenti (I = k·m·r²) dumalash tezlanishiga qanday ta’sir qilishini va qachon jism dumalash o‘rniga sirpanishini aniqlash.",
+    initial: "Barcha jismlar tinch holatda, qiyalik tepasidan 1,4 m masofani bosib o‘tadi. Massa va radius natijaga ta’sir qilmaydi.",
+    model: "Dumalash: a = g·sinα/(1 + k), k = I/(m r²): shar 2/5, silindr 1/2, halqa 1. Sirpanish: a = g(sinα − μ·cosα). Dumalash sharti: μ ≥ k/(1+k)·tgα. 3D: Rapier (qattiq jismlar dinamikasi, 120 Hz qadam).",
+    params: [
+      { id: "angle", label: "Qiyalik burchagi α", unit: "°", min: 5, max: 45, step: 1, value: 20 },
+      { id: "mu", label: "Ishqalanish koeffitsiyenti μ", unit: "", min: 0.05, max: 1, step: 0.05, value: 0.5, hint: "Kichik μ da silindr va halqa sirpana boshlaydi" },
+      { id: "g", label: "Sayyora", unit: "", min: 1, max: 25, step: 0.01, value: 9.81, options: G_PLANETS },
+    ],
+    duration: 3,
+    timeUnit: "s",
+    refs: ["openstax-up1-11", "rapier"],
+    run(p) {
+      const L = 1.4;
+      const r = rollingRace(p.angle, p.mu, p.g, L);
+      const finite = r.filter((x) => Number.isFinite(x.t));
+      const T = Math.min(8, Math.max(1.5, ...finite.map((x) => x.t)) + 0.8);
+      const curve = (acc: number) => Array.from({ length: 81 }, (_, i) => {
+        const t = (T * i) / 80;
+        return [t, Math.min(L, 0.5 * acc * t * t)] as [number, number];
+      });
+      const order = [...finite].sort((a, b) => a.t - b.t);
+      return {
+        charts: [
+          { title: "Bosib o‘tilgan yo‘l (formula)", x: "Vaqt, s", y: "s, m", time: true, yMax: L, series: r.map((x) => ({ label: x.label, color: x.color, points: curve(x.acc) })) },
+          {
+            title: "Tezlanish va dumalash koeffitsiyenti",
+            x: "k = I/(m r²)",
+            y: "a, m/s²",
+            series: [{ label: "g·sinα/(1+k)", color: C.g, points: Array.from({ length: 21 }, (_, i) => [i / 20, (p.g * Math.sin(p.angle * deg)) / (1 + i / 20)] as [number, number]) }],
+          },
+        ],
+        summary: [
+          ...r.map((x) => ({ label: x.label, value: Number.isFinite(x.t) ? `${fmt(x.t, 2)} s · ${fmt(x.acc, 2)} m/s² · ${x.id === "box" ? "sirpanadi" : x.rolls ? "dumalaydi" : "sirpanib dumalaydi"}` : "joyidan qo‘zg‘almaydi" })),
+          { label: "G‘olib", value: order[0]?.label ?? "—" },
+        ],
+        observations: [
+          order.length ? `Marraga kelish tartibi: ${order.map((x) => x.label.toLowerCase()).join(" → ")}.` : "Hech bir jism harakatlanmaydi: ishqalanish juda katta.",
+          "Massa va radius qisqaradi: har qanday yaxlit shar har qanday halqadan tez dumalaydi.",
+          r.some((x) => x.id !== "box" && !x.rolls) ? "μ kichik: ba’zi jismlar sirpanib ketdi — ular formuladagi dumalash tezlanishidan tezroq tushadi." : "μ yetarli: barcha dumaloq jismlar sirpanmasdan dumalaydi.",
+          "3D sahna formulaga emas, fizika dvigateliga bo‘ysunadi — vaqtlarni grafik bilan solishtiring.",
+        ],
+        conclusion: "Dumalayotgan jismning potensial energiyasi ilgarilanma va aylanma kinetik energiyaga bo‘linadi; inersiya momenti qancha katta bo‘lsa (k katta), ilgarilanma harakatga shuncha kam energiya qoladi va jism sekinroq tushadi.",
+        viz: { angle: p.angle, mu: p.mu, g: p.g, L, rollers: r, duration: T },
+      };
+    },
+  },
+  {
+    id: "bounce",
+    scene: "bounce",
+    realtime: true,
+    title: "Sakrovchi to‘plar (fizika dvigateli)",
+    en: "Bouncing balls and restitution",
+    icon: "🏀",
+    intro: "Uchta to‘p bir balandlikdan tashlanadi. Har urilishda tezlikning bir qismi yo‘qoladi — bu tiklanish koeffitsiyenti e. 3D harakatni Rapier fizika dvigateli hisoblaydi.",
+    objective: "Tiklanish koeffitsiyentini sakrash balandligi orqali o‘lchash: e = √(h₁/h₀).",
+    initial: "To‘plar tinch holatda h₀ balandlikdan qo‘yib yuboriladi; havo qarshiligi hisobga olinmaydi.",
+    model: "Urilishdan keyin v′ = e·v; hₙ = h₀·e²ⁿ; to‘xtash vaqti t∞ = t₁(1+e)/(1−e), t₁ = √(2h₀/g). 3D: Rapier (120 Hz).",
+    params: [
+      { id: "h0", label: "Tashlash balandligi h₀", unit: "m", min: 0.3, max: 1.5, step: 0.05, value: 1 },
+      { id: "e1", label: "1-to‘p (rezina) e", unit: "", min: 0.1, max: 0.95, step: 0.05, value: 0.85 },
+      { id: "e2", label: "2-to‘p (tennis) e", unit: "", min: 0.1, max: 0.95, step: 0.05, value: 0.6 },
+      { id: "e3", label: "3-to‘p (yog‘och) e", unit: "", min: 0.1, max: 0.95, step: 0.05, value: 0.35 },
+      { id: "g", label: "Sayyora", unit: "", min: 1, max: 25, step: 0.01, value: 9.81, options: G_PLANETS },
+    ],
+    duration: 5,
+    timeUnit: "s",
+    refs: ["openstax-up1-9", "rapier"],
+    run(p) {
+      const T = 5;
+      const balls = [
+        { label: "Rezina", e: p.e1, color: C.a },
+        { label: "Tennis", e: p.e2, color: C.b },
+        { label: "Yog‘och", e: p.e3, color: C.e },
+      ].map((b) => ({ ...b, r: bounceSeries(p.h0, b.e, p.g, T) }));
+      return {
+        charts: [
+          { title: "Balandlik (formula)", x: "Vaqt, s", y: "h, m", time: true, yMax: p.h0 * 1.05, series: balls.map((b) => ({ label: b.label, color: b.color, points: b.r.pts.filter((_, i) => i % 2 === 0) })) },
+          { title: "Sakrash balandligi va urilishlar soni", x: "Urilish n", y: "hₙ, m", series: balls.map((b) => ({ label: b.label, color: b.color, points: Array.from({ length: 7 }, (_, n) => [n, p.h0 * b.e ** (2 * n)] as [number, number]) })) },
+        ],
+        summary: balls.map((b) => ({ label: `${b.label} (e = ${fmt(b.e, 2)})`, value: `h₁ = ${fmt(b.r.peaks[0], 2)} m · to‘xtaydi ≈ ${fmt(b.r.tRest, 2)} s` })),
+        observations: [
+          `Birinchi urilishgacha ${fmt(balls[0].r.t1, 2)} s; urilish tezligi ${fmt(balls[0].r.v0, 2)} m/s — hamma to‘p uchun bir xil.`,
+          "e kichik bo‘lsa, to‘p kamroq sakraydi va tezroq to‘xtaydi: kinetik energiyaning (1 − e²) qismi har urilishda issiqlik va tovushga aylanadi.",
+          "Sahnadagi to‘pga bosing — dvigatel hisoblagan haqiqiy balandlik va tezlik yorliqda ko‘rinadi.",
+        ],
+        conclusion: "Tiklanish koeffitsiyenti urilishdan keyingi va oldingi tezliklar nisbati; uni sakrash balandligidan topish mumkin: e = √(h₁/h₀).",
+        viz: { h0: p.h0, g: p.g, balls: balls.map((b) => ({ label: b.label, e: b.e, color: b.color })), duration: T },
       };
     },
   },

@@ -7,7 +7,8 @@ import { LabEffects } from "../effects";
  */
 
 import { createContext, useContext, useEffect, useMemo, useRef } from "react";
-import { Canvas, useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
+import { useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
+import { LabCanvas, useInterruptFlight } from "../lab-canvas";
 import { OrbitControls } from "@react-three/drei";
 import * as THREE from "three";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
@@ -111,14 +112,14 @@ export interface AnatomyProps {
 
 export default function AnatomyScene(props: AnatomyProps) {
   return (
-    <Canvas flat={props.q.effects > 0} dpr={props.q.dpr} gl={{ antialias: props.q.antialias, preserveDrawingBuffer: true }} camera={{ position: [0, 1.15, 2.6], fov: 40, near: 0.01, far: 50 }} onPointerMissed={() => props.onSelect(null)}>
+    <LabCanvas q={props.q} flat={props.q.effects > 0} gl={{ antialias: props.q.antialias, preserveDrawingBuffer: true }} camera={{ position: [0, 1.15, 2.6], fov: 40, near: 0.01, far: 50 }} onPointerMissed={() => props.onSelect(null)}>
       <color attach="background" args={[props.dark ? "#0b1220" : "#eef2f6"]} />
       <ambientLight intensity={0.7} />
       <directionalLight position={[2, 4, 3]} intensity={1.5} />
       <directionalLight position={[-3, 2, -2]} intensity={0.5} color="#a8c8ff" />
       <Body {...props} />
       <LabEffects q={props.q} aoRadius={0.08} dark={props.dark} />
-    </Canvas>
+    </LabCanvas>
   );
 }
 
@@ -138,6 +139,8 @@ function useClipAndFocus(section: number, focus: V3 | null, defaultTarget: V3, r
   }, [gl, section, scaleZ]);
   useEffect(() => controls.current?.saveState(), []);
   const goal = useRef<THREE.Vector3 | null>(null);
+  useInterruptFlight(controls, goal);
+  useInterruptFlight(controls, camGoal);
   const focusKey = focus ? focus.join() : "";
   useEffect(() => {
     goal.current = new THREE.Vector3(...(focus ?? defaultTarget));
@@ -502,14 +505,14 @@ export interface BrainProps {
 
 export function BrainScene(props: BrainProps) {
   return (
-    <Canvas flat={props.q.effects > 0} dpr={props.q.dpr} gl={{ antialias: props.q.antialias, preserveDrawingBuffer: true }} camera={{ position: [3.2, 1.2, 2.6], fov: 40 }} onPointerMissed={() => props.onSelect(null)}>
+    <LabCanvas q={props.q} flat={props.q.effects > 0} gl={{ antialias: props.q.antialias, preserveDrawingBuffer: true }} camera={{ position: [3.2, 1.2, 2.6], fov: 40 }} onPointerMissed={() => props.onSelect(null)}>
       <color attach="background" args={[props.dark ? "#0b1220" : "#eef2f6"]} />
       <ambientLight intensity={0.7} />
       <directionalLight position={[3, 5, 4]} intensity={1.4} />
       <directionalLight position={[-4, -1, -3]} intensity={0.5} color="#a8c8ff" />
       <Brain {...props} />
       <LabEffects q={props.q} aoRadius={0.5} dark={props.dark} />
-    </Canvas>
+    </LabCanvas>
   );
 }
 

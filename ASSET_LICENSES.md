@@ -29,7 +29,7 @@
 | ui.labels | Yozuvlar | `apparatus.tsx` (`TextSprite`) | Canvas’da chiziladi | — | Tekstura unmount’da dispose qilinadi |
 
 ## Kutubxonalar
-three (MIT), @react-three/fiber (MIT), @react-three/drei (MIT), postprocessing (Zlib), @react-three/postprocessing (MIT), 3dmol (BSD-3-Clause, faqat Molecular Studio sahifasida dinamik yuklanadi), three-mesh-bvh (MIT).
+three (MIT), @react-three/fiber (MIT), @react-three/drei (MIT), postprocessing (Zlib), @react-three/postprocessing (MIT), 3dmol (BSD-3-Clause, faqat Molecular Studio sahifasida dinamik yuklanadi), three-mesh-bvh (MIT), @react-three/rapier (MIT) va @dimforge/rapier3d-compat (Apache-2.0; WebAssembly fizika dvigateli, faqat fizika laboratoriyasining «Fizika dvigateli» tajribalarida dinamik yuklanadi).
 
 ## Tashqi ma’lumotlar
 PubChem ma’lumotlari ochiq (NCBI siyosati, https://www.ncbi.nlm.nih.gov/home/about/policies/), RCSB PDB ma’lumotlari CC0 1.0. Molekula koordinatalari foydalanuvchi brauzerida so‘rov bo‘yicha yuklanadi, serverda saqlanmaydi.

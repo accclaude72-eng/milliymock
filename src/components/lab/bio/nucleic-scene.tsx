@@ -8,7 +8,8 @@
  */
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import { useFrame, useThree } from "@react-three/fiber";
+import { LabCanvas } from "../lab-canvas";
 import { OrbitControls } from "@react-three/drei";
 import * as THREE from "three";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
@@ -41,14 +42,14 @@ const CAMERA: Record<string, [number, number, number]> = {
 export default function NucleicScene(props: NucleicProps) {
   const cam = CAMERA[props.type] ?? [0, 4, 20];
   return (
-    <Canvas flat={props.q.effects > 0} dpr={props.q.dpr} gl={{ antialias: props.q.antialias, preserveDrawingBuffer: true }} camera={{ position: cam, fov: 40, near: 0.05, far: 500 }}>
+    <LabCanvas q={props.q} flat={props.q.effects > 0} gl={{ antialias: props.q.antialias, preserveDrawingBuffer: true }} camera={{ position: cam, fov: 40, near: 0.05, far: 500 }}>
       <color attach="background" args={[props.dark ? "#0b1220" : "#f3f5f8"]} />
       <ambientLight intensity={0.55} />
       <directionalLight position={[8, 12, 10]} intensity={1.6} />
       <directionalLight position={[-10, -4, -6]} intensity={0.45} color="#9ec5ff" />
       <Rig {...props} cam={cam} />
       <LabEffects q={props.q} aoRadius={0.8} dark={props.dark} />
-    </Canvas>
+    </LabCanvas>
   );
 }
 

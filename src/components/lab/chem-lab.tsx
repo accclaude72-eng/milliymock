@@ -369,7 +369,7 @@ export default function ChemLab() {
       )}
       <span className="pointer-events-none absolute top-2 left-2 rounded bg-black/55 px-2 py-0.5 text-[11px] text-white">Molekulyar ko‘rinish</span>
       {ok && (
-        <div className="absolute right-2 bottom-2 flex gap-1 rounded-lg bg-card/90 p-1 text-xs shadow">
+        <div className="lab-chips absolute bottom-2 left-2 z-[6] flex max-w-[calc(100%-4.5rem)] gap-1 overflow-x-auto rounded-lg bg-card/90 p-1 text-xs shadow">
           {(
             [
               ["ball", "Shar-tayoqcha"],
@@ -378,7 +378,7 @@ export default function ChemLab() {
               ["particle", "Zarrachalar"],
             ] as const
           ).map(([m, l]) => (
-            <button key={m} className={cx("rounded px-2 py-1", molMode === m ? "bg-ink text-paper" : "hover:bg-paper-2")} onClick={() => setMolMode(m)} aria-pressed={molMode === m}>
+            <button key={m} className={cx("shrink-0 rounded px-2 py-1", molMode === m ? "bg-ink text-paper" : "hover:bg-paper-2")} onClick={() => setMolMode(m)} aria-pressed={molMode === m}>
               {l}
             </button>
           ))}
@@ -391,11 +391,14 @@ export default function ChemLab() {
     <div ref={rootRef} className={cx("lab-root text-ink", dark && "lab-dark", fullscreen && "h-screen overflow-auto")}>
       {/* top bar */}
       <div className="flex flex-wrap items-center gap-2 border-b border-hair bg-card px-3 py-2">
-        <Link href="/lab" className="text-sm font-bold">
-          Best <span className="text-muted">·</span> <span className="text-accent">Virtual laboratoriya</span>
+        <Link href="/lab" className="inline-flex min-h-10 min-w-10 items-center text-sm font-bold sm:min-w-0" aria-label="Laboratoriyalar ro‘yxati">
+          <span className="sm:hidden" aria-hidden>←</span>
+          <span className="hidden sm:inline">
+            Best <span className="text-muted">·</span> <span className="text-accent">Virtual laboratoriya</span>
+          </span>
         </Link>
-        <span className="chip chip-info">Kimyo laboratoriyasi</span>
-        <input className="field !w-44 !py-1 text-sm" value={project} onChange={(e) => setProject(e.target.value)} aria-label="Loyiha nomi" />
+        <span className="chip chip-info">Kimyo<span className="hidden sm:inline"> laboratoriyasi</span></span>
+        <input className="field hidden !w-44 !py-1 text-sm sm:block" value={project} onChange={(e) => setProject(e.target.value)} aria-label="Loyiha nomi" />
         <div className="ml-auto flex flex-wrap items-center gap-1">
           <button className="btn btn-sm" onClick={saveToHistory} disabled={!ok} title="Tajribani tarixga saqlash">
             💾 Saqlash
@@ -446,7 +449,7 @@ export default function ChemLab() {
       {/* equation bar */}
       <div className="border-b border-hair bg-paper px-3 py-3">
         <form
-          className="flex flex-col gap-2 md:flex-row"
+          className="flex gap-2"
           onSubmit={(e) => {
             e.preventDefault();
             run(input);
@@ -454,7 +457,7 @@ export default function ChemLab() {
         >
           <input
             ref={inputRef}
-            className="field flex-1 font-mono text-base"
+            className="field min-w-0 flex-1 font-mono text-base"
             value={input}
             onChange={(e) => setInput(e.target.value)}
             placeholder="Tenglama yozing, masalan: 2H2 + O2 -> 2H2O   yoki faqat reagentlar: Zn + HCl"
@@ -462,17 +465,18 @@ export default function ChemLab() {
             spellCheck={false}
             autoComplete="off"
           />
-          <button className="btn btn-primary" type="submit">
-            Tahlil qilish
+          <button className="btn btn-primary shrink-0 !px-3 sm:!px-5" type="submit" aria-label="Tahlil qilish">
+            <span className="sm:hidden">▶</span>
+            <span className="hidden sm:inline">Tahlil qilish</span>
           </button>
         </form>
-        <div className="mt-2 flex flex-wrap gap-1">
+        <div className="lab-chips mt-2 flex gap-1 overflow-x-auto sm:flex-wrap">
           {INSERTS.map((s) => (
-            <button key={s} type="button" className="rounded-md border border-hair bg-card px-2 py-0.5 font-mono text-xs hover:bg-paper-2" onClick={() => insert(s)} title={`“${s}” qo‘shish`}>
+            <button key={s} type="button" className="shrink-0 rounded-md border border-hair bg-card px-2 py-0.5 font-mono text-xs hover:bg-paper-2" onClick={() => insert(s)} title={`“${s}” qo‘shish`}>
               {s}
             </button>
           ))}
-          <span className="ml-1 self-center text-[11px] text-muted">Zaryad: SO4^2-, Fe^3+, Na+ · Kristallogidrat: CuSO4*5H2O · Shart: -&gt;[MnO2]</span>
+          <span className="ml-1 hidden self-center text-[11px] text-muted sm:inline">Zaryad: SO4^2-, Fe^3+, Na+ · Kristallogidrat: CuSO4*5H2O · Shart: -&gt;[MnO2]</span>
         </div>
         {analysis && <StatusBar a={analysis} onBalance={() => run(input, true, false)} onEdit={() => inputRef.current?.focus()} />}
       </div>
@@ -590,7 +594,7 @@ export default function ChemLab() {
             ))}
             {analysis?.status === "ok" && <span className="ml-auto truncate text-muted">{FIDELITY_UZ[analysis.fidelity].label}</span>}
           </div>
-          <div className={cx("grid h-[56vh] min-h-[340px] bg-paper-2 lg:h-[calc(72vh-150px)]", view === "split" && "grid-rows-2 md:grid-cols-2 md:grid-rows-1")}>
+          <div className={cx("lab-vp grid h-[56svh] min-h-[340px] bg-paper-2 lg:h-[calc(72vh-150px)]", view === "split" && "grid-rows-2 md:grid-cols-2 md:grid-rows-1")}>
             {(view === "bench" || view === "split") && benchView}
             {(view === "molecule" || view === "split") && <div className={cx("min-h-0", view === "split" && "border-t border-hair md:border-t-0 md:border-l")}>{molView}</div>}
           </div>

@@ -102,9 +102,10 @@ export default function ExperimentView({
   const seq = cleanSequence(text).seq;
 
   return (
-    <div className="grid gap-3 p-3 xl:grid-cols-[280px_minmax(0,1fr)_300px]">
+    // Phones/tablets: scene + playback first, then parameters, charts, results. xl: three columns.
+    <div className="grid gap-3 p-3 xl:grid-cols-[280px_minmax(0,1fr)_300px] xl:grid-rows-[auto_1fr]">
       {/* left: intro + params */}
-      <div className="space-y-3 text-sm">
+      <div className="order-2 space-y-3 text-sm xl:order-none xl:col-start-1 xl:row-span-2 xl:row-start-1">
         <ol className="flex flex-wrap gap-1 text-[10px]">
           {STAGES.map((s, i) => (
             <li key={s} className={cx("rounded-full border px-2 py-0.5", i === stage ? "border-ink bg-ink text-paper" : i < stage ? "border-ok text-ok" : "border-hair text-muted")}>
@@ -179,15 +180,15 @@ export default function ExperimentView({
         )}
       </div>
 
-      {/* centre: visualisation, playback, charts */}
-      <div className="min-w-0 space-y-3">
-        <div className="relative h-[300px] overflow-hidden rounded-xl border border-hair bg-card sm:h-[340px]">
+      {/* centre: visualisation and playback */}
+      <div className="order-1 min-w-0 space-y-3 xl:order-none xl:col-start-2 xl:row-start-1">
+        <div className="lab-vp relative h-[min(340px,48svh)] min-h-[280px] overflow-hidden rounded-xl border border-hair bg-card sm:h-[380px]">
           {exp.id === "dna-structure" ? (
             seq.length ? <DnaScene seq={seq} comp={complement(seq)} q={q} dark={dark} spin={!playing} /> : <p className="grid h-full place-items-center text-sm text-muted">Ketma-ketlik kiriting (A, T, G, C).</p>
           ) : (
             renderViz ? renderViz({ result, params, clock, p, t }) : <ExperimentViz id={exp.id} result={result} params={params} p={p} t={t} duration={exp.duration} />
           )}
-          <span className="absolute top-2 left-2 rounded bg-black/55 px-2 py-0.5 text-[10px] text-white">Model asosidagi vizualizatsiya</span>
+          <span className="pointer-events-none absolute top-2 left-2 hidden rounded bg-black/55 px-2 py-0.5 text-[10px] text-white sm:block">Model asosidagi vizualizatsiya</span>
         </div>
         {exp.id === "dna-structure" && seq.length > 0 && (
           <div className="overflow-x-auto rounded-lg border border-hair bg-card p-2 font-mono text-xs">
@@ -269,15 +270,17 @@ export default function ExperimentView({
             />
           </div>
         )}
-        <div className="grid gap-3 md:grid-cols-2">
-          {result.charts.map((c) => (
-            <LineChart key={c.title} chart={c} playhead={p} />
-          ))}
-        </div>
+      </div>
+
+      {/* centre: charts */}
+      <div className="order-3 grid min-w-0 content-start gap-3 md:grid-cols-2 xl:order-none xl:col-start-2 xl:row-start-2">
+        {result.charts.map((c) => (
+          <LineChart key={c.title} chart={c} playhead={p} />
+        ))}
       </div>
 
       {/* right: results */}
-      <div className="space-y-3 text-sm">
+      <div className="order-4 space-y-3 text-sm xl:order-none xl:col-start-3 xl:row-span-2 xl:row-start-1">
         <section>
           <h3 className="label">Natijalar (model hisobi)</h3>
           <dl className="space-y-1">
