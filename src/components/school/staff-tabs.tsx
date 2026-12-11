@@ -622,7 +622,7 @@ export function AssistantsSection({ call }: { call: Call }) {
   return (
     <section className="mt-10 space-y-3">
       <h2 className="text-2xl font-semibold">🧑‍💼 Assistentlarim</h2>
-      <p className="text-sm text-ink-2">Assistent “BA Assistant” ilovasida faqat siz bergan ishlarni bajaradi. Har bir amali sizga va CEO’ga ko‘rinadi.</p>
+      <p className="text-sm text-ink-2">Ism va familiyani yozing, ruxsatlarni tanlang — qisqa login (masalan, a.jasura47) va parol (masalan, kmr482) avtomatik yaratiladi. Assistent “BA Assistant” ilovasida faqat siz bergan ishlarni bajaradi; har bir amali sizga va CEO’ga ko‘rinadi.</p>
       <div className="space-y-2 rounded-2xl border border-hair bg-card p-4">
         <div className="flex flex-wrap gap-2">
           <input className="field max-w-48" placeholder="Ism" maxLength={60} value={f.firstName} onChange={(e) => setF({ ...f, firstName: e.target.value })} />
@@ -637,6 +637,9 @@ export function AssistantsSection({ call }: { call: Call }) {
         </div>
         <div className="flex flex-wrap gap-1.5 text-sm">
           <span className="text-xs text-muted">Ruxsatlar:</span>
+          <button className={cx("chip", pick.length === perms.length && "!border-ink !bg-ink !text-paper")} onClick={() => setPick(pick.length === perms.length ? [] : perms.map((p) => p.key))}>
+            ✓ Hammasi
+          </button>
           {perms.map((p) => (
             <button key={p.key} className={cx("chip", pick.includes(p.key) && "!border-ink !bg-ink !text-paper")} onClick={() => setPick(pick.includes(p.key) ? pick.filter((x) => x !== p.key) : [...pick, p.key])}>
               {p.label}
@@ -656,6 +659,9 @@ export function AssistantsSection({ call }: { call: Call }) {
               <span className="font-mono text-xs text-muted">{a.login}</span>
             </span>
             <span className="flex flex-wrap items-center gap-1.5">
+              <button disabled={!a.active} className="chip text-xs" onClick={() => void post({ action: "update", userId: a.userId, perms: a.perms.length === perms.length ? [] : perms.map((p) => p.key) })}>
+                {a.perms.length === perms.length ? "Hammasini olish" : "✓ Hammasi"}
+              </button>
               {perms.map((p) => (
                 <button
                   key={p.key}

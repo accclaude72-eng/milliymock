@@ -439,8 +439,11 @@ fun AssistantsScreen(store: SessionStore, onBack: () -> Unit) {
                     }
                     Text("Ruxsatlar:", fontSize = 13.sp)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        val all = labels.isNotEmpty() && labels.all { picked[it.first] == true }
+                        FilterChip(selected = all, onClick = { labels.forEach { (k, _) -> picked[k] = !all } }, label = { Text("✓ Hammasi") })
                         labels.forEach { (k, l) -> FilterChip(selected = picked[k] == true, onClick = { picked[k] = picked[k] != true }, label = { Text(l) }) }
                     }
+                    Text("Qisqa login (a.ism…) va parol avtomatik yaratiladi va bir marta ko‘rsatiladi.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Button(enabled = first.isNotBlank() && last.isNotBlank(), onClick = {
                         post(JSONObject().put("action", "create").put("firstName", first.trim()).put("lastName", last.trim()).put("perms", JSONArray(picked.filterValues { it }.keys.toList()))) { r ->
                             creds = Creds(r.optString("name"), r.getString("login"), r.getString("password")); first = ""; last = ""
@@ -463,6 +466,11 @@ fun AssistantsScreen(store: SessionStore, onBack: () -> Unit) {
                         androidx.compose.material3.Switch(checked = a.active, onCheckedChange = { v -> a.active = v; post(JSONObject().put("action", "update").put("userId", a.id).put("active", v)) })
                     }
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        val all = labels.isNotEmpty() && labels.all { it.first in a.perms }
+                        FilterChip(selected = all, enabled = a.active, onClick = {
+                            a.perms = if (all) emptyList() else labels.map { it.first }
+                            post(JSONObject().put("action", "update").put("userId", a.id).put("perms", JSONArray(a.perms)))
+                        }, label = { Text("✓ Hammasi", fontSize = 12.sp) })
                         labels.forEach { (k, lbl) ->
                             FilterChip(selected = k in a.perms, enabled = a.active, onClick = {
                                 a.perms = if (k in a.perms) a.perms - k else a.perms + k
