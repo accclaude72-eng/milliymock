@@ -47,6 +47,42 @@ export function makePassword(random: Uint8Array): string {
   return `${a}-${d}-${e}`;
 }
 
+/* ------------------------------------------------------------ short logins */
+
+/** Latin letters of a name ("O‘rinova" → "orinova"), same rules as loginBase. */
+export function nameSlug(s: string): string {
+  return loginBase(s, "").replace(/^oqituvchi/, "").replace(/\./g, "");
+}
+
+/**
+ * Short login from a first name: students "dilnoza482", teachers "t.dilnoza42".
+ * The digits come from `random`; callers retry with fresh bytes when the login is taken.
+ */
+export function shortLogin(first: string, last: string, role: "student" | "teacher", random: Uint8Array): string {
+  const a = nameSlug(first) || nameSlug(last) || "user";
+  const b = nameSlug(last).slice(0, 1);
+  const head = `${a.slice(0, 8)}${b}`;
+  const n = role === "teacher" ? 2 : 3;
+  const digits = [...random.slice(0, n)].map((x) => String(x % 10)).join("");
+  return `${role === "teacher" ? "t." : ""}${head}${digits}`;
+}
+
+const SHORT_LETTERS = "abcdefghjkmnpqrstuvwxyz";
+const SHORT_DIGITS = "23456789";
+
+/** Short readable password: 3 letters + 3 digits, e.g. "kmr482" (no 0/o/1/l/i). */
+export function shortPassword(random: Uint8Array): string {
+  if (random.length < 6) throw new Error("need 6 random bytes");
+  const r = [...random];
+  return r.slice(0, 3).map((b) => SHORT_LETTERS[b % SHORT_LETTERS.length]).join("") + r.slice(3, 6).map((b) => SHORT_DIGITS[b % SHORT_DIGITS.length]).join("");
+}
+
+/** Synthetic auth e-mail behind a generated student login (never shown, no mail is sent to it). */
+export const studentEmail = (login: string) => `${login}@oquvchi.milliymock.vercel.app`;
+
+/** True for logins made by shortLogin (not an e-mail and not a candidate ID). */
+export const isShortLogin = (l: string) => /^(t\.)?[a-z0-9]{4,22}$/.test(l);
+
 /* ------------------------------------------------------------------- weeks */
 
 /** ISO date (YYYY-MM-DD) of the Monday of the week containing `d` (UTC). */

@@ -391,7 +391,7 @@ fun MotivationCard() {
 @Composable
 fun InboxCard(n: InboxItem) {
     var open by remember { mutableStateOf(false) }
-    val c = when (n.kind) { "progress_up" -> Good; "progress_down" -> Low; else -> CompositionLocalBrand.brand.primary }
+    val c = when (n.kind) { "progress_up" -> Good; "progress_down", "attendance" -> Low; "answer" -> Good; else -> CompositionLocalBrand.brand.primary }
     AppCard(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
         Column(Modifier.clickable { open = !open }.padding(14.dp)) {
             Text(n.title, fontWeight = FontWeight.SemiBold, color = c)

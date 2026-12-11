@@ -21,7 +21,7 @@ function agentCfg(n: AgentNo) {
 const SYSTEM = "Sen Best o‘quv markazining AI yordamchisisan. O‘qituvchi topshirig‘ini to‘liq va aniq bajar. Faqat o‘zbek tilida (lotin yozuvida) yoz. Boshqa mavzular, avvalgi suhbatlar yoki shaxsiy rejalar haqida gapirma.";
 
 /** Sends one task to a Base44 agent and returns its answer text. */
-export async function askAgent(n: AgentNo, task: string, timeoutMs = 240_000): Promise<string> {
+export async function askAgent(n: AgentNo, task: string, timeoutMs = 240_000, fileUrls: string[] = []): Promise<string> {
   const c = agentCfg(n);
   let cid = convCache.get(n);
   if (!cid) {
@@ -33,7 +33,7 @@ export async function askAgent(n: AgentNo, task: string, timeoutMs = 240_000): P
   const r = await fetch(`${c.base}/conversations/${cid}/messages`, {
     method: "POST",
     headers: c.headers,
-    body: JSON.stringify({ role: "user", content: `${SYSTEM}\n\n${task}` }),
+    body: JSON.stringify({ role: "user", content: `${SYSTEM}\n\n${task}`, ...(fileUrls.length ? { file_urls: fileUrls } : {}) }),
     signal: AbortSignal.timeout(timeoutMs),
   });
   if (!r.ok) {

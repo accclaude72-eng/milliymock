@@ -2,9 +2,9 @@ import { z } from "zod";
 import { requireAdmin } from "@/lib/server/admin-session";
 import { ApiError, assertSameOrigin, ok, readJson, route } from "@/lib/server/http";
 import { audit } from "@/lib/server/repo";
+import { createTeacher } from "@/lib/server/accounts";
 import { newPassword, type TeacherRow } from "@/lib/server/school";
 import { must, sb } from "@/lib/server/supabase";
-import { loginBase, teacherEmail, uniqueLogin } from "@/lib/school";
 
 /** All teachers with how many groups each one has. */
 export const GET = route(async () => {
@@ -44,24 +44,9 @@ export const POST = route(async (req) => {
   const b = Input.parse(await readJson(req));
 
   if (b.action === "create") {
-    const base = loginBase(b.firstName, b.lastName);
-    const taken = ((must(await sb().from("teachers").select("login").like("login", `${base}%`), "logins") ?? []) as { login: string }[]).map((r) => r.login);
-    const login = uniqueLogin(base, taken);
-    const password = newPassword();
-    const { data, error } = await sb().auth.admin.createUser({ email: teacherEmail(login), password, email_confirm: true, user_metadata: { role: "teacher", name: `${b.firstName} ${b.lastName}` } });
-    if (error || !data.user) {
-      console.error("[teachers] create user", error);
-      throw new ApiError(500, "create_failed", "O‘qituvchi hisobini yaratib bo‘lmadi.");
-    }
-    const uid = data.user.id;
-    const ins = await sb().from("teachers").insert({ user_id: uid, login, first_name: b.firstName, last_name: b.lastName, subject: b.subject || null, phone: b.phone || null });
-    if (ins.error) {
-      await sb().auth.admin.deleteUser(uid).catch(() => undefined);
-      must(ins, "teacher insert");
-    }
-    await sb().from("user_roles").upsert({ user_id: uid, role: "teacher" });
-    await audit("teacher.create", `teachers/${uid}`, { login });
-    return ok({ userId: uid, login, password });
+    // Short "t." login + short password, reserved in app_logins so it never clashes with a student's.
+    const r = await createTeacher(b.firstName, b.lastName, b.subject || null, b.phone || null, "admin");
+    return ok({ userId: r.userId, login: r.login, password: r.password });
   }
 
   const row = must(await sb().from("teachers").select("*").eq("user_id", b.userId).maybeSingle(), "teacher") as TeacherRow | null;

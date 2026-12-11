@@ -32,6 +32,8 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Email
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -114,10 +116,10 @@ class MainActivity : ComponentActivity() {
                         appName = "Student",
                         emoji = "🎓",
                         intro = "Haftalik natijalar, qo‘shimcha darslar, 3D laboratoriyalar va A+ sertifikat yo‘li — hammasi bir joyda.",
-                        loginLabel = "ID raqam yoki email",
-                        loginHint = "MM-26-000123",
+                        loginLabel = "Login, ID raqam yoki email",
+                        loginHint = "masalan: dilnozak482",
                         passwordLabel = "Parol",
-                        footnote = "Saytdagi (milliymock.vercel.app) login va parolingiz bilan kiring.",
+                        footnote = "O‘qituvchingiz yoki administrator bergan login va parol bilan kiring (saytdagi login ham ishlaydi).",
                     ) { login, password ->
                         val d = Http.call("POST", "/api/school/login", JSONObject().put("role", "student").put("login", login).put("password", password)) as JSONObject
                         store.saveSession(d.getJSONObject("session"), d.optString("name"))
@@ -136,7 +138,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-data class Home(val name: String, val candidateId: String, val groups: List<Group>, val results: List<WeeklyResult>, val lessons: List<Lesson>, val labs: Map<String, Boolean>, val aPlus: APlus, val storageKey: String?, val reviews: List<Review>, val tests: List<uz.milliymock.core.TestItem>, val inbox: List<uz.milliymock.core.InboxItem>, val lessonTimes: List<uz.milliymock.core.LessonItem> = emptyList())
+data class Home(val name: String, val candidateId: String, val groups: List<Group>, val results: List<WeeklyResult>, val lessons: List<Lesson>, val labs: Map<String, Boolean>, val aPlus: APlus, val storageKey: String?, val reviews: List<Review>, val tests: List<uz.milliymock.core.TestItem>, val inbox: List<uz.milliymock.core.InboxItem>, val lessonTimes: List<uz.milliymock.core.LessonItem> = emptyList(), val attendance: uz.milliymock.core.Attendance? = null)
 
 private fun parseHome(o: JSONObject): Home {
     val me = o.getJSONObject("me")
@@ -154,11 +156,14 @@ private fun parseHome(o: JSONObject): Home {
         tests = uz.milliymock.core.parseTests(o),
         inbox = uz.milliymock.core.parseInbox(o),
         lessonTimes = uz.milliymock.core.parseLessons(o),
+        attendance = uz.milliymock.core.parseAttendance(o.optJSONObject("attendance")),
     )
 }
 
 private enum class Tab(val label: String, val icon: ImageVector) {
     Results("Natijalar", Icons.AutoMirrored.Filled.List),
+    Quiz("Chaqmoq", Icons.Default.CheckCircle),
+    Ask("Ustoz", Icons.Default.Email),
     Lessons("Darslar", Icons.Default.PlayArrow),
     Labs("Lab", Icons.Default.Build),
     APlusTab("A+", Icons.Default.Star),
@@ -190,11 +195,12 @@ private fun StudentApp(store: SessionStore, onLogout: () -> Unit) {
         }
     }
 
+    androidx.activity.compose.BackHandler(enabled = tab == Tab.APlusTab) { tab = Tab.Profile }
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
             NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
-                Tab.entries.forEach { t ->
+                Tab.entries.filter { it != Tab.APlusTab }.forEach { t ->
                     NavigationBarItem(selected = tab == t, onClick = { tab = t }, icon = { Icon(t.icon, null) }, label = { Text(t.label) })
                 }
             }
@@ -209,10 +215,12 @@ private fun StudentApp(store: SessionStore, onLogout: () -> Unit) {
                     val great = (uz.milliymock.core.summarize(h.results).last ?: 0.0) >= 85.0
                     when (tab) {
                         Tab.Results -> ResultsTab(h)
+                        Tab.Quiz -> QuizTab(store)
+                        Tab.Ask -> AskTab(h.groups, store)
                         Tab.Lessons -> LessonsTab(h, store)
                         Tab.Labs -> LabsTab(h, store) { nonce++ }
                         Tab.APlusTab -> APlusTabView(h)
-                        Tab.Profile -> ProfileTab(h, onLogout)
+                        Tab.Profile -> ProfileTab(h, onLogout) { tab = Tab.APlusTab }
                     }
                     if (great && tab == Tab.Results) uz.milliymock.core.Confetti()
                 }
@@ -231,6 +239,7 @@ private fun ResultsTab(h: Home) {
     LazyColumn(Modifier.fillMaxSize()) {
         header(h, "Salom, ${h.name.substringBefore(' ')}", "Haftalik natijalar", h.groups.joinToString { it.name }.ifBlank { null })
         item { Box(Modifier.appear(0)) { uz.milliymock.core.LevelCard(h.results, h.name) } }
+        h.attendance?.let { a -> item { uz.milliymock.core.AttendanceCard(a) } }
         itemsIndexed(h.tests, key = { _, t -> "t" + t.id }) { i, t -> Box(Modifier.appear(i + 1)) { uz.milliymock.core.CountdownCard(t) } }
         item { Box(Modifier.appear(2)) { uz.milliymock.core.LessonsCard(h.lessonTimes) } }
         item { Box(Modifier.appear(2)) { uz.milliymock.core.MotivationCard() } }
@@ -459,10 +468,23 @@ private fun APlusTabView(h: Home) {
 }
 
 @Composable
-private fun ProfileTab(h: Home, onLogout: () -> Unit) {
+private fun ProfileTab(h: Home, onLogout: () -> Unit, onAPlus: () -> Unit) {
     val ctx = LocalContext.current
     LazyColumn(Modifier.fillMaxSize()) {
         header(h, "Profil", h.name, "ID: ${h.candidateId}")
+        item {
+            AppCard(Modifier.padding(horizontal = 16.dp, vertical = 4.dp).clickable { onAPlus() }) {
+                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("⭐", fontSize = 26.sp)
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("A+ sertifikat yo‘li", fontWeight = FontWeight.SemiBold)
+                        Text("${(h.aPlus.progress * 100).toInt()}% bosib o‘tildi", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Icon(Icons.Default.Star, null, tint = MaterialTheme.colorScheme.primary)
+                }
+            }
+        }
         item { SectionTitle("Guruhlarim") }
         if (h.groups.isEmpty()) item { Text("Hali guruh yo‘q.", modifier = Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
         items(h.groups) { g ->

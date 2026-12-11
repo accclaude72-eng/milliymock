@@ -36,6 +36,9 @@ class Shots {
     private fun fake() {
         SessionStore.fake = { _, path ->
             when {
+                path.startsWith("/api/school/teacher/attendance") -> JSONObject().put("rows", JSONArray(students.mapIndexed { i, st -> JSONObject().put("studentId", st.id).put("name", st.name).put("login", "talaba${i}48${i}").put("present", if (i == 1) false else if (i < 4) true else JSONObject.NULL) }))
+                path.startsWith("/api/school/teacher/messages") -> JSONObject().put("messages", JSONArray().put(JSONObject().put("id", "m1").put("text", "Ertaga dars 15:00 da. Uyga vazifa: 12-mashq.").put("recipients", 6).put("createdAt", "2026-12-10T08:00:00Z")))
+                path.startsWith("/api/school/teacher/questions") -> JSONObject().put("questions", JSONArray().put(JSONObject().put("id", "q1").put("studentName", "Mohinur Karimova").put("groupName", g.name).put("text", "5-masalada nega 22,4 l chiqadi?").put("status", "open").put("createdAt", "2026-12-11T08:00:00Z").put("aiAt", "2026-12-11T10:00:00Z")).put(JSONObject().put("id", "q2").put("studentName", "Bekzod Ergashev").put("groupName", g.name).put("text", "Etanol oksidlanganda nima hosil bo‘ladi?").put("status", "ai").put("answer", "1) Etanol yumshoq oksidlanganda etanal hosil bo‘ladi...\nJavob: CH3CHO").put("createdAt", "2026-12-11T05:00:00Z")))
                 path.startsWith("/api/school/teacher/group?") -> JSONObject().put("results", JSONArray()).put("lessons", JSONArray()).put("reviews", JSONArray())
                 path.startsWith("/api/school/teacher/schedule") -> JSONObject("""{"lessons":[{"id":"a","title":"Kimyo darsi","weekdays":[1,3,5],"time":"15:00"}]}""")
                 path.startsWith("/api/school/teacher/tests") -> JSONObject().put("tests", JSONArray().put(JSONObject().put("id", "t1").put("title", "Haftalik test №12 — organik kimyo").put("startsAt", "2026-12-14T05:00:00Z")))
@@ -55,8 +58,11 @@ class Shots {
         rule.onRoot().captureRoboImage("../shots/teacher-$name.png")
     }
 
-    @Test fun enter() = shot("1-enter") { GroupScreen(g, it, {}, {}) }
-    @Test fun members() = shot("2-members") { Members(g, it) {} }
+    @Test fun attendance() = shot("5-attendance") { AttendanceTab(g, it) }
+    @Test fun messages() = shot("6-messages") { MessagesTab(g, it) }
+    @Test fun questions() = shot("7-questions") { QuestionsScreen(it) {} }
+    @Test fun enter() = shot("1-enter") { GroupScreen(g, it, listOf(g), {}, {}) }
+    @Test fun members() = shot("2-members") { Members(g, it, listOf(g)) {} }
     @Test fun lessons() = shot("3-lessons") { Lessons(g, emptyList(), it) {} }
     @Test fun review() = shot("4-review") { ReviewScreen(g, emptyList(), it) {} }
     @Test fun test() = shot("5-testdate") { TestDateTab(g, it) }

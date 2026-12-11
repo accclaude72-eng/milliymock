@@ -57,11 +57,13 @@ export interface PushMessage {
 }
 
 /** Sends to every registered phone of these users (students and the parents of those students). Never throws. */
-export async function pushTo(userIds: string[], m: PushMessage): Promise<number> {
+export async function pushTo(userIds: string[], m: PushMessage, apps?: ("student" | "parent")[]): Promise<number> {
   const a = sa();
   if (!a || !userIds.length) return 0;
   try {
-    const { data, error } = await sb().from("push_tokens").select("token").in("user_id", [...new Set(userIds)]);
+    let q = sb().from("push_tokens").select("token").in("user_id", [...new Set(userIds)]);
+    if (apps?.length) q = q.in("app", apps);
+    const { data, error } = await q;
     if (error || !data?.length) return 0;
     const auth = await accessToken(a);
     const dead: string[] = [];

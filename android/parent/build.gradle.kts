@@ -21,8 +21,8 @@ android {
         applicationId = "uz.bestacademy.parent"
         minSdk = 26
         targetSdk = 36
-        versionCode = 9
-        versionName = "1.7.1"
+        versionCode = 10
+        versionName = "1.8.0"
     }
     signingConfigs {
         create("release") {

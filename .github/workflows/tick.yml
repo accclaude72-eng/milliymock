@@ -1,0 +1,18 @@
+# Every 15 minutes: hourly chemistry quiz + AI answers for student questions older than 2 hours.
+# Needs the repository secret CRON_SECRET (the same value as in Vercel).
+name: tick
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+permissions: {}
+jobs:
+  tick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - name: Call /api/cron/tick
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          curl -fsS --max-time 300 -H "Authorization: Bearer $CRON_SECRET" https://milliymock.vercel.app/api/cron/tick

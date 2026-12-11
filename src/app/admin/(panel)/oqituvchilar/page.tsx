@@ -35,13 +35,13 @@ interface Found extends Member {
 }
 
 /** Shown once after create/reset: the admin hands these to the teacher. */
-function Credentials({ c, onClose }: { c: { name: string; login: string; password: string }; onClose: () => void }) {
+function Credentials({ c, onClose }: { c: { name: string; login: string; password: string; student?: boolean }; onClose: () => void }) {
   const [copied, setCopied] = useState(false);
-  const text = `Best — o‘qituvchi ilovasi\nO‘qituvchi: ${c.name}\nLogin: ${c.login}\nParol: ${c.password}`;
+  const text = c.student ? `Best — o‘quvchi ilovasi\nO‘quvchi: ${c.name}\nLogin: ${c.login}\nParol: ${c.password}\n(Ota-ona ilovasiga ham shu login va parol bilan kiriladi.)` : `Best — o‘qituvchi ilovasi\nO‘qituvchi: ${c.name}\nLogin: ${c.login}\nParol: ${c.password}`;
   return (
     <div className="rounded-2xl border-2 border-ok bg-ok-soft p-4">
       <p className="font-semibold">{c.name} uchun kirish ma’lumotlari</p>
-      <p className="mt-1 text-xs text-ink-2">Parol faqat hozir ko‘rsatiladi — nusxa olib, o‘qituvchiga bering. Yo‘qolsa, “Yangi parol” tugmasi bilan almashtiring.</p>
+      <p className="mt-1 text-xs text-ink-2">Parol faqat hozir ko‘rsatiladi — nusxa olib, {c.student ? "o‘quvchiga" : "o‘qituvchiga"} bering. Yo‘qolsa, “Yangi parol” tugmasi bilan almashtiring.</p>
       <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 font-mono text-lg">
         <dt className="text-sm text-muted">Login</dt>
         <dd className="select-all">{c.login}</dd>
@@ -73,7 +73,8 @@ export default function TeachersAdmin() {
   const [groups, setGroups] = useState<Group[]>([]);
   const [err, setErr] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
-  const [creds, setCreds] = useState<{ name: string; login: string; password: string } | null>(null);
+  const [creds, setCreds] = useState<{ name: string; login: string; password: string; student?: boolean } | null>(null);
+  const [sf, setSf] = useState({ firstName: "", lastName: "", groupIds: [] as string[] });
   const [busy, setBusy] = useState(false);
   const [tf, setTf] = useState({ firstName: "", lastName: "", subject: "", phone: "" });
   const [gf, setGf] = useState({ name: "", subject: "", teacherId: "" });
@@ -117,6 +118,15 @@ export default function TeachersAdmin() {
     });
   };
 
+  const createStudent = (e: React.FormEvent) => {
+    e.preventDefault();
+    void run(async () => {
+      const r = await adminApi<{ login: string; password: string; name: string }>("/api/admin/students", { method: "POST", body: { action: "create", ...sf } });
+      setCreds({ name: r.name, login: r.login, password: r.password, student: true });
+      setSf({ firstName: "", lastName: "", groupIds: sf.groupIds });
+    });
+  };
+
   const createGroup = (e: React.FormEvent) => {
     e.preventDefault();
     void run(async () => {
@@ -156,6 +166,37 @@ export default function TeachersAdmin() {
           <button className="btn" disabled={busy}>
             Login va parol yaratish
           </button>
+        </form>
+      </section>
+
+      <section className="rounded-2xl border border-hair bg-card p-4">
+        <h2 className="font-semibold">Yangi o‘quvchi — qisqa login va parol</h2>
+        <p className="mt-1 text-xs text-ink-2">Ism-familiyani yozing va guruh(lar)ni belgilang. Login (masalan, dilnozaa482) va parol (masalan, kmr482) avtomatik yaratiladi; o‘quvchi “Best O‘quvchi” ilovasiga shu bilan kiradi. Loginlar hech qachon takrorlanmaydi, o‘qituvchi loginlari esa doim “t.” bilan boshlanadi.</p>
+        <form onSubmit={createStudent} className="mt-3 space-y-2">
+          <div className="grid gap-2 sm:grid-cols-3">
+            <input className="field" required placeholder="Ism" value={sf.firstName} onChange={(e) => setSf({ ...sf, firstName: e.target.value })} maxLength={60} />
+            <input className="field" required placeholder="Familiya" value={sf.lastName} onChange={(e) => setSf({ ...sf, lastName: e.target.value })} maxLength={60} />
+            <button className="btn" disabled={busy}>
+              O‘quvchi yaratish
+            </button>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {groups.map((g) => {
+              const on = sf.groupIds.includes(g.id);
+              return (
+                <button
+                  type="button"
+                  key={g.id}
+                  className={cx("rounded-full border px-3 py-1 text-xs", on ? "border-accent bg-accent text-white" : "border-hair")}
+                  onClick={() => setSf({ ...sf, groupIds: on ? sf.groupIds.filter((x) => x !== g.id) : [...sf.groupIds, g.id].slice(0, 10) })}
+                >
+                  {on ? "✓ " : ""}
+                  {g.name}
+                </button>
+              );
+            })}
+            {!groups.length && <span className="text-xs text-muted">Avval guruh yarating.</span>}
+          </div>
         </form>
       </section>
 
@@ -254,7 +295,7 @@ export default function TeachersAdmin() {
               {groups
                 .filter((g) => g.teacherId === tid)
                 .map((g) => (
-                  <GroupCard key={g.id} g={g} teachers={teachers ?? []} teacherName={tName(g.teacherId)} open={open === g.id} onToggle={() => setOpen(open === g.id ? null : g.id)} run={run} busy={busy} />
+                  <GroupCard key={g.id} g={g} teachers={teachers ?? []} teacherName={tName(g.teacherId)} open={open === g.id} onToggle={() => setOpen(open === g.id ? null : g.id)} run={run} busy={busy} onCreds={setCreds} />
                 ))}
             </div>
           ))}
@@ -272,6 +313,7 @@ function GroupCard({
   onToggle,
   run,
   busy,
+  onCreds,
 }: {
   g: Group;
   teachers: Teacher[];
@@ -280,6 +322,7 @@ function GroupCard({
   onToggle: () => void;
   run: (fn: () => Promise<void>, done?: string) => Promise<void>;
   busy: boolean;
+  onCreds: (c: { name: string; login: string; password: string; student?: boolean }) => void;
 }) {
   const [q, setQ] = useState("");
   const [found, setFound] = useState<Found[]>([]);
@@ -359,9 +402,24 @@ function GroupCard({
                   <span>
                     {s.name} <span className="text-xs text-muted">{s.candidateId}</span>
                   </span>
-                  <button className="btn-ghost btn-sm" disabled={busy} onClick={() => run(() => adminApi("/api/admin/groups", { method: "POST", body: { action: "remove", id: g.id, userId: s.userId } }), `${s.name} guruhdan chiqarildi.`)}>
-                    Chiqarish
-                  </button>
+                  <span className="flex gap-1">
+                    <button
+                      className="btn-ghost btn-sm"
+                      disabled={busy}
+                      title="Generatsiya qilingan login uchun yangi parol"
+                      onClick={() =>
+                        run(async () => {
+                          const r = await adminApi<{ login: string; password: string }>("/api/admin/students", { method: "POST", body: { action: "reset", studentId: s.userId } });
+                          onCreds({ name: s.name, ...r, student: true });
+                        })
+                      }
+                    >
+                      Yangi parol
+                    </button>
+                    <button className="btn-ghost btn-sm" disabled={busy} onClick={() => run(() => adminApi("/api/admin/groups", { method: "POST", body: { action: "remove", id: g.id, userId: s.userId } }), `${s.name} guruhdan chiqarildi.`)}>
+                      Chiqarish
+                    </button>
+                  </span>
                 </li>
               ))}
               {g.students.length === 0 && <li className="px-3 py-3 text-sm text-muted">Hali o‘quvchi yo‘q.</li>}
