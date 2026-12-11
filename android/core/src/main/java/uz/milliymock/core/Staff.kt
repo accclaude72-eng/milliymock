@@ -246,7 +246,7 @@ fun AiTestsTab(groupId: String, store: SessionStore, canSms: Boolean) {
     var busy by remember { mutableStateOf(false) }
     LaunchedEffect(nonce) {
         try {
-            val r = store.authed("GET", "/api/school/teacher/tests?groupId=$groupId") as JSONObject
+            val r = store.authed("GET", "/api/school/teacher/ai-tests?groupId=$groupId") as JSONObject
             tests = r.optJSONArray("tests").mapObj { TestItem2(it.getString("id"), it.optString("title"), it.optInt("variants"), it.optJSONArray("questions")?.let { a -> (0 until a.length()).map { i -> a.getInt(i) } } ?: emptyList(), it.optInt("sheets"), it.optInt("done"), if (it.isNull("average")) null else it.optDouble("average")) }
             topics = runCatching { parseTopics(store.authed("GET", "/api/school/teacher/topics?groupId=$groupId") as JSONObject) }.getOrDefault(emptyList())
         } catch (e: ApiError) { msg = false to (e.message ?: "Xatolik"); if (tests == null) tests = emptyList() }
@@ -286,7 +286,7 @@ fun AiTestsTab(groupId: String, store: SessionStore, canSms: Boolean) {
                             busy = true
                             scope.launch {
                                 try {
-                                    val r = store.authed("POST", "/api/school/teacher/tests", JSONObject().put("action", "create").put("groupId", groupId).put("title", title.trim()).put("topicId", topicId ?: JSONObject.NULL).put("keys", JSONArray((0 until variants).map { keys[it] }))) as JSONObject
+                                    val r = store.authed("POST", "/api/school/teacher/ai-tests", JSONObject().put("action", "create").put("groupId", groupId).put("title", title.trim()).put("topicId", topicId ?: JSONObject.NULL).put("keys", JSONArray((0 until variants).map { keys[it] }))) as JSONObject
                                     title = ""; (0..2).forEach { keys[it] = "" }; topicId = null
                                     open = r.getString("id")
                                     nonce++
@@ -331,7 +331,7 @@ private fun TestSheets(testId: String, store: SessionStore, canSms: Boolean, onB
     var expanded by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(nonce) {
         try {
-            val o = store.authed("GET", "/api/school/teacher/tests?id=$testId") as JSONObject
+            val o = store.authed("GET", "/api/school/teacher/ai-tests?id=$testId") as JSONObject
             title = o.optString("title")
             val qs = o.optJSONArray("questions")?.let { a -> (0 until a.length()).map { a.getInt(it) } } ?: emptyList()
             info = "${o.optInt("variants")} variant · ${qs.joinToString("/")} savol"
@@ -351,9 +351,9 @@ private fun TestSheets(testId: String, store: SessionStore, canSms: Boolean, onB
         scope.launch {
             try {
                 val bytes = jpegBytes(ctx, uri)
-                val up = store.authed("POST", "/api/school/teacher/tests", JSONObject().put("action", "upload").put("testId", testId).put("studentId", sid)) as JSONObject
+                val up = store.authed("POST", "/api/school/teacher/ai-tests", JSONObject().put("action", "upload").put("testId", testId).put("studentId", sid)) as JSONObject
                 Http.putFile(up.getString("uploadUrl"), "image/jpeg", bytes.size.toLong(), ByteArrayInputStream(bytes)) {}
-                store.authed("POST", "/api/school/teacher/tests", JSONObject().put("action", "submit").put("testId", testId).put("studentId", sid).put("path", up.getString("path")))
+                store.authed("POST", "/api/school/teacher/ai-tests", JSONObject().put("action", "submit").put("testId", testId).put("studentId", sid).put("path", up.getString("path")))
                 row?.status = "pending"
                 nonce++
             } catch (e: ApiError) { row?.status = "error"; msg = false to (e.message ?: "Xatolik") }
@@ -382,7 +382,7 @@ private fun TestSheets(testId: String, store: SessionStore, canSms: Boolean, onB
             OutlinedButton(onClick = {
                 scope.launch {
                     try {
-                        val o = store.authed("POST", "/api/school/teacher/tests", JSONObject().put("action", "sms").put("testId", testId)) as JSONObject
+                        val o = store.authed("POST", "/api/school/teacher/ai-tests", JSONObject().put("action", "sms").put("testId", testId)) as JSONObject
                         val miss = o.optJSONArray("missing")?.length() ?: 0
                         msg = true to "${o.optInt("queued")} ta SMS navbatga qo‘yildi.${if (miss > 0) " $miss nafar o‘quvchida ota-ona raqami yo‘q." else ""}"
                     } catch (e: ApiError) { msg = false to (e.message ?: "Xatolik") }
