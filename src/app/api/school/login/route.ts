@@ -1,9 +1,9 @@
 import { z } from "zod";
 import { ApiError, clientIp, ok, readJson, route } from "@/lib/server/http";
 import { rateLimit } from "@/lib/server/repo";
-import { loginParent, loginStudent, loginTeacher } from "@/lib/server/school";
+import { loginAssistant, loginParent, loginStudent, loginTeacher } from "@/lib/server/school";
 
-const Input = z.object({ role: z.enum(["student", "parent", "teacher"]), login: z.string().trim().min(3).max(120), password: z.string().min(1).max(200) });
+const Input = z.object({ role: z.enum(["student", "parent", "teacher", "assistant"]), login: z.string().trim().min(3).max(120), password: z.string().min(1).max(200) });
 
 /**
  * Sign-in for the Android apps and the web parent/teacher panels.
@@ -19,6 +19,6 @@ export const POST = route(async (req) => {
     const r = await loginParent(b.login, b.password);
     return ok({ role: "parent", parentToken: r.token, expiresAt: r.expiresAt, name: r.childName });
   }
-  const r = b.role === "teacher" ? await loginTeacher(b.login, b.password) : await loginStudent(b.login, b.password);
+  const r = b.role === "teacher" ? await loginTeacher(b.login, b.password) : b.role === "assistant" ? await loginAssistant(b.login, b.password) : await loginStudent(b.login, b.password);
   return ok({ role: b.role, session: r.session, name: r.name });
 });

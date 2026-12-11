@@ -182,6 +182,7 @@ private fun TeacherApp(store: SessionStore, onLogout: () -> Unit) {
         if (screen == "ai") { AiScreen(store, groups.orEmpty()) { screen = null }; return@Surface }
         if (screen == "tracker") { TrackerScreen(store) { screen = null }; return@Surface }
         if (screen == "questions") { QuestionsScreen(store) { screen = null }; return@Surface }
+        if (screen == "assistants") { AssistantsScreen(store) { screen = null }; return@Surface }
         if (screen == "student") {
             BackHandler { screen = null }
             LazyColumn(Modifier.fillMaxSize().imePadding()) {
@@ -223,12 +224,12 @@ private fun TeacherApp(store: SessionStore, onLogout: () -> Unit) {
                     }
                     item {
                         Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            listOf(Triple("questions", "❓", "Savollar"), Triple("student", "👤", "Yangi o‘quvchi")).forEach { (k, e, l) ->
+                            listOf(Triple("questions", "❓", "Savollar"), Triple("student", "👤", "Yangi o‘quvchi"), Triple("assistants", "🧑‍💼", "Assistentlar")).forEach { (k, e, l) ->
                                 AppCard(Modifier.weight(1f).clickable { screen = k }) {
                                     Column(Modifier.padding(16.dp)) {
                                         Text(e, fontSize = 28.sp)
                                         Text(l, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                                        Text(if (k == "questions") "Rasmli savollarga javob" else "Login va parol yaratish", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text(when (k) { "questions" -> "Rasmli savollar"; "student" -> "Login va parol"; else -> "Ruxsat bering" }, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                 }
                             }
@@ -307,23 +308,25 @@ internal fun GroupScreen(g: TGroup, store: SessionStore, allGroups: List<TGroup>
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Orqaga", tint = Color.White) }
         }
         PrimaryScrollableTabRow(selectedTabIndex = tab, containerColor = MaterialTheme.colorScheme.background, edgePadding = 8.dp) {
-            listOf("🙋 Yo‘qlama", "📝 Natija", "📈 Tarix", "📚 Darslar", "✅ Tekshirish", "👥 O‘quvchilar ${g.students.size}", "💬 Xabarlar", "⚡ Chaqmoq", "⏰ Taymer", "🔔 Jadval").forEachIndexed { i, t -> Tab(selected = tab == i, onClick = { tab = i }, text = { Text(t) }) }
+            listOf("🙋 Yo‘qlama", "🧪 AI test", "🎯 Mavzular", "📝 Natija", "📈 Tarix", "📚 Darslar", "✅ Tekshirish", "👥 O‘quvchilar ${g.students.size}", "💬 Xabarlar", "⚡ Chaqmoq", "⏰ Taymer", "🔔 Jadval").forEachIndexed { i, t -> Tab(selected = tab == i, onClick = { tab = i }, text = { Text(t) }) }
         }
         if (error != null) Text(error!!, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(16.dp))
         val names = remember(g) { g.students.associate { it.id to it.name } }
         when (tab) {
-            0 -> AttendanceTab(g, store)
-            1 -> EnterResults(g, store) { nonce++ }
-            2 -> {
+            0 -> uz.milliymock.core.AttendanceTab(g.id, store)
+            1 -> uz.milliymock.core.AiTestsTab(g.id, store, canSms = true)
+            2 -> uz.milliymock.core.TopicsTab(g.id, store, canEdit = true, canSms = true)
+            3 -> EnterResults(g, store) { nonce++ }
+            4 -> {
                 val r = results
                 if (r == null) Loading() else History(r, names, store) { nonce++ }
             }
-            3 -> Lessons(g, lessons, store) { nonce++ }
-            4 -> ReviewScreen(g, reviews, store) { nonce++ }
-            5 -> Members(g, store, allGroups, onMembers)
-            6 -> MessagesTab(g, store)
-            7 -> QuizBoardTab(g, store)
-            8 -> TestDateTab(g, store)
+            5 -> Lessons(g, lessons, store) { nonce++ }
+            6 -> ReviewScreen(g, reviews, store) { nonce++ }
+            7 -> Members(g, store, allGroups, onMembers)
+            8 -> MessagesTab(g, store)
+            9 -> QuizBoardTab(g, store)
+            10 -> TestDateTab(g, store)
             else -> ScheduleTab(g, store)
         }
     }
@@ -652,6 +655,7 @@ internal fun Members(g: TGroup, store: SessionStore, allGroups: List<TGroup>, on
                         Text(s.name, fontWeight = FontWeight.SemiBold)
                         Text(s.candidateId, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
+                    ContactsButton(s, store)
                     ResetPasswordButton(s, store)
                     TextButton(enabled = !busy, onClick = { act(JSONObject().put("action", "remove").put("studentId", s.id), "${s.name} chiqarildi.") }) { Text("Chiqarish") }
                 }

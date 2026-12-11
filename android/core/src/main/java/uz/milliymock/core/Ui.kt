@@ -89,6 +89,8 @@ object Brands {
     val Parent = Brand(Color(0xFF1F7A4D), Color(0xFF0B2E22), Color(0xFFF4C430))
     val Teacher = Brand(Color(0xFF2563EB), Color(0xFF0B1D4A), Color(0xFF9AD7FF))
     val Admin = Brand(Color(0xFF7C3AED), Color(0xFF14102E), Color(0xFFE9C46A))
+    val Assistant = Brand(Color(0xFFEA580C), Color(0xFF431407), Color(0xFFFED7AA))
+    val Sms = Brand(Color(0xFF0F766E), Color(0xFF042F2E), Color(0xFF99F6E4))
 }
 
 val Good = Color(0xFF1D7A4B)

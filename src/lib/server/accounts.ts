@@ -3,7 +3,8 @@ import { randomBytes } from "node:crypto";
 import { ApiError } from "@/lib/server/http";
 import { audit, createProfile } from "@/lib/server/repo";
 import { must, sb } from "@/lib/server/supabase";
-import { shortLogin, shortPassword, studentEmail, teacherEmail } from "@/lib/school";
+import { assistantEmail, shortLogin, shortPassword, studentEmail, teacherEmail } from "@/lib/school";
+import { normalizePhone } from "@/lib/sms";
 
 /**
  * Generated accounts with short logins. Every login is reserved in public.app_logins
@@ -26,13 +27,13 @@ async function loginFree(login: string): Promise<boolean> {
 }
 
 /** Creates the auth user under a fresh short login (retries on any clash). */
-async function reserve(firstName: string, lastName: string, role: "student" | "teacher", by: string): Promise<NewAccount> {
+export async function reserve(firstName: string, lastName: string, role: "student" | "teacher" | "assistant", by: string): Promise<NewAccount> {
   for (let attempt = 0; attempt < 8; attempt++) {
     const login = shortLogin(firstName, lastName, role, randomBytes(3));
     if (!(await loginFree(login))) continue;
     const password = newShortPassword();
     const { data, error } = await sb().auth.admin.createUser({
-      email: role === "teacher" ? teacherEmail(login) : studentEmail(login),
+      email: role === "teacher" ? teacherEmail(login) : role === "assistant" ? assistantEmail(login) : studentEmail(login),
       password,
       email_confirm: true,
       user_metadata: { role, name: `${firstName} ${lastName}`.trim() },
@@ -54,10 +55,35 @@ async function reserve(firstName: string, lastName: string, role: "student" | "t
 }
 
 /** Student account + profile (Candidate ID) + membership in the chosen groups. */
-export async function createStudent(firstName: string, lastName: string, groupIds: string[], by: string): Promise<NewAccount & { candidateId: string }> {
+export interface Contacts {
+  phone?: string | null;
+  parentPhone?: string | null;
+  parentName?: string | null;
+}
+
+/** Saves the student's and parent's phone numbers (used for SMS from the centre's phone). */
+export async function saveContacts(userId: string, c: Contacts): Promise<void> {
+  const phone = normalizePhone(c.phone);
+  const parent = normalizePhone(c.parentPhone);
+  if (c.phone && !phone) throw new ApiError(400, "bad_phone", "O‘quvchi telefon raqami noto‘g‘ri.");
+  if (c.parentPhone && !parent) throw new ApiError(400, "bad_phone", "Ota-ona telefon raqami noto‘g‘ri.");
+  must(await sb().from("student_contacts").upsert({ user_id: userId, phone, parent_phone: parent, parent_name: c.parentName?.trim() || null, updated_at: new Date().toISOString() }), "contacts");
+}
+
+export async function contactsOf(ids: string[]): Promise<Map<string, { phone: string | null; parentPhone: string | null; parentName: string | null }>> {
+  if (!ids.length) return new Map();
+  const rows = (must(await sb().from("student_contacts").select("user_id, phone, parent_phone, parent_name").in("user_id", ids), "contacts of") ?? []) as { user_id: string; phone: string | null; parent_phone: string | null; parent_name: string | null }[];
+  return new Map(rows.map((r) => [r.user_id, { phone: r.phone, parentPhone: r.parent_phone, parentName: r.parent_name }]));
+}
+
+export async function createStudent(firstName: string, lastName: string, groupIds: string[], by: string, contacts: Contacts = {}): Promise<NewAccount & { candidateId: string }> {
+  // Check the numbers before an account exists.
+  if (contacts.phone && !normalizePhone(contacts.phone)) throw new ApiError(400, "bad_phone", "O‘quvchi telefon raqami noto‘g‘ri.");
+  if (contacts.parentPhone && !normalizePhone(contacts.parentPhone)) throw new ApiError(400, "bad_phone", "Ota-ona telefon raqami noto‘g‘ri.");
   const acc = await reserve(firstName, lastName, "student", by);
   try {
-    const p = await createProfile(acc.userId, studentEmail(acc.login), { firstName, lastName }, true);
+    const p = await createProfile(acc.userId, studentEmail(acc.login), { firstName, lastName, phone: normalizePhone(contacts.phone) ?? undefined }, true);
+    if (contacts.phone || contacts.parentPhone || contacts.parentName) await saveContacts(acc.userId, contacts);
     if (groupIds.length) must(await sb().from("group_students").upsert(groupIds.map((g) => ({ group_id: g, user_id: acc.userId })), { onConflict: "group_id,user_id", ignoreDuplicates: true }), "group add");
     await audit("student.create", `users/${acc.userId}`, { login: acc.login, groups: groupIds.length }, by);
     return { ...acc, candidateId: p.candidateId };

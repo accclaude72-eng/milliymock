@@ -26,6 +26,8 @@ const NAV = [
   { href: "/admin/sertifikatlar", label: "Sertifikat va bot", code: "15" },
   { href: "/admin/laboratoriya", label: "Laboratoriyaga ruxsat", code: "16" },
   { href: "/admin/oqituvchilar", label: "O‘qituvchilar va guruhlar", code: "17" },
+  { href: "/admin/nazorat", label: "CEO nazorati", code: "18" },
+  { href: "/admin/sms", label: "SMS markazi", code: "19" },
 ];
 
 function isActive(pathname: string | null, href: string): boolean {
@@ -77,7 +79,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           <Link href="/admin" className="text-sm [&_*]:!text-paper [&_.ring-ink]:ring-paper">
             <Logo />
           </Link>
-          <p className="hidden font-mono text-[0.62rem] uppercase tracking-[0.16em] text-paper/50 lg:mt-2 lg:block">Boshqaruv paneli</p>
+          <p className="hidden font-mono text-[0.62rem] uppercase tracking-[0.16em] text-paper/50 lg:mt-2 lg:block">CEO paneli</p>
           <button
             type="button"
             className="btn btn-sm !border-paper/40 !bg-transparent !text-paper !shadow-none lg:hidden"

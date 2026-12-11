@@ -74,7 +74,7 @@ export default function TeachersAdmin() {
   const [err, setErr] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [creds, setCreds] = useState<{ name: string; login: string; password: string; student?: boolean } | null>(null);
-  const [sf, setSf] = useState({ firstName: "", lastName: "", groupIds: [] as string[] });
+  const [sf, setSf] = useState({ firstName: "", lastName: "", phone: "", parentPhone: "", groupIds: [] as string[] });
   const [busy, setBusy] = useState(false);
   const [tf, setTf] = useState({ firstName: "", lastName: "", subject: "", phone: "" });
   const [gf, setGf] = useState({ name: "", subject: "", teacherId: "" });
@@ -123,7 +123,7 @@ export default function TeachersAdmin() {
     void run(async () => {
       const r = await adminApi<{ login: string; password: string; name: string }>("/api/admin/students", { method: "POST", body: { action: "create", ...sf } });
       setCreds({ name: r.name, login: r.login, password: r.password, student: true });
-      setSf({ firstName: "", lastName: "", groupIds: sf.groupIds });
+      setSf({ firstName: "", lastName: "", phone: "", parentPhone: "", groupIds: sf.groupIds });
     });
   };
 
@@ -176,6 +176,8 @@ export default function TeachersAdmin() {
           <div className="grid gap-2 sm:grid-cols-3">
             <input className="field" required placeholder="Ism" value={sf.firstName} onChange={(e) => setSf({ ...sf, firstName: e.target.value })} maxLength={60} />
             <input className="field" required placeholder="Familiya" value={sf.lastName} onChange={(e) => setSf({ ...sf, lastName: e.target.value })} maxLength={60} />
+            <input className="field" type="tel" placeholder="O‘quvchi tel. (ixtiyoriy)" value={sf.phone} onChange={(e) => setSf({ ...sf, phone: e.target.value })} maxLength={30} />
+            <input className="field" type="tel" placeholder="Ota-ona tel. (SMS uchun)" value={sf.parentPhone} onChange={(e) => setSf({ ...sf, parentPhone: e.target.value })} maxLength={30} />
             <button className="btn" disabled={busy}>
               O‘quvchi yaratish
             </button>

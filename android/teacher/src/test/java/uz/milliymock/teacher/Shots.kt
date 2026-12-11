@@ -58,7 +58,10 @@ class Shots {
         rule.onRoot().captureRoboImage("../shots/teacher-$name.png")
     }
 
-    @Test fun attendance() = shot("5-attendance") { AttendanceTab(g, it) }
+    @Test fun attendance() = shot("5-attendance") { uz.milliymock.core.AttendanceTab(g.id, it) }
+    @Test fun aiTests() = shot("8-ai-tests") { uz.milliymock.core.AiTestsTab(g.id, it, canSms = true) }
+    @Test fun topics() = shot("9-topics") { uz.milliymock.core.TopicsTab(g.id, it, canEdit = true, canSms = true) }
+    @Test fun assistants() = shot("10-assistants") { AssistantsScreen(it) {} }
     @Test fun messages() = shot("6-messages") { MessagesTab(g, it) }
     @Test fun questions() = shot("7-questions") { QuestionsScreen(it) {} }
     @Test fun enter() = shot("1-enter") { GroupScreen(g, it, listOf(g), {}, {}) }

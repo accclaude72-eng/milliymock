@@ -3,7 +3,7 @@ import Link from "next/link";
 
 export const metadata: Metadata = {
   title: "Android ilovalar",
-  description: "Best ilovalari: o‘quvchi, ota-ona va o‘qituvchi uchun alohida Android ilovalar.",
+  description: "Best ilovalari: o‘quvchi, ota-ona, o‘qituvchi va assistent uchun alohida Android ilovalar.",
 };
 
 const APPS = [
@@ -32,7 +32,16 @@ const APPS = [
     emoji: "📘",
     grad: "from-[#0C2A6B] via-[#0EA5E9] to-[#34D399]",
     login: "Administrator bergan login va parol",
-    points: ["Guruhlar va o‘quvchilar ro‘yxati", "Haftalik test ballarini kiritish", "Video, fayl va havolalarni yuklash", "Natijalar tarixi", "AI agentlarga topshiriq berish", "Test sanasi va taymer, o‘quvchilar trackeri"],
+    points: ["Yo‘qlama — “Kelmadi” bosilsa ota-onaga push va SMS", "AI tekshiradigan testlar: varaqni rasmga oling, AI variantni o‘zi aniqlaydi", "Rejadagi mavzular va guruhning o‘zlashtirish foizi", "Ota-onalarga SMS (smartfonsiz ham)", "O‘z assistentlarini qo‘shish va ruxsat berish", "Video, fayl, natijalar tarixi va AI agentlar"],
+  },
+  {
+    file: "/ilovalar/best-academy-assistent.apk",
+    name: "BA Assistant",
+    who: "O‘qituvchi assistentlari uchun",
+    emoji: "🧑‍💼",
+    grad: "from-[#431407] via-[#EA580C] to-[#FDBA74]",
+    login: "Ustoz bergan “a.” bilan boshlanadigan login va parol",
+    points: ["Faqat ustoz ruxsat bergan bo‘limlar", "Yo‘qlama qilish", "Test mavzusi, variantlar soni va javoblar kalitini kiritish", "O‘quvchi varaqlarini rasmga olish — AI tekshiradi", "Ota-onalarga SMS", "Har bir amal ustoz va CEO’ga ko‘rinadi"],
   },
 ];
 
@@ -40,10 +49,10 @@ export default function Page() {
   return (
     <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
       <p className="eyebrow">Android</p>
-      <h1 className="display mt-2 text-5xl leading-tight">Uchta ilova — har kim uchun o‘zi</h1>
+      <h1 className="display mt-2 text-5xl leading-tight">To‘rtta ilova — har kim uchun o‘zi</h1>
       <p className="mt-3 max-w-2xl text-ink-2">Ilovalar internet orqali saytning o‘zi bilan ishlaydi: o‘qituvchi kiritgan natija bir zumda o‘quvchi va ota-onaga ko‘rinadi.</p>
 
-      <div className="mt-8 grid gap-5 md:grid-cols-3">
+      <div className="mt-8 grid gap-5 md:grid-cols-2 xl:grid-cols-4">
         {APPS.map((a) => (
           <article key={a.file} className="flex flex-col overflow-hidden rounded-3xl border border-hair bg-card">
             <div className={`bg-gradient-to-br ${a.grad} p-6 text-white`}>

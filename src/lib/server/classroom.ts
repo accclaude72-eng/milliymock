@@ -10,6 +10,7 @@ import { askAgent } from "@/lib/server/school-live";
 import { readUrl } from "@/lib/server/storage";
 import { must, sb } from "@/lib/server/supabase";
 import { loginsOf } from "@/lib/server/accounts";
+import { smsParents } from "@/lib/server/sms";
 
 /* ============================================================ attendance */
 
@@ -43,7 +44,7 @@ export async function groupAttendance(t: TeacherRow, groupId: string, day = toda
  * Saves marks. A student newly marked absent → their parent's phone gets an instant alert
  * (and an inbox note). Switching back to "came" removes that alert.
  */
-export async function markAttendance(t: TeacherRow, groupId: string, day: string, marks: { studentId: string; present: boolean }[]) {
+export async function markAttendance(t: TeacherRow, groupId: string, day: string, marks: { studentId: string; present: boolean }[], actor = `teacher:${t.user_id}`) {
   if (!dayOk(day)) throw new ApiError(400, "bad_day", "Faqat bugun yoki oxirgi 7 kun uchun yo‘qlama qilish mumkin.");
   const g = await assertTeachesGroup(t.user_id, groupId);
   const mem = new Set(((must(await sb().from("group_students").select("user_id").eq("group_id", groupId), "members") ?? []) as { user_id: string }[]).map((m) => m.user_id));
@@ -90,13 +91,19 @@ export async function markAttendance(t: TeacherRow, groupId: string, day: string
     // Parents' phones only — instantly.
     await Promise.all(saved.map((r) => pushTo([r.user_id], { type: "inbox", id: r.id, title: r.title, body: r.body.slice(0, 300) }, ["parent"])));
     alerted = saved.length;
+    // Also an SMS from the centre's phone to parents whose number is known (works without a smartphone).
+    const absentIds = saved.map((r) => r.user_id);
+    if (absentIds.length) {
+      const [y, m, d] = day.split("-");
+      await smsParents(absentIds, "absent", () => ({ guruh: g.name, sana: `${d}.${m}.${y}`, ustoz: `${t.first_name} ${t.last_name}`, ustoz_tel: t.phone ?? "" }), actor).catch((e) => console.error("[sms] absent", e));
+    }
   }
   if (nowPresent.length) {
     await sb().from("app_inbox").delete().eq("ref", ref).in("user_id", nowPresent);
     const profiles = await profilesOf(nowPresent);
     await Promise.all(nowPresent.map((id) => pushTo([id], { type: "note", id: `fix:${groupId}:${day}:${id}`, title: `✅ ${profiles.get(id)?.firstName ?? "Farzandingiz"} darsda (tuzatildi)`, body: `${g.name} · ${day}` }, ["parent"])));
   }
-  await audit("attendance.mark", `groups/${groupId}`, { day, n: valid.length, absent: newlyAbsent.length }, `teacher:${t.user_id}`);
+  await audit("attendance.mark", `groups/${groupId}`, { day, n: valid.length, absent: newlyAbsent.length }, actor);
   return { saved: valid.length, alerted };
 }
 
@@ -238,13 +245,13 @@ export async function aiSweep(max = 3): Promise<number> {
   const cutoff = new Date(Date.now() - AI_AFTER_MS).toISOString();
   const stale = new Date(Date.now() - 15 * 60_000).toISOString();
   const rows = (must(
-    await sb().from("student_questions").select("*").eq("status", "open").lt("created_at", cutoff).or(`ai_started_at.is.null,ai_started_at.lt.${stale}`).order("created_at").limit(max),
+    await sb().from("student_questions").select("*").eq("status", "open").lt("created_at", cutoff).or(`ai_started_at.is.null,ai_started_at.lt."${stale}"`).order("created_at").limit(max),
     "overdue questions",
   ) ?? []) as QRow[];
   let done = 0;
   for (const r of rows) {
     // Claim it so parallel sweeps don't answer twice.
-    const claim = (must(await sb().from("student_questions").update({ ai_started_at: new Date().toISOString() }).eq("id", r.id).eq("status", "open").or(`ai_started_at.is.null,ai_started_at.lt.${stale}`).select("id"), "claim") ?? []) as unknown[];
+    const claim = (must(await sb().from("student_questions").update({ ai_started_at: new Date().toISOString() }).eq("id", r.id).eq("status", "open").or(`ai_started_at.is.null,ai_started_at.lt."${stale}"`).select("id"), "claim") ?? []) as unknown[];
     if (!claim.length) continue;
     try {
       const img = r.image_path ? await readUrl(QUESTION_BUCKET, r.image_path, 60).catch(() => null) : null;

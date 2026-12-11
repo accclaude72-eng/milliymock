@@ -1,7 +1,7 @@
 import "server-only";
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { type Session, type SupabaseClient, createClient } from "@supabase/supabase-js";
-import { aPlusPath, isShortLogin, makePassword, pct, studentEmail as syntheticStudentEmail, teacherEmail, type MockScore, type WeeklyResult } from "@/lib/school";
+import { aPlusPath, isShortLogin, makePassword, pct, studentEmail as syntheticStudentEmail, teacherEmail, assistantEmail, type MockScore, type WeeklyResult } from "@/lib/school";
 import type { Attempt, Profile } from "@/lib/types";
 import { ApiError } from "./http";
 import { accessFor } from "./lab-access";
@@ -108,6 +108,15 @@ export async function loginTeacher(login: string, password: string): Promise<{ s
   if (!row) throw new ApiError(401, "bad_credentials", "Login yoki parol noto‘g‘ri.");
   if (!row.active) throw new ApiError(403, "suspended", "Hisobingiz o‘chirilgan. Administrator bilan bog‘laning.");
   const s = await passwordGrant(teacherEmail(row.login), password);
+  return { session: asApp(s), name: `${row.first_name} ${row.last_name}` };
+}
+
+/** Assistant login ("a.…"): same password grant, under the assistant's synthetic e-mail. */
+export async function loginAssistant(login: string, password: string): Promise<{ session: AppSession; name: string }> {
+  const row = must(await sb().from("assistants").select("login, first_name, last_name, active").eq("login", login.trim().toLowerCase()).maybeSingle(), "assistant by login") as { login: string; first_name: string; last_name: string; active: boolean } | null;
+  if (!row) throw new ApiError(401, "bad_credentials", "Login yoki parol noto‘g‘ri.");
+  if (!row.active) throw new ApiError(403, "suspended", "Hisobingiz o‘chirilgan. Ustozingiz bilan bog‘laning.");
+  const s = await passwordGrant(assistantEmail(row.login), password);
   return { session: asApp(s), name: `${row.first_name} ${row.last_name}` };
 }
 

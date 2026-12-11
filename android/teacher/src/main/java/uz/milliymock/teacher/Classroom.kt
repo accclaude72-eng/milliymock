@@ -83,6 +83,8 @@ fun NewStudentCard(groups: List<TGroup>, preselect: String?, store: SessionStore
     val scope = rememberCoroutineScope()
     var first by remember { mutableStateOf("") }
     var last by remember { mutableStateOf("") }
+    var phone by remember { mutableStateOf("") }
+    var parentPhone by remember { mutableStateOf("") }
     val picked = remember { mutableStateMapOf<String, Boolean>().apply { preselect?.let { put(it, true) } } }
     var busy by remember { mutableStateOf(false) }
     var err by remember { mutableStateOf<String?>(null) }
@@ -96,6 +98,11 @@ fun NewStudentCard(groups: List<TGroup>, preselect: String?, store: SessionStore
                 OutlinedTextField(first, { first = it.take(60) }, placeholder = { Text("Ism") }, singleLine = true, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp))
                 OutlinedTextField(last, { last = it.take(60) }, placeholder = { Text("Familiya") }, singleLine = true, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp))
             }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(phone, { phone = it.take(20) }, placeholder = { Text("O‘quvchi tel.") }, singleLine = true, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp), keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Phone))
+                OutlinedTextField(parentPhone, { parentPhone = it.take(20) }, placeholder = { Text("Ota-ona tel.") }, singleLine = true, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp), keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Phone))
+            }
+            Text("Ota-ona raqami bo‘lsa, “Kelmadi” bosilganda unga oddiy SMS ham boradi (smartfon shart emas).", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 groups.forEach { g -> FilterChip(selected = picked[g.id] == true, onClick = { picked[g.id] = picked[g.id] != true }, label = { Text(g.name) }) }
             }
@@ -107,10 +114,12 @@ fun NewStudentCard(groups: List<TGroup>, preselect: String?, store: SessionStore
                     err = null
                     scope.launch {
                         try {
-                            val r = store.authed("POST", "/api/school/teacher/students", JSONObject().put("action", "create").put("firstName", first.trim()).put("lastName", last.trim()).put("groupIds", JSONArray(ids))) as JSONObject
+                            val r = store.authed("POST", "/api/school/teacher/students", JSONObject().put("action", "create").put("firstName", first.trim()).put("lastName", last.trim()).put("groupIds", JSONArray(ids)).put("phone", phone.trim().ifBlank { null } ?: JSONObject.NULL).put("parentPhone", parentPhone.trim().ifBlank { null } ?: JSONObject.NULL)) as JSONObject
                             creds = Creds(r.optString("name"), r.getString("login"), r.getString("password"))
                             first = ""
                             last = ""
+                            phone = ""
+                            parentPhone = ""
                             onCreated()
                         } catch (e: ApiError) {
                             err = e.message
@@ -145,110 +154,6 @@ fun ResetPasswordButton(s: Student, store: SessionStore) {
             }
         }
     }) { Text("Parol") }
-}
-
-/* ======================================================= attendance */
-
-private class Mark(val id: String, val name: String, val login: String?, present: Boolean?) {
-    var present by mutableStateOf(present)
-}
-
-@Composable
-fun AttendanceTab(g: TGroup, store: SessionStore) {
-    val scope = rememberCoroutineScope()
-    val today = remember { LocalDate.now(ZoneId.of("Asia/Tashkent")) }
-    var day by remember { mutableStateOf(today) }
-    var rows by remember { mutableStateOf<List<Mark>?>(null) }
-    var msg by remember { mutableStateOf<Pair<Boolean, String>?>(null) }
-    var nonce by remember { mutableIntStateOf(0) }
-    LaunchedEffect(day, nonce) {
-        rows = null
-        try {
-            val o = store.authed("GET", "/api/school/teacher/attendance?groupId=${g.id}&day=$day") as JSONObject
-            rows = o.optJSONArray("rows").mapObj { Mark(it.getString("studentId"), it.optString("name"), it.str("login"), if (it.isNull("present")) null else it.optBoolean("present")) }
-        } catch (e: ApiError) {
-            msg = false to (e.message ?: "Xatolik")
-            rows = emptyList()
-        }
-    }
-    fun save(marks: List<Pair<Mark, Boolean>>) {
-        val before = marks.map { it.first to it.first.present }
-        marks.forEach { (m, p) -> m.present = p }
-        scope.launch {
-            try {
-                val arr = JSONArray(marks.map { (m, p) -> JSONObject().put("studentId", m.id).put("present", p) })
-                val r = store.authed("POST", "/api/school/teacher/attendance", JSONObject().put("groupId", g.id).put("day", day.toString()).put("marks", arr)) as JSONObject
-                val n = r.optInt("alerted")
-                msg = true to (if (n > 0) "Saqlandi. $n ta ota-onaga darhol xabar yuborildi." else "Saqlandi.")
-            } catch (e: ApiError) {
-                before.forEach { (m, p) -> m.present = p }
-                msg = false to (e.message ?: "Xatolik")
-            }
-        }
-    }
-    LazyColumn(Modifier.fillMaxSize()) {
-        item {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(enabled = day > today.minusDays(7), onClick = { day = day.minusDays(1) }) { Icon(Icons.Default.KeyboardArrowLeft, "Oldingi kun") }
-                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(if (day == today) "Bugun" else if (day == today.minusDays(1)) "Kecha" else "", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("%02d.%02d.%d".format(day.dayOfMonth, day.monthValue, day.year), fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                }
-                IconButton(enabled = day < today, onClick = { day = day.plusDays(1) }) { Icon(Icons.Default.KeyboardArrowRight, "Keyingi kun") }
-            }
-        }
-        val r = rows
-        if (r == null) {
-            item { Loading() }
-            return@LazyColumn
-        }
-        if (r.isEmpty()) {
-            item { EmptyBox("👥", "Guruhda o‘quvchi yo‘q", "Avval “O‘quvchilar” bo‘limida o‘quvchi qo‘shing.") }
-            return@LazyColumn
-        }
-        item {
-            Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                StatTile("Keldi", "${r.count { it.present == true }}", Modifier.weight(1f), Good)
-                StatTile("Kelmadi", "${r.count { it.present == false }}", Modifier.weight(1f), Low)
-                StatTile("Belgilanmagan", "${r.count { it.present == null }}", Modifier.weight(1f))
-            }
-        }
-        item {
-            Column(Modifier.padding(16.dp)) {
-                OutlinedButton(onClick = { save(r.filter { it.present == null }.map { it to true }) }, enabled = r.any { it.present == null }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
-                    Text("✅ Qolganlarning hammasi keldi")
-                }
-                Text("“Kelmadi” bosilsa, ota-onaning telefoniga darhol xabar boradi. Xato bosilsa, “Keldi”ni bosing — xabar bekor qilinadi.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
-                msg?.let { (ok, t) -> Text(t, color = if (ok) Good else MaterialTheme.colorScheme.error, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp)) }
-            }
-        }
-        items(r, key = { it.id }) { m ->
-            AppCard(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
-                Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.width(6.dp).height(40.dp).clip(RoundedCornerShape(3.dp)).background(when (m.present) { true -> Good; false -> Low; null -> MaterialTheme.colorScheme.outlineVariant }))
-                    Spacer(Modifier.width(10.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(m.name, fontWeight = FontWeight.SemiBold)
-                        m.login?.let { Text(it, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                    }
-                    Button(
-                        onClick = { if (m.present != true) save(listOf(m to true)) },
-                        colors = ButtonDefaults.buttonColors(containerColor = if (m.present == true) Good else MaterialTheme.colorScheme.surfaceVariant, contentColor = if (m.present == true) Color.White else MaterialTheme.colorScheme.onSurface),
-                        shape = RoundedCornerShape(10.dp),
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp),
-                    ) { Text("Keldi") }
-                    Spacer(Modifier.width(6.dp))
-                    Button(
-                        onClick = { if (m.present != false) save(listOf(m to false)) },
-                        colors = ButtonDefaults.buttonColors(containerColor = if (m.present == false) Low else MaterialTheme.colorScheme.surfaceVariant, contentColor = if (m.present == false) Color.White else MaterialTheme.colorScheme.onSurface),
-                        shape = RoundedCornerShape(10.dp),
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp),
-                    ) { Text("Kelmadi") }
-                }
-            }
-        }
-        item { Spacer(Modifier.height(24.dp)) }
-    }
 }
 
 /* ======================================================= messages: send, history, delete */
@@ -434,6 +339,139 @@ fun QuizBoardTab(g: TGroup, store: SessionStore) {
                     Text(if (b.answered == 0) "Bu hafta ishlamagan" else "${b.answered} ta javob · ${b.correct} to‘g‘ri", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Text(b.accuracy?.let { "$it%" } ?: "—", fontWeight = FontWeight.Bold, color = b.accuracy?.let { if (it >= 80) Good else if (it >= 50) Mid else Low } ?: MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        item { Spacer(Modifier.height(24.dp)) }
+    }
+}
+
+/* ======================================================= phone numbers of a student */
+
+@Composable
+fun ContactsButton(s: Student, store: SessionStore) {
+    val scope = rememberCoroutineScope()
+    var open by remember { mutableStateOf(false) }
+    var phone by remember { mutableStateOf("") }
+    var parent by remember { mutableStateOf("") }
+    var parentName by remember { mutableStateOf("") }
+    var err by remember { mutableStateOf<String?>(null) }
+    if (open) AlertDialog(
+        onDismissRequest = { open = false },
+        title = { Text("📞 ${s.name}") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(phone, { phone = it.take(20) }, label = { Text("O‘quvchi telefoni") }, singleLine = true)
+                OutlinedTextField(parent, { parent = it.take(20) }, label = { Text("Ota-ona telefoni (SMS)") }, singleLine = true)
+                OutlinedTextField(parentName, { parentName = it.take(80) }, label = { Text("Ota-ona ismi") }, singleLine = true)
+                err?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 13.sp) }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                scope.launch {
+                    try {
+                        store.authed("POST", "/api/school/teacher/students", JSONObject().put("action", "contacts").put("studentId", s.id).put("phone", phone.ifBlank { null } ?: JSONObject.NULL).put("parentPhone", parent.ifBlank { null } ?: JSONObject.NULL).put("parentName", parentName.ifBlank { null } ?: JSONObject.NULL))
+                        open = false
+                    } catch (e: ApiError) { err = e.message }
+                }
+            }) { Text("Saqlash") }
+        },
+        dismissButton = { TextButton(onClick = { open = false }) { Text("Bekor") } },
+    )
+    TextButton(onClick = {
+        err = null
+        scope.launch {
+            try {
+                val o = store.authed("POST", "/api/school/teacher/students", JSONObject().put("action", "getContacts").put("studentId", s.id)) as JSONObject
+                phone = o.str("phone").orEmpty(); parent = o.str("parentPhone").orEmpty(); parentName = o.str("parentName").orEmpty()
+            } catch (_: ApiError) {}
+            open = true
+        }
+    }) { Text("Tel") }
+}
+
+/* ======================================================= assistants */
+
+private class Asst(val id: String, val name: String, val login: String, perms: List<String>, active: Boolean) {
+    var perms by mutableStateOf(perms)
+    var active by mutableStateOf(active)
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun AssistantsScreen(store: SessionStore, onBack: () -> Unit) {
+    BackHandler(onBack = onBack)
+    val scope = rememberCoroutineScope()
+    var list by remember { mutableStateOf<List<Asst>?>(null) }
+    var labels by remember { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
+    var nonce by remember { mutableIntStateOf(0) }
+    var first by remember { mutableStateOf("") }
+    var last by remember { mutableStateOf("") }
+    val picked = remember { mutableStateMapOf("attendance" to true, "tests" to true) }
+    var creds by remember { mutableStateOf<Creds?>(null) }
+    var msg by remember { mutableStateOf<Pair<Boolean, String>?>(null) }
+    creds?.let { c -> CredentialsDialog(c.name, c.login, c.password, forStudent = false) { creds = null } }
+    LaunchedEffect(nonce) {
+        try {
+            val o = store.authed("GET", "/api/school/teacher/assistants") as JSONObject
+            labels = o.optJSONArray("perms").mapObj { it.getString("key") to it.optString("label") }
+            list = o.optJSONArray("assistants").mapObj { a -> Asst(a.getString("userId"), "${a.optString("firstName")} ${a.optString("lastName")}", a.optString("login"), a.optJSONArray("perms")?.let { p -> (0 until p.length()).map { p.getString(it) } } ?: emptyList(), a.optBoolean("active")) }
+        } catch (e: ApiError) { msg = false to (e.message ?: "Xatolik"); if (list == null) list = emptyList() }
+    }
+    fun post(body: JSONObject, after: (JSONObject) -> Unit = {}) {
+        scope.launch {
+            try { after(store.authed("POST", "/api/school/teacher/assistants", body) as JSONObject); nonce++ } catch (e: ApiError) { msg = false to (e.message ?: "Xatolik") }
+        }
+    }
+    LazyColumn(Modifier.fillMaxSize().imePadding()) {
+        item {
+            HeroHeader("Jamoangiz", "🧑‍💼 Assistentlar", "Assistent “BA Assistant” ilovasi orqali siz bergan ishlarni bajaradi. Har bir amali sizga va CEO’ga ko‘rinadi.") {
+                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Orqaga", tint = Color.White) }
+            }
+        }
+        item {
+            AppCard(Modifier.padding(16.dp)) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Yangi assistent", fontWeight = FontWeight.SemiBold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(first, { first = it.take(60) }, placeholder = { Text("Ism") }, singleLine = true, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp))
+                        OutlinedTextField(last, { last = it.take(60) }, placeholder = { Text("Familiya") }, singleLine = true, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp))
+                    }
+                    Text("Ruxsatlar:", fontSize = 13.sp)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        labels.forEach { (k, l) -> FilterChip(selected = picked[k] == true, onClick = { picked[k] = picked[k] != true }, label = { Text(l) }) }
+                    }
+                    Button(enabled = first.isNotBlank() && last.isNotBlank(), onClick = {
+                        post(JSONObject().put("action", "create").put("firstName", first.trim()).put("lastName", last.trim()).put("perms", JSONArray(picked.filterValues { it }.keys.toList()))) { r ->
+                            creds = Creds(r.optString("name"), r.getString("login"), r.getString("password")); first = ""; last = ""
+                        }
+                    }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) { Text("Login va parol yaratish") }
+                    msg?.let { (ok, t) -> Text(t, color = if (ok) Good else MaterialTheme.colorScheme.error, fontSize = 13.sp) }
+                }
+            }
+        }
+        val l = list
+        if (l == null) item { Loading() } else if (l.isEmpty()) item { EmptyBox("🧑‍💼", "Assistent yo‘q", "Yordamchingizni qo‘shing: yo‘qlama, test varaqlarini rasmga olish va SMS ishlarini unga topshiring.") }
+        items(l.orEmpty(), key = { it.id }) { a ->
+            AppCard(Modifier.padding(horizontal = 16.dp, vertical = 5.dp)) {
+                Column(Modifier.padding(14.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(a.name, fontWeight = FontWeight.SemiBold)
+                            Text(a.login, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        androidx.compose.material3.Switch(checked = a.active, onCheckedChange = { v -> a.active = v; post(JSONObject().put("action", "update").put("userId", a.id).put("active", v)) })
+                    }
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        labels.forEach { (k, lbl) ->
+                            FilterChip(selected = k in a.perms, enabled = a.active, onClick = {
+                                a.perms = if (k in a.perms) a.perms - k else a.perms + k
+                                post(JSONObject().put("action", "update").put("userId", a.id).put("perms", JSONArray(a.perms)))
+                            }, label = { Text(lbl, fontSize = 12.sp) })
+                        }
+                    }
+                    TextButton(onClick = { post(JSONObject().put("action", "reset").put("userId", a.id)) { r -> creds = Creds(r.optString("name"), r.getString("login"), r.getString("password")) } }) { Text("Yangi parol") }
+                }
             }
         }
         item { Spacer(Modifier.height(24.dp)) }

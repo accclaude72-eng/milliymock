@@ -1,43 +1,42 @@
+import { after } from "next/server";
 import { z } from "zod";
+import { checkSheets, createTest, listTests, sheetUploadUrl, smsTestResults, submitSheet, testDetail } from "@/lib/server/ai-tests";
 import { ApiError, assertSameOrigin, ok, readJson, route } from "@/lib/server/http";
-import { audit } from "@/lib/server/repo";
-import { assertTeachesGroup, requireTeacher } from "@/lib/server/school";
-import { groupStudentIds, pushTo } from "@/lib/server/push";
-import { must, sb } from "@/lib/server/supabase";
+import { requireStaff } from "@/lib/server/staff";
+import { parseKey } from "@/lib/sheet-check";
 
-const Input = z.object({ groupId: z.string().uuid(), title: z.string().trim().min(1).max(140), startsAt: z.string().datetime({ offset: true }) });
+export const maxDuration = 300;
+const uuid = /^[0-9a-f-]{36}$/i;
 
-/** Teacher sets the weekly test date: students and parents get a countdown and a "test started" notification. */
+/** ?groupId= → the group's AI tests; ?id= → one test with every student's sheet and result. */
+export const GET = route(async (req) => {
+  const s = await requireStaff(req, "tests");
+  const u = new URL(req.url).searchParams;
+  const id = u.get("id");
+  if (id && uuid.test(id)) {
+    after(() => checkSheets(3).catch(() => 0));
+    return ok(await testDetail(s, id));
+  }
+  const g = u.get("groupId") ?? "";
+  if (!uuid.test(g)) throw new ApiError(400, "invalid_input", "Guruh ko‘rsatilmagan.");
+  return ok({ tests: await listTests(s, g) });
+});
+
+const Input = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("create"), groupId: z.string().uuid(), title: z.string().trim().min(1).max(140), topicId: z.string().uuid().nullable().optional(), keys: z.array(z.string().max(1000)).min(1).max(3) }),
+  z.object({ action: z.literal("upload"), testId: z.string().uuid(), studentId: z.string().uuid() }),
+  z.object({ action: z.literal("submit"), testId: z.string().uuid(), studentId: z.string().uuid(), path: z.string().max(400) }),
+  z.object({ action: z.literal("sms"), testId: z.string().uuid() }),
+]);
+
 export const POST = route(async (req) => {
   assertSameOrigin(req);
-  const t = await requireTeacher(req);
   const b = Input.parse(await readJson(req));
-  await assertTeachesGroup(t.user_id, b.groupId);
-  const at = new Date(b.startsAt);
-  if (at.getTime() < Date.now() - 60_000 || at.getTime() > Date.now() + 120 * 864e5) throw new ApiError(400, "bad_date", "Sana kelajakda va 4 oy ichida bo‘lishi kerak.");
-  const row = must(await sb().from("group_tests").insert({ group_id: b.groupId, title: b.title, starts_at: at.toISOString(), teacher_id: t.user_id }).select("id").single(), "test insert") as { id: string };
-  const ids = await groupStudentIds(b.groupId);
-  await pushTo(ids, { type: "sync" });
-  await pushTo(ids, { type: "test", id: `test-set:${row.id}`, title: `⏰ Haftalik test belgilandi: ${b.title}`, body: `Boshlanishi: ${at.toLocaleString("uz-UZ", { timeZone: "Asia/Tashkent", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })}. Taymer ilovada.` });
-  await audit("school.test_date", `groups/${b.groupId}`, { at: at.toISOString() }, `teacher:${t.user_id}`);
-  return ok({ id: row.id });
-});
-
-export const GET = route(async (req) => {
-  const t = await requireTeacher(req);
-  const groupId = new URL(req.url).searchParams.get("groupId") ?? "";
-  await assertTeachesGroup(t.user_id, groupId);
-  const rows = (must(await sb().from("group_tests").select("id, title, starts_at").eq("group_id", groupId).gte("starts_at", new Date(Date.now() - 7 * 864e5).toISOString()).order("starts_at"), "tests") ?? []) as { id: string; title: string; starts_at: string }[];
-  return ok({ tests: rows.map((r) => ({ id: r.id, title: r.title, startsAt: r.starts_at })) });
-});
-
-export const DELETE = route(async (req) => {
-  assertSameOrigin(req);
-  const t = await requireTeacher(req);
-  const id = new URL(req.url).searchParams.get("id") ?? "";
-  const r = must(await sb().from("group_tests").select("group_id").eq("id", id).maybeSingle(), "test") as { group_id: string } | null;
-  if (!r) throw new ApiError(404, "not_found", "Topilmadi.");
-  await assertTeachesGroup(t.user_id, r.group_id);
-  must(await sb().from("group_tests").delete().eq("id", id), "test delete");
-  return ok({ ok: true });
+  const s = await requireStaff(req, b.action === "sms" ? "sms" : "tests");
+  if (b.action === "create") return ok(await createTest(s, b.groupId, b.title, b.topicId ?? null, b.keys.map(parseKey)));
+  if (b.action === "upload") return ok(await sheetUploadUrl(s, b.testId, b.studentId));
+  if (b.action === "sms") return ok(await smsTestResults(s, b.testId));
+  const r = await submitSheet(s, b.testId, b.studentId, b.path);
+  after(() => checkSheets(2).catch(() => 0));
+  return ok(r);
 });
