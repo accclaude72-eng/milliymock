@@ -20,6 +20,11 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.padding
 import uz.milliymock.core.Brands
 import uz.milliymock.core.MilliyTheme
 import uz.milliymock.core.SessionStore
@@ -42,6 +47,8 @@ class Shots {
                 path.startsWith("/api/school/teacher/group?") -> JSONObject().put("results", JSONArray()).put("lessons", JSONArray()).put("reviews", JSONArray())
                 path.startsWith("/api/school/teacher/schedule") -> JSONObject("""{"lessons":[{"id":"a","title":"Kimyo darsi","weekdays":[1,3,5],"time":"15:00"}]}""")
                 path.startsWith("/api/school/teacher/tests") -> JSONObject().put("tests", JSONArray().put(JSONObject().put("id", "t1").put("title", "Haftalik test №12 — organik kimyo").put("startsAt", "2026-12-14T05:00:00Z")))
+                path.startsWith("/api/school/teacher/ai-tests") -> JSONObject("""{"tests":[{"id":"t1","title":"Alkenlar — 12-test","variants":2,"questions":[30,30],"sheets":24,"done":21,"average":78.4}]}""")
+                path.startsWith("/api/school/teacher/topics") -> JSONObject("""{"topics":[{"id":"p1","title":"Alkenlar","plannedOn":"2026-12-14","tests":1,"mastery":78,"checked":21,"students":[]},{"id":"p2","title":"Spirtlar va fenollar","plannedOn":"2026-12-18","tests":0,"mastery":null,"checked":0,"students":[]}]}""")
                 path.startsWith("/api/school/teacher/ai") -> JSONObject().put("tasks", JSONArray().put(JSONObject().put("id", "a1").put("agent", 1).put("kind", "analyze").put("prompt", "9-B guruh natijalarini tahlil qil va keyingi haftaga reja tuz").put("status", "done").put("result", "Guruh o‘rtacha natijasi 74%. Mohinur va Javohir o‘sishda...").put("createdAt", "2026-12-10T08:00:00Z")))
                 path.startsWith("/api/school/teacher/tracker") -> JSONObject().put("rows", JSONArray().put(JSONObject().put("name", "Mohinur Karimova").put("candidateId", "MM-26-000122").put("apps", JSONArray().put(JSONObject().put("app", "student").put("lastSeenAt", "2026-12-10T08:00:00Z").put("opens", 12))).put("location", JSONObject().put("lat", 41.3).put("lng", 69.2).put("at", "2026-12-10T08:00:00Z"))))
                 path == "/api/school/teacher" -> JSONObject().put("me", JSONObject().put("name", "Dilnoza Karimova").put("login", "dilnoza.karimova")).put("groups", JSONArray().put(JSONObject().put("id", "g1").put("name", g.name).put("subject", "Kimyo").put("students", JSONArray(students.map { JSONObject().put("id", it.id).put("name", it.name).put("candidateId", it.candidateId) }))))
@@ -58,6 +65,8 @@ class Shots {
         rule.onRoot().captureRoboImage("../shots/teacher-$name.png")
     }
 
+    @Test fun login() = shot("0-login") { uz.milliymock.core.LoginScreen("Teacher", "📘", "Natijalar, darslar, AI agentlar va o‘quvchilar — hammasi bir joyda.", "Login", "masalan: t.dilnozak42", "Parol", "Login va parolni administrator beradi.") { _, _ -> } }
+    @Test fun home() = shot("0-home") { Column { uz.milliymock.core.HeroHeader("O‘qituvchi paneli", "Dilnoza Karimova", "9-B kimyo · 24 o‘quvchi"); Row(Modifier.padding(16.dp)) { uz.milliymock.core.StatTile("O‘rtacha", "78%", Modifier.weight(1f)); Spacer(Modifier.width(10.dp)); uz.milliymock.core.StatTile("Davomat", "96%", Modifier.weight(1f), uz.milliymock.core.Good) }; uz.milliymock.core.PremiumLoading(2) } }
     @Test fun attendance() = shot("5-attendance") { uz.milliymock.core.AttendanceTab(g.id, it) }
     @Test fun aiTests() = shot("8-ai-tests") { uz.milliymock.core.AiTestsTab(g.id, it, canSms = true) }
     @Test fun topics() = shot("9-topics") { uz.milliymock.core.TopicsTab(g.id, it, canEdit = true, canSms = true) }

@@ -10,6 +10,8 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -81,16 +83,16 @@ import kotlinx.coroutines.launch
 /* ------------------------------------------------------------------ theme */
 
 /** Each app has its own brand colour; the rest of the palette is shared. */
-data class Brand(val primary: Color, val deep: Color, val glow: Color)
+data class Brand(val primary: Color, val deep: Color, val glow: Color, val hero: Character = Character.Qorbobo)
 
 object Brands {
     // New Year palettes, one per app: Student = Santa red, Teacher = icy blue, Parent = pine green, Admin = violet.
-    val Student = Brand(Color(0xFFE11D2E), Color(0xFF5A0A1A), Color(0xFFFFD166))
-    val Parent = Brand(Color(0xFF1F7A4D), Color(0xFF0B2E22), Color(0xFFF4C430))
-    val Teacher = Brand(Color(0xFF2563EB), Color(0xFF0B1D4A), Color(0xFF9AD7FF))
-    val Admin = Brand(Color(0xFF7C3AED), Color(0xFF14102E), Color(0xFFE9C46A))
-    val Assistant = Brand(Color(0xFFEA580C), Color(0xFF431407), Color(0xFFFED7AA))
-    val Sms = Brand(Color(0xFF0F766E), Color(0xFF042F2E), Color(0xFF99F6E4))
+    val Student = Brand(Color(0xFFE11D2E), Color(0xFF3B0614), Color(0xFFFFD166), Character.Qorqiz)
+    val Parent = Brand(Color(0xFF1F7A4D), Color(0xFF06231A), Color(0xFFF4C430), Character.Qorqiz)
+    val Teacher = Brand(Color(0xFF2563EB), Color(0xFF071637), Color(0xFF9AD7FF), Character.Qorbobo)
+    val Admin = Brand(Color(0xFF7C3AED), Color(0xFF0F0B26), Color(0xFFE9C46A), Character.Qorbobo)
+    val Assistant = Brand(Color(0xFFEA580C), Color(0xFF2A0D05), Color(0xFFFED7AA), Character.Qorqiz)
+    val Sms = Brand(Color(0xFF0F766E), Color(0xFF032522), Color(0xFF99F6E4), Character.Qorbobo)
 }
 
 val Good = Color(0xFF1D7A4B)
@@ -113,9 +115,15 @@ fun MilliyTheme(brand: Brand, content: @Composable () -> Unit) {
     val typo = base.copy(
         bodyLarge = tight(base.bodyLarge), bodyMedium = tight(base.bodyMedium), bodySmall = tight(base.bodySmall),
         labelLarge = base.labelLarge.copy(letterSpacing = 0.1.sp), labelMedium = base.labelMedium.copy(letterSpacing = 0.2.sp),
-        titleMedium = base.titleMedium.copy(letterSpacing = 0.sp),
+        titleMedium = base.titleMedium.copy(letterSpacing = 0.sp, fontWeight = FontWeight.SemiBold),
+        titleLarge = base.titleLarge.copy(fontWeight = FontWeight.Bold, letterSpacing = (-0.2).sp),
+        headlineMedium = base.headlineMedium.copy(fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.4).sp),
     )
-    MaterialTheme(colorScheme = scheme, typography = typo) {
+    val shapes = androidx.compose.material3.Shapes(
+        extraSmall = RoundedCornerShape(10.dp), small = RoundedCornerShape(14.dp), medium = RoundedCornerShape(18.dp),
+        large = RoundedCornerShape(24.dp), extraLarge = RoundedCornerShape(30.dp),
+    )
+    MaterialTheme(colorScheme = scheme, typography = typo, shapes = shapes) {
         Box(Modifier.fillMaxSize()) {
             content()
             // Light snowfall over every screen; draws only, never takes touches.
@@ -131,28 +139,40 @@ object CompositionLocalBrand {
 
 /* ---------------------------------------------------------------- pieces */
 
-/** Big gradient header with greeting and optional trailing action. */
+/**
+ * Premium header: slowly breathing night-sky gradient, aurora glow, stars, snowfall, a sleigh that
+ * crosses the sky, twinkling garland and the app's waving New Year character in the corner.
+ */
 @Composable
 fun HeroHeader(eyebrow: String, title: String, subtitle: String? = null, trailing: (@Composable () -> Unit)? = null) {
     val b = CompositionLocalBrand.brand
+    val shift by rememberInfiniteTransition(label = "hero").animateFloat(0f, 1f, infiniteRepeatable(tween(9000, easing = LinearEasing), RepeatMode.Reverse), label = "shift")
     Box(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp))
-            .background(Brush.linearGradient(listOf(b.deep, b.primary, b.glow.copy(alpha = 0.9f)), start = Offset(0f, 0f), end = Offset(1200f, 900f)))
+            .clip(RoundedCornerShape(bottomStart = 32.dp, bottomEnd = 32.dp))
+            .background(Brush.linearGradient(listOf(b.deep, androidx.compose.ui.graphics.lerp(b.deep, b.primary, 0.55f + 0.25f * shift), b.primary), start = Offset(0f, 0f), end = Offset(900f + 500f * shift, 1100f)))
+            .drawBehind {
+                // Aurora: two soft moving glows
+                drawCircle(Brush.radialGradient(listOf(b.glow.copy(alpha = 0.35f), Color.Transparent), Offset(size.width * (0.2f + 0.5f * shift), 0f), size.width * 0.6f), size.width * 0.6f, Offset(size.width * (0.2f + 0.5f * shift), 0f))
+                drawCircle(Brush.radialGradient(listOf(Gold.copy(alpha = 0.18f), Color.Transparent), Offset(size.width, size.height), size.width * 0.5f), size.width * 0.5f, Offset(size.width, size.height))
+            }
             .statusBarsPadding()
-            .padding(start = 20.dp, end = 12.dp, top = 18.dp, bottom = 26.dp),
+            .padding(start = 20.dp, end = 12.dp, top = 18.dp, bottom = 22.dp),
     ) {
-        Bubbles(Modifier.matchParentSize())
-        Snow(Modifier.matchParentSize(), Color.White.copy(alpha = 0.85f), count = 34)
+        StarField(Modifier.matchParentSize(), count = 22, moon = false)
+        FlyingSleigh(Modifier.matchParentSize())
+        Snow(Modifier.matchParentSize(), Color.White.copy(alpha = 0.85f), count = 30)
         Garland(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(18.dp).offset(y = (-16).dp))
+        NewYearCharacter(b.hero, Modifier.align(Alignment.BottomEnd).offset(x = 4.dp, y = 16.dp), height = 88.dp)
         Row(verticalAlignment = Alignment.Top) {
-            Column(Modifier.weight(1f)) {
-                Text("🎄 YANGI YIL MUBORAK · BEST", color = Color(0xFFFFE08A), fontSize = 10.sp, letterSpacing = 1.4.sp, fontWeight = FontWeight.Bold)
-                Text(eyebrow.uppercase(), color = Color.White.copy(alpha = 0.75f), fontSize = 12.sp, letterSpacing = 1.4.sp, fontWeight = FontWeight.SemiBold)
+            Column(Modifier.weight(1f).padding(end = 56.dp).enterAnim()) {
+                Text("✦ YANGI YIL MUBORAK · BEST ✦", style = goldText(10, FontWeight.Bold).copy(letterSpacing = 1.6.sp))
+                Spacer(Modifier.height(2.dp))
+                Text(eyebrow.uppercase(), color = Color.White.copy(alpha = 0.72f), fontSize = 12.sp, letterSpacing = 1.4.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(6.dp))
                 val big = title.length <= 18
-                Text(title, color = Color.White, fontSize = if (big) 28.sp else 22.sp, fontWeight = FontWeight.Bold, lineHeight = if (big) 32.sp else 27.sp, maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                Text(title, color = Color.White, fontSize = if (big) 29.sp else 22.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.3).sp, lineHeight = if (big) 33.sp else 27.sp, maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 if (subtitle != null) {
                     Spacer(Modifier.height(4.dp))
                     Text(subtitle, color = Color.White.copy(alpha = 0.85f), fontSize = 14.sp)
@@ -168,23 +188,28 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier) {
     Text(text, modifier = modifier.padding(horizontal = 20.dp, vertical = 8.dp), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
 }
 
+/** Card with a soft brand-to-gold hairline border, deeper shadow and a springy entrance. */
 @Composable
 fun AppCard(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    val b = CompositionLocalBrand.brand
     Card(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(22.dp),
+        modifier = modifier.fillMaxWidth().enterAnim(),
+        shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
-        border = androidx.compose.foundation.BorderStroke(1.dp, CompositionLocalBrand.brand.primary.copy(alpha = 0.14f)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Brush.linearGradient(listOf(b.primary.copy(alpha = 0.22f), Gold.copy(alpha = 0.35f), b.primary.copy(alpha = 0.10f)))),
     ) { content() }
 }
 
 @Composable
 fun StatTile(label: String, value: String, modifier: Modifier = Modifier, color: Color? = null) {
+    val accent = color ?: CompositionLocalBrand.brand.primary
     AppCard(modifier) {
-        Column(Modifier.padding(14.dp)) {
-            Text(label, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(value, fontSize = 22.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace, color = color ?: MaterialTheme.colorScheme.onSurface)
+        Column(Modifier.fillMaxWidth().drawBehind { drawRect(Brush.verticalGradient(listOf(accent.copy(alpha = 0.10f), Color.Transparent)), size = size.copy(height = size.height * 0.7f)) }.padding(14.dp)) {
+            Box(Modifier.width(22.dp).height(3.dp).clip(CircleShape).background(Brush.horizontalGradient(listOf(accent, Gold))))
+            Spacer(Modifier.height(8.dp))
+            Text(label.uppercase(), fontSize = 10.sp, letterSpacing = 0.6.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            Text(value, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.3).sp, color = color ?: MaterialTheme.colorScheme.onSurface)
         }
     }
 }
@@ -281,7 +306,10 @@ fun WeekHeading(monday: String) {
 fun EmptyBox(icon: String, title: String, text: String) {
     Column(Modifier.fillMaxWidth().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         val y by androidx.compose.animation.core.rememberInfiniteTransition(label = "float").animateFloat(0f, -10f, androidx.compose.animation.core.infiniteRepeatable(tween(1200), androidx.compose.animation.core.RepeatMode.Reverse), label = "y")
-        Text(icon, fontSize = 48.sp, modifier = Modifier.graphicsLayer { translationY = y * density })
+        Box(contentAlignment = Alignment.Center) {
+            Halo(CompositionLocalBrand.brand.primary, Modifier.size(120.dp))
+            Text(icon, fontSize = 52.sp, modifier = Modifier.graphicsLayer { translationY = y * density })
+        }
         Spacer(Modifier.height(8.dp))
         Text(title, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
         Spacer(Modifier.height(4.dp))
@@ -291,7 +319,7 @@ fun EmptyBox(icon: String, title: String, text: String) {
 
 @Composable
 fun Loading() {
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+    PremiumLoading()
 }
 
 @Composable
@@ -311,7 +339,7 @@ fun ErrorBox(message: String, onRetry: () -> Unit) {
 
 @Composable
 fun Pill(text: String, color: Color = MaterialTheme.colorScheme.primary) {
-    Text(text, modifier = Modifier.clip(CircleShape).background(color.copy(alpha = 0.12f)).padding(horizontal = 10.dp, vertical = 4.dp), color = color, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+    Text(text, modifier = Modifier.clip(CircleShape).background(Brush.horizontalGradient(listOf(color.copy(alpha = 0.16f), color.copy(alpha = 0.07f)))).border(1.dp, color.copy(alpha = 0.18f), CircleShape).padding(horizontal = 10.dp, vertical = 4.dp), color = color, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
 }
 
 /* ----------------------------------------------------------------- login */
@@ -344,60 +372,106 @@ fun LoginScreen(appName: String, emoji: String, intro: String, loginLabel: Strin
             }
         }
     }
-    Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
+    val bg = MaterialTheme.colorScheme.background
+    val shift by rememberInfiniteTransition(label = "login").animateFloat(0f, 1f, infiniteRepeatable(tween(10000, easing = LinearEasing), RepeatMode.Reverse), label = "shift")
+    var showPass by remember { mutableStateOf(false) }
+    Surface(color = bg, modifier = Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding()) {
+            // Night-sky stage: stars, moon, aurora, sleigh, snow, hills and both characters.
             Box(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(bottomStart = 40.dp, bottomEnd = 40.dp)).background(Brush.linearGradient(listOf(b.deep, b.primary, b.glow))).statusBarsPadding().padding(28.dp),
+                Modifier
+                    .fillMaxWidth()
+                    .height(430.dp)
+                    .background(Brush.verticalGradient(listOf(Color(0xFF050A1F), b.deep, androidx.compose.ui.graphics.lerp(b.deep, b.primary, 0.55f))))
+                    .drawBehind {
+                        drawCircle(Brush.radialGradient(listOf(b.glow.copy(alpha = 0.30f), Color.Transparent), Offset(size.width * (0.25f + 0.5f * shift), size.height * 0.25f), size.width * 0.7f), size.width * 0.7f, Offset(size.width * (0.25f + 0.5f * shift), size.height * 0.25f))
+                        drawCircle(Brush.radialGradient(listOf(Color(0xFF34D399).copy(alpha = 0.16f), Color.Transparent), Offset(size.width * (0.8f - 0.4f * shift), size.height * 0.1f), size.width * 0.5f), size.width * 0.5f, Offset(size.width * (0.8f - 0.4f * shift), size.height * 0.1f))
+                    },
             ) {
-                Bubbles(Modifier.matchParentSize())
-                Snow(Modifier.matchParentSize(), Color.White.copy(alpha = 0.9f), count = 40)
-                Column {
-                    Box(Modifier.size(72.dp).clip(RoundedCornerShape(22.dp)).background(Color.White), contentAlignment = Alignment.Center) { androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(R.drawable.best_newyear), "Best", Modifier.size(70.dp)) }
-                    Spacer(Modifier.height(18.dp))
-                    Text("BEST  $emoji", color = Color.White, fontWeight = FontWeight.Black, letterSpacing = 4.sp)
-                    Text("THE BEST OR NOTHING · 🎄 YANGI YIL MUBORAK", color = Color(0xFFFFE08A), fontSize = 10.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.6.sp)
-                    Text(appName, color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(8.dp))
-                    Text(intro, color = Color.White.copy(alpha = 0.88f), fontSize = 15.sp)
-                    Spacer(Modifier.height(20.dp))
+                StarField(Modifier.matchParentSize(), count = 40)
+                FlyingSleigh(Modifier.fillMaxWidth().height(200.dp), periodMs = 11000)
+                Snow(Modifier.matchParentSize(), Color.White.copy(alpha = 0.9f), count = 44)
+                Canvas(Modifier.matchParentSize()) { snowHills(bg) }
+                NewYearCharacter(Character.Qorbobo, Modifier.align(Alignment.BottomStart).padding(start = 10.dp, bottom = 30.dp), height = 132.dp)
+                NewYearCharacter(Character.Qorqiz, Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = 34.dp), height = 122.dp)
+                Column(Modifier.fillMaxWidth().statusBarsPadding().padding(top = 28.dp, start = 24.dp, end = 24.dp).enterAnim(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box(Modifier.size(78.dp).clip(RoundedCornerShape(24.dp)).background(Color.White).border(2.dp, GoldFoil, RoundedCornerShape(24.dp)), contentAlignment = Alignment.Center) {
+                        androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(R.drawable.best_newyear), "Best", Modifier.size(72.dp))
+                    }
+                    Spacer(Modifier.height(14.dp))
+                    Text("BEST", style = goldText(30).copy(letterSpacing = 8.sp))
+                    Text("THE BEST OR NOTHING", color = Color.White.copy(alpha = 0.7f), fontSize = 10.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 3.sp)
+                    Spacer(Modifier.height(10.dp))
+                    Text("$emoji  $appName", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.3).sp)
+                    Spacer(Modifier.height(6.dp))
+                    Text(intro, color = Color.White.copy(alpha = 0.85f), fontSize = 14.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 8.dp))
                 }
             }
-            Column(Modifier.padding(24.dp)) {
-                OutlinedTextField(
-                    value = login,
-                    onValueChange = { login = it },
-                    label = { Text(loginLabel) },
-                    placeholder = { Text(loginHint) },
-                    leadingIcon = { Icon(Icons.Default.Person, null) },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                )
-                Spacer(Modifier.height(12.dp))
-                OutlinedTextField(
-                    value = password,
-                    onValueChange = { password = it },
-                    label = { Text(passwordLabel) },
-                    leadingIcon = { Icon(Icons.Default.Lock, null) },
-                    singleLine = true,
-                    visualTransformation = PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
-                    keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { go() }),
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                )
-                if (error != null) {
+            // Sign-in card lifted over the hills
+            Card(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp).offset(y = (-26).dp).enterAnim(120),
+                shape = RoundedCornerShape(28.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                elevation = CardDefaults.cardElevation(defaultElevation = 12.dp),
+                border = androidx.compose.foundation.BorderStroke(1.dp, Brush.linearGradient(listOf(Gold.copy(alpha = 0.6f), b.primary.copy(alpha = 0.25f), Gold.copy(alpha = 0.4f)))),
+            ) {
+                Column(Modifier.padding(20.dp)) {
+                    Text("Xush kelibsiz! ❄️", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+                    Text("Hisobingizga kiring", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(Modifier.height(16.dp))
+                    OutlinedTextField(
+                        value = login,
+                        onValueChange = { login = it },
+                        label = { Text(loginLabel) },
+                        placeholder = { Text(loginHint) },
+                        leadingIcon = { Icon(Icons.Default.Person, null) },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(16.dp),
+                    )
                     Spacer(Modifier.height(12.dp))
-                    Text(error!!, color = MaterialTheme.colorScheme.error, modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.error.copy(alpha = 0.08f)).padding(12.dp))
+                    OutlinedTextField(
+                        value = password,
+                        onValueChange = { password = it },
+                        label = { Text(passwordLabel) },
+                        leadingIcon = { Icon(Icons.Default.Lock, null) },
+                        trailingIcon = { androidx.compose.material3.TextButton(onClick = { showPass = !showPass }) { Text(if (showPass) "Yashir" else "Ko‘rsat", fontSize = 12.sp) } },
+                        singleLine = true,
+                        visualTransformation = if (showPass) androidx.compose.ui.text.input.VisualTransformation.None else PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+                        keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { go() }),
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(16.dp),
+                    )
+                    if (error != null) {
+                        Spacer(Modifier.height(12.dp))
+                        Text(error!!, color = MaterialTheme.colorScheme.error, modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.error.copy(alpha = 0.08f)).padding(12.dp))
+                    }
+                    Spacer(Modifier.height(20.dp))
+                    val ready = !busy && login.isNotBlank() && password.isNotBlank()
+                    val src = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(56.dp)
+                            .pressScale(src)
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(if (ready) Brush.linearGradient(listOf(b.deep, b.primary, androidx.compose.ui.graphics.lerp(b.primary, Gold, 0.35f))) else Brush.linearGradient(listOf(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.surfaceVariant)))
+                            .then(if (ready) Modifier.shimmer(Color.Transparent, Color.White.copy(alpha = 0.28f), 2200) else Modifier)
+                            .clickable(interactionSource = src, indication = androidx.compose.material3.ripple(color = Color.White), enabled = ready, onClick = ::go),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (busy) CircularProgressIndicator(Modifier.size(22.dp), color = Color.White, strokeWidth = 2.5.dp)
+                        else Text("Kirish  →", fontSize = 16.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp, color = if (ready) Color.White else MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Spacer(Modifier.height(14.dp))
+                    GoldDivider()
+                    Spacer(Modifier.height(10.dp))
+                    Text(footnote, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
                 }
-                Spacer(Modifier.height(20.dp))
-                Button(onClick = ::go, enabled = !busy && login.isNotBlank() && password.isNotBlank(), modifier = Modifier.fillMaxWidth().height(54.dp), shape = RoundedCornerShape(16.dp), colors = ButtonDefaults.buttonColors()) {
-                    if (busy) CircularProgressIndicator(Modifier.size(22.dp), color = MaterialTheme.colorScheme.onPrimary, strokeWidth = 2.5.dp) else Text("Kirish", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                }
-                Spacer(Modifier.height(16.dp))
-                Text(footnote, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
             }
+            Text("🎄 2027-yil muborak bo‘lsin!", modifier = Modifier.fillMaxWidth().padding(bottom = 24.dp), textAlign = TextAlign.Center, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
