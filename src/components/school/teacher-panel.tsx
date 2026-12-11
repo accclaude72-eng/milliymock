@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { ResultList } from "@/components/school/results";
 import { ReviewCard, type ReviewOut } from "@/components/school/review-view";
 import { fmtSize } from "@/components/school/student-data";
+import { AiTestsTab, AssistantsSection, AttendanceTab, NewStudentCard, SmsTab, StudentTools, TopicsTab } from "@/components/school/staff-tabs";
 import { Alert, PageLoader } from "@/components/ui";
 import { cx } from "@/lib/format-utils";
 import { mondayOf, type WeeklyResult } from "@/lib/school";
@@ -209,17 +210,18 @@ function TeacherHome({ call, onLogout }: { call: Call; onLogout: () => void }) {
               </button>
             ))}
           </div>
-          {g && <GroupWork key={g.id} g={g} call={call} onMembers={reloadHome} />}
+          {g && <GroupWork key={g.id} g={g} call={call} onMembers={reloadHome} groups={home.groups} />}
           <AiAgents call={call} groups={home.groups} />
         </>
       )}
+      <AssistantsSection call={call} />
     </div>
   );
 }
 
-function GroupWork({ g, call, onMembers }: { g: TGroup; call: Call; onMembers: () => void }) {
+function GroupWork({ g, call, onMembers, groups }: { g: TGroup; call: Call; onMembers: () => void; groups: TGroup[] }) {
   const [detail, setDetail] = useState<{ results: (WeeklyResult & { studentId: string })[]; lessons: TLesson[]; reviews: ReviewOut[] } | null>(null);
-  const [tab, setTab] = useState<"enter" | "history" | "lessons" | "reviews" | "members" | "test">("enter");
+  const [tab, setTab] = useState<"attendance" | "aitest" | "topics" | "sms" | "enter" | "history" | "lessons" | "reviews" | "members" | "test">("attendance");
   const [nonce, setNonce] = useState(0);
   useEffect(() => {
     call<{ results: (WeeklyResult & { studentId: string })[]; lessons: TLesson[]; reviews: ReviewOut[] }>(`/api/school/teacher/group?id=${g.id}`).then(setDetail, () => setDetail({ results: [], lessons: [], reviews: [] }));
@@ -230,6 +232,10 @@ function GroupWork({ g, call, onMembers }: { g: TGroup; call: Call; onMembers: (
       <div role="tablist" className="no-scrollbar flex gap-1 overflow-x-auto rounded-2xl bg-paper-2 p-1 sm:inline-flex">
         {(
           [
+            ["attendance", "🙋 Yo‘qlama"],
+            ["aitest", "🧪 AI test"],
+            ["topics", "🎯 Mavzular"],
+            ["sms", "📩 SMS"],
             ["enter", "Natija kiritish"],
             ["history", "Natijalar tarixi"],
             ["lessons", "Darslar va testlar"],
@@ -243,10 +249,18 @@ function GroupWork({ g, call, onMembers }: { g: TGroup; call: Call; onMembers: (
           </button>
         ))}
       </div>
-      {tab === "test" ? (
+      {tab === "attendance" ? (
+        <AttendanceTab g={g} call={call} />
+      ) : tab === "aitest" ? (
+        <AiTestsTab g={g} call={call} />
+      ) : tab === "topics" ? (
+        <TopicsTab g={g} call={call} />
+      ) : tab === "sms" ? (
+        <SmsTab g={g} call={call} />
+      ) : tab === "test" ? (
         <TestDate g={g} call={call} />
       ) : tab === "members" ? (
-        <Members g={g} call={call} onChange={onMembers} />
+        <Members g={g} call={call} onChange={onMembers} groups={groups} />
       ) : tab === "reviews" && detail ? (
         <Reviews g={g} reviews={detail.reviews} call={call} onChange={reload} />
       ) : !detail ? (
@@ -474,7 +488,7 @@ function NewGroup({ call, onDone }: { call: Call; onDone: (id: string) => void }
   );
 }
 
-function Members({ g, call, onChange }: { g: TGroup; call: Call; onChange: () => void }) {
+function Members({ g, call, onChange, groups }: { g: TGroup; call: Call; onChange: () => void; groups: TGroup[] }) {
   const [id, setId] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null);
@@ -493,6 +507,7 @@ function Members({ g, call, onChange }: { g: TGroup; call: Call; onChange: () =>
   };
   return (
     <div className="space-y-4">
+      <NewStudentCard groups={groups} defaultGroup={g.id} call={call} onDone={onChange} />
       <form
         className="flex flex-wrap gap-2 rounded-2xl border border-hair bg-card p-4"
         onSubmit={(e) => {
@@ -509,9 +524,12 @@ function Members({ g, call, onChange }: { g: TGroup; call: Call; onChange: () =>
       {msg && <Alert tone={msg.ok ? "ok" : "error"}>{msg.t}</Alert>}
       <ul className="divide-y divide-hair rounded-2xl border border-hair bg-card">
         {g.students.map((s) => (
-          <li key={s.id} className="flex items-center justify-between gap-2 px-4 py-3 text-sm">
+          <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm">
             <span>
               <b>{s.name}</b> <span className="text-xs text-muted">{s.candidateId}</span>
+            </span>
+            <span className="order-last w-full sm:order-none sm:w-auto">
+              <StudentTools studentId={s.id} name={s.name} call={call} />
             </span>
             <button className="btn-ghost btn-sm" disabled={busy} onClick={() => window.confirm(`${s.name} guruhdan chiqarilsinmi?`) && act({ action: "remove", studentId: s.id }, `${s.name} guruhdan chiqarildi.`)}>
               Chiqarish
