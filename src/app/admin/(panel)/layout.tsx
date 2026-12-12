@@ -29,6 +29,7 @@ const NAV = [
   { href: "/admin/nazorat", label: "CEO nazorati", code: "18" },
   { href: "/admin/sms", label: "SMS markazi", code: "19" },
   { href: "/admin/titul", label: "Titul testlar · skaner", code: "20" },
+  { href: "/admin/oqituvchi-paneli", label: "O‘qituvchi panellari", code: "21" },
 ];
 
 function isActive(pathname: string | null, href: string): boolean {

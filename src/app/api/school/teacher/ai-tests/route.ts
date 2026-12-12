@@ -23,7 +23,7 @@ export const GET = route(async (req) => {
 });
 
 const Input = z.discriminatedUnion("action", [
-  z.object({ action: z.literal("create"), groupId: z.string().uuid(), title: z.string().trim().min(1).max(140), topicId: z.string().uuid().nullable().optional(), keys: z.array(z.string().max(1000)).min(1).max(3) }),
+  z.object({ action: z.literal("create"), groupId: z.string().uuid(), title: z.string().trim().min(1).max(140), topicId: z.string().uuid().nullable().optional(), keys: z.array(z.string().max(100000)).min(1).max(10) }),
   z.object({ action: z.literal("upload"), testId: z.string().uuid(), studentId: z.string().uuid() }),
   z.object({ action: z.literal("submit"), testId: z.string().uuid(), studentId: z.string().uuid(), path: z.string().max(400) }),
   z.object({ action: z.literal("sms"), testId: z.string().uuid() }),

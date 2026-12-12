@@ -163,7 +163,7 @@ export function AiTestsTab({ g, call }: { g: Group; call: Call }) {
   const [title, setTitle] = useState("");
   const [topicId, setTopicId] = useState<string | null>(null);
   const [variants, setVariants] = useState(1);
-  const [keys, setKeys] = useState(["", "", ""]);
+  const [keys, setKeys] = useState<string[]>(Array(10).fill(""));
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     call<{ tests: TestItem[] }>(`/api/school/teacher/ai-tests?groupId=${g.id}`).then((r) => setTests(r.tests), (e) => (setTests([]), setMsg({ ok: false, t: errText(e) })));
@@ -177,7 +177,7 @@ export function AiTestsTab({ g, call }: { g: Group; call: Call }) {
     try {
       const r = await call<{ id: string }>("/api/school/teacher/ai-tests", { method: "POST", body: { action: "create", groupId: g.id, title: title.trim(), topicId, keys: keys.slice(0, variants) } });
       setTitle("");
-      setKeys(["", "", ""]);
+      setKeys(Array(10).fill(""));
       setTopicId(null);
       setOpen(r.id);
     } catch (e) {
@@ -204,7 +204,7 @@ export function AiTestsTab({ g, call }: { g: Group; call: Call }) {
         )}
         <div className="flex items-center gap-2 text-sm">
           Variantlar:
-          {[1, 2, 3].map((v) => (
+          {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((v) => (
             <button key={v} className={cx("rounded-xl border px-3 py-1", variants === v ? "border-ink bg-ink text-paper" : "border-hair")} onClick={() => setVariants(v)}>
               {v}
             </button>
@@ -215,7 +215,7 @@ export function AiTestsTab({ g, call }: { g: Group; call: Call }) {
             <span className="text-xs text-muted">
               {variants === 1 ? "Javoblar kaliti" : `${i + 1}-variant kaliti`} · {countKey(keys[i])} ta savol
             </span>
-            <input className="field w-full font-mono uppercase" placeholder="ABCDA BCADC …" value={keys[i]} maxLength={1000} onChange={(e) => setKeys(keys.map((k, j) => (j === i ? e.target.value : k)))} />
+            <input className="field w-full font-mono uppercase" placeholder="ABCDA BCADC …" value={keys[i]} onChange={(e) => setKeys(keys.map((k, j) => (j === i ? e.target.value : k)))} />
           </label>
         ))}
         <button className="btn" disabled={busy || !ready} onClick={create}>

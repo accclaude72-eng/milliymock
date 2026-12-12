@@ -3,6 +3,7 @@ import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { type Session, type SupabaseClient, createClient } from "@supabase/supabase-js";
 import { aPlusPath, isShortLogin, makePassword, pct, studentEmail as syntheticStudentEmail, teacherEmail, assistantEmail, type MockScore, type WeeklyResult } from "@/lib/school";
 import type { Attempt, Profile } from "@/lib/types";
+import { requireAdmin } from "./admin-session";
 import { ApiError } from "./http";
 import { accessFor } from "./lab-access";
 import { getProfile } from "./repo";
@@ -193,7 +194,25 @@ export interface TeacherRow {
 export const newPassword = () => makePassword(randomBytes(10));
 
 /** Bearer user must be an active teacher. */
+/**
+ * Admin (CEO) acting as a teacher: a request without a bearer token but with `?asTeacher=<teacher id>`
+ * and a valid admin session gets that teacher's full access — every teacher API, for the admin panel
+ * and the admin AI agent. Returns null for ordinary requests.
+ */
+export async function adminActingTeacher(req: Request): Promise<TeacherRow | null> {
+  if (req.headers.get("authorization")) return null;
+  const id = new URL(req.url).searchParams.get("asTeacher");
+  if (!id) return null;
+  if (!/^[0-9a-f-]{36}$/i.test(id)) throw new ApiError(400, "invalid_input", "O‘qituvchi noto‘g‘ri.");
+  await requireAdmin();
+  const row = must(await sb().from("teachers").select("*").eq("user_id", id).maybeSingle(), "teacher") as TeacherRow | null;
+  if (!row) throw new ApiError(404, "not_found", "O‘qituvchi topilmadi.");
+  return row;
+}
+
 export async function requireTeacher(req: Request): Promise<TeacherRow> {
+  const asAdmin = await adminActingTeacher(req);
+  if (asAdmin) return asAdmin;
   const h = req.headers.get("authorization") ?? "";
   if (!h.startsWith("Bearer ") || h.startsWith("Bearer p1.")) throw new ApiError(401, "unauthenticated", "Avval tizimga kiring.");
   const { data, error } = await sb().auth.getUser(h.slice(7));

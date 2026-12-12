@@ -126,6 +126,26 @@ export function TeacherPanel() {
   return <TeacherHome call={call} onLogout={logout} />;
 }
 
+/**
+ * The admin opens any teacher's panel with every section (attendance, tests, topics, results, lessons,
+ * messages, assistants…). Uses the admin session cookie; the server acts as that teacher (`?asTeacher=`).
+ */
+export function AdminTeacherPanel({ teacherId, onExit }: { teacherId: string; onExit: () => void }) {
+  const call = useCallback(
+    <T,>(path: string, opts: { method?: string; body?: unknown } = {}): Promise<T> => {
+      const u = new URL(path, window.location.origin);
+      u.searchParams.set("asTeacher", teacherId);
+      return raw<T>(u.pathname + u.search, {
+        method: opts.method ?? "GET",
+        headers: opts.body !== undefined ? { "Content-Type": "application/json" } : undefined,
+        body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+      });
+    },
+    [teacherId],
+  );
+  return <TeacherHome key={teacherId} call={call} onLogout={onExit} />;
+}
+
 function TeacherLogin({ onDone }: { onDone: (s: Sess) => void }) {
   const [login, setLogin] = useState("");
   const [password, setPassword] = useState("");

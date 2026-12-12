@@ -2,7 +2,7 @@ import "server-only";
 import { ApiError } from "@/lib/server/http";
 import { newShortPassword, reserve } from "@/lib/server/accounts";
 import { audit } from "@/lib/server/repo";
-import { assertTeachesGroup, type GroupRow, type TeacherRow } from "@/lib/server/school";
+import { adminActingTeacher, assertTeachesGroup, type GroupRow, type TeacherRow } from "@/lib/server/school";
 import { must, sb } from "@/lib/server/supabase";
 
 /**
@@ -49,6 +49,8 @@ async function bearerUser(req: Request): Promise<string> {
 
 /** A teacher, or an active assistant of an active teacher (with `perm`, when given). */
 export async function requireStaff(req: Request, perm?: Perm): Promise<Staff> {
+  const asAdmin = await adminActingTeacher(req);
+  if (asAdmin) return { teacher: asAdmin, assistant: null, actor: "admin", name: "Admin", role: "teacher", can: () => true };
   const uid = await bearerUser(req);
   const t = must(await sb().from("teachers").select("*").eq("user_id", uid).maybeSingle(), "teacher") as TeacherRow | null;
   if (t) {

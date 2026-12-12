@@ -117,8 +117,8 @@ export async function smsMastery(s: Staff, topicId: string, note: string) {
 
 export async function createTest(s: Staff, groupId: string, title: string, topicId: string | null, keys: string[][]) {
   await staffGroup(s, groupId);
-  if (keys.length < 1 || keys.length > 3) throw new ApiError(400, "bad_keys", "Variantlar soni 1 dan 3 gacha bo‘lishi kerak.");
-  if (keys.some((k) => k.length < 1 || k.length > 200)) throw new ApiError(400, "bad_keys", "Har bir variant kaliti 1–200 ta javobdan iborat bo‘lsin.");
+  if (keys.length < 1 || keys.length > 10) throw new ApiError(400, "bad_keys", "Variantlar soni 1 dan 10 gacha bo‘lishi kerak.");
+  if (keys.some((k) => k.length < 1)) throw new ApiError(400, "bad_keys", "Har bir variant kalitida kamida bitta javob bo‘lsin.");
   if (topicId) {
     const tp = must(await sb().from("group_topics").select("group_id").eq("id", topicId).maybeSingle(), "topic") as { group_id: string } | null;
     if (tp?.group_id !== groupId) throw new ApiError(400, "bad_topic", "Mavzu bu guruhga tegishli emas.");

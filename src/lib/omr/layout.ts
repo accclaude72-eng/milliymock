@@ -67,7 +67,7 @@ const r2 = (v: number) => Math.round(v * 100) / 100;
 
 /** Cleans a section list coming from a form or the network. Throws a readable error. */
 export function normalizeSpec(raw: { secs: unknown; nv: unknown; lang?: unknown }): TestSpec {
-  if (!Array.isArray(raw.secs) || !raw.secs.length || raw.secs.length > 12) throw new Error("Kamida bitta (ko‘pi bilan 12 ta) bo‘lim kerak.");
+  if (!Array.isArray(raw.secs) || !raw.secs.length || raw.secs.length > 60) throw new Error("Kamida bitta bo‘lim kerak.");
   const secs: Section[] = raw.secs.map((x: Record<string, unknown>) => {
     const ty = String(x.ty) as SecType;
     if (!["C", "M", "F", "S", "W"].includes(ty)) throw new Error("Bo‘lim turi noto‘g‘ri.");

@@ -29,7 +29,7 @@ export const GET = route(async (req) => {
   return ok({ groups: await adminOverview() });
 });
 
-const Sec = z.object({ ty: z.enum(["C", "M", "F", "S", "W"]), n: z.number(), o: z.string().max(10).optional(), k: z.number().optional(), p: z.number().optional(), m: z.array(z.number()).max(99).optional(), h: z.boolean().optional(), t: z.string().max(60).optional() });
+const Sec = z.object({ ty: z.enum(["C", "M", "F", "S", "W"]), n: z.number(), o: z.string().max(10).optional(), k: z.number().optional(), p: z.number().optional(), m: z.array(z.number()).max(500).optional(), h: z.boolean().optional(), t: z.string().max(60).optional() });
 const Ans = z.string().regex(/^([A-H]|[TFNY]|-|\*|\?)$/);
 const Input = z.discriminatedUnion("action", [
   z.object({
@@ -41,7 +41,7 @@ const Input = z.discriminatedUnion("action", [
     kind: z.enum(["topic", "daily", "weekly"]),
     rmode: z.enum(["oddiy", "ikkala", "rasch"]),
     heldOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
-    spec: z.object({ secs: z.array(Sec).min(1).max(12), nv: z.number().int().min(1).max(10), lang: z.enum(["uz", "en"]).optional() }),
+    spec: z.object({ secs: z.array(Sec).min(1).max(60), nv: z.number().int().min(1).max(10), lang: z.enum(["uz", "en"]).optional() }),
   }),
   z.object({ action: z.literal("key"), id: z.string().uuid(), variant: z.number().int().min(1).max(10), key: z.string().max(2000) }),
   z.object({ action: z.literal("solution"), id: z.string().uuid(), variant: z.number().int().min(1).max(10), text: z.string().max(20000) }),
@@ -51,7 +51,7 @@ const Input = z.discriminatedUnion("action", [
     id: z.string().uuid(),
     studentId: z.string().uuid(),
     variant: z.number().int().min(1).max(10),
-    answers: z.array(Ans).max(800),
+    answers: z.array(Ans).max(10000),
     written: z.record(z.string(), z.number().min(0).max(99).nullable()).default({}),
     flags: z.array(z.string().max(120)).max(300).default([]),
     overrides: z.record(z.string().regex(/^\d{1,3}$/), z.boolean()).default({}),

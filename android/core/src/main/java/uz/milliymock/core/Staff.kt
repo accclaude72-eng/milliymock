@@ -242,7 +242,7 @@ fun AiTestsTab(groupId: String, store: SessionStore, canSms: Boolean) {
     var title by remember { mutableStateOf("") }
     var topicId by remember { mutableStateOf<String?>(null) }
     var variants by remember { mutableIntStateOf(1) }
-    val keys = remember { mutableStateListOf("", "", "") }
+    val keys = remember { mutableStateListOf(*Array(10) { "" }) }
     var busy by remember { mutableStateOf(false) }
     LaunchedEffect(nonce) {
         try {
@@ -266,12 +266,12 @@ fun AiTestsTab(groupId: String, store: SessionStore, canSms: Boolean) {
                     }
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text("Variantlar:")
-                        (1..3).forEach { n -> FilterChip(selected = variants == n, onClick = { variants = n }, label = { Text("$n") }) }
+                        (1..10).forEach { n -> FilterChip(selected = variants == n, onClick = { variants = n }, label = { Text("$n") }) }
                     }
                     (0 until variants).forEach { i ->
                         val n = keys[i].count { it.uppercaseChar() in 'A'..'F' }
                         OutlinedTextField(
-                            keys[i], { keys[i] = it.take(1000) },
+                            keys[i], { keys[i] = it },
                             label = { Text(if (variants == 1) "Javoblar kaliti" else "${i + 1}-variant kaliti") },
                             supportingText = { Text("$n ta savol") },
                             placeholder = { Text("ABCDA BCADC …") },
@@ -287,7 +287,7 @@ fun AiTestsTab(groupId: String, store: SessionStore, canSms: Boolean) {
                             scope.launch {
                                 try {
                                     val r = store.authed("POST", "/api/school/teacher/ai-tests", JSONObject().put("action", "create").put("groupId", groupId).put("title", title.trim()).put("topicId", topicId ?: JSONObject.NULL).put("keys", JSONArray((0 until variants).map { keys[it] }))) as JSONObject
-                                    title = ""; (0..2).forEach { keys[it] = "" }; topicId = null
+                                    title = ""; (0..9).forEach { keys[it] = "" }; topicId = null
                                     open = r.getString("id")
                                     nonce++
                                 } catch (e: ApiError) { msg = false to (e.message ?: "Xatolik") } finally { busy = false }
