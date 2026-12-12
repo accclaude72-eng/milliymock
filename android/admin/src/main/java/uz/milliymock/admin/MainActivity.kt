@@ -181,7 +181,10 @@ private fun AdminApp(token: String, exp: Long, onLogout: () -> Unit) {
     }
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
-        bottomBar = { NavigationBar { Tab.entries.forEach { t -> NavigationBarItem(selected = tab == t, onClick = { tab = t }, icon = { Icon(t.icon, null) }, label = { Text(t.label, fontSize = 11.sp) }) } } },
+        bottomBar = {
+            val emoji = mapOf(Tab.Panel to "⚙️", Tab.Titul to "📝", Tab.Tracker to "📈", Tab.Students to "🎓", Tab.Teachers to "📘", Tab.Map to "📍")
+            uz.milliymock.core.ProBottomBar(Tab.entries.map { uz.milliymock.core.NavTab(emoji[it] ?: "•", it.label) }, tab.ordinal) { tab = Tab.entries[it] }
+        },
     ) { pad ->
         Box(Modifier.padding(bottom = pad.calculateBottomPadding()).fillMaxSize()) {
             val d = data
@@ -226,7 +229,13 @@ private fun TrackerTab(d: Data, onLogout: () -> Unit, onOpen: (Student) -> Unit)
     val active = d.students.filter { s -> s.apps.any { it.lastSeen > day } }
     LazyColumn(Modifier.fillMaxSize()) {
         item {
-            HeroHeader("Best · Admin", "Tracker", "Ilovalardagi faollik") {
+            uz.milliymock.core.ProHeader("Admin", "Best Academy · CEO nazorati",
+                listOf(
+                    uz.milliymock.core.ProStat("O‘quvchi", "${d.students.size}", "🎓"),
+                    uz.milliymock.core.ProStat("Faol 24s", "${active.size}", "🟢"),
+                    uz.milliymock.core.ProStat("O‘qituvchi", "${d.teachers.size}", "📘"),
+                    uz.milliymock.core.ProStat("Guruh", "${d.groups.size}", "👥"),
+                )) {
                 IconButton(onClick = onLogout) { Icon(Icons.AutoMirrored.Filled.ExitToApp, "Chiqish", tint = Color.White) }
             }
         }
@@ -257,7 +266,7 @@ private fun StudentsTab(d: Data, onOpen: (Student) -> Unit) {
     var q by remember { mutableStateOf("") }
     val list = d.students.filter { q.isBlank() || it.name.contains(q, true) || it.candidateId.contains(q, true) || it.email.contains(q, true) || it.groups.any { g -> g.contains(q, true) } }
     LazyColumn(Modifier.fillMaxSize()) {
-        item { HeroHeader("Profillar", "O‘quvchilar", "${d.students.size} ta") }
+        item { uz.milliymock.core.ProTopBar("O‘quvchilar", "${d.students.size} ta profil", onBack = null) }
         item { OutlinedTextField(q, { q = it }, placeholder = { Text("Ism, ID, email yoki guruh") }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(16.dp), shape = RoundedCornerShape(14.dp)) }
         items(list.take(300), key = { it.id }) { StudentRow(it, onOpen) }
         item { Spacer(Modifier.height(24.dp)) }
@@ -267,7 +276,7 @@ private fun StudentsTab(d: Data, onOpen: (Student) -> Unit) {
 @Composable
 private fun TeachersTab(d: Data) {
     LazyColumn(Modifier.fillMaxSize()) {
-        item { HeroHeader("Profillar", "O‘qituvchilar", "${d.teachers.size} o‘qituvchi · ${d.groups.size} guruh") }
+        item { uz.milliymock.core.ProTopBar("O‘qituvchilar", "${d.teachers.size} o‘qituvchi · ${d.groups.size} guruh", onBack = null) }
         item { Spacer(Modifier.height(10.dp)) }
         items(d.teachers, key = { it.id }) { t ->
             val last = t.apps.maxOfOrNull { it.lastSeen }
@@ -298,7 +307,7 @@ private fun MapTab(d: Data, onOpen: (Student) -> Unit) {
     val ctx = LocalContext.current
     val withLoc = d.students.filter { it.loc != null }.sortedByDescending { it.loc!!.at }
     LazyColumn(Modifier.fillMaxSize()) {
-        item { HeroHeader("Ruxsat berganlar", "Joylashuv", "${withLoc.size} o‘quvchi joylashuvini ulashgan") }
+        item { uz.milliymock.core.ProTopBar("Joylashuv", "${withLoc.size} o‘quvchi joylashuvini ulashgan", onBack = null) }
         item { Text("Joylashuv faqat o‘quvchi ilovada ruxsat bergan bo‘lsa va ilovani ochganda yangilanadi. O‘quvchi ruxsatni o‘chirsa, joylashuv ham o‘chiriladi.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp)) }
         if (withLoc.isEmpty()) item { EmptyBox("📍", "Hali joylashuv yo‘q", "O‘quvchilar ruxsat berganda shu yerda chiqadi.") }
         items(withLoc, key = { it.id }) { s ->
@@ -326,7 +335,7 @@ private fun StudentProfile(s: Student, onBack: () -> Unit) {
     val ctx = LocalContext.current
     Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
         LazyColumn(Modifier.fillMaxSize()) {
-            item { HeroHeader("O‘quvchi profili", s.name, s.candidateId) { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Orqaga", tint = Color.White) } } }
+            item { uz.milliymock.core.ProTopBar(s.name, "O‘quvchi profili · ${s.candidateId}", onBack = onBack) }
             item {
                 AppCard(Modifier.padding(16.dp)) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {

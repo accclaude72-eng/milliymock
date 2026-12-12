@@ -144,7 +144,7 @@ fun QuizTab(store: SessionStore) {
         q == null -> Loading()
         else -> Box(Modifier.fillMaxSize()) {
             LazyColumn(Modifier.fillMaxSize()) {
-                item { HeroHeader("⚡ Kimyo chaqmoq", "Har soatda 5 ta yangi savol", "AI organik va aralash kimyodan savol tuzadi. Har to‘g‘ri javob +10 ball, 5/5 — yana +10!") }
+                item { uz.milliymock.core.ProTopBar("⚡ Kimyo chaqmoq", "Har soatda 5 ta yangi savol", onBack = null) }
                 item {
                     Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         StatTile("Ball", "${q.stats.points}", Modifier.weight(1f))
@@ -295,7 +295,7 @@ fun AskTab(groups: List<Group>, store: SessionStore) {
         }
     }
     LazyColumn(Modifier.fillMaxSize().imePadding()) {
-        item { HeroHeader("❓ Ustozga savol", "Tushunmagan masalangizni yuboring", "Rasmga olib, savolingizni yozing. Ustoz 2 soat ichida javob bera olmasa, AI yordamchi yechib beradi.") }
+        item { uz.milliymock.core.ProTopBar("❓ Ustozga savol", "Tushunmagan masalangizni yuboring", onBack = null) }
         if (groups.isEmpty()) {
             item { EmptyBox("👥", "Guruh yo‘q", "Savol yuborish uchun avval o‘qituvchingiz sizni guruhga qo‘shishi kerak.") }
             return@LazyColumn

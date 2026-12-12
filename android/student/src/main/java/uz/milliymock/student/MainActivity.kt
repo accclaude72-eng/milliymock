@@ -201,11 +201,9 @@ private fun StudentApp(store: SessionStore, onLogout: () -> Unit) {
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
-            NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
-                Tab.entries.filter { it != Tab.APlusTab }.forEach { t ->
-                    NavigationBarItem(selected = tab == t, onClick = { tab = t }, icon = { Icon(t.icon, null) }, label = { Text(t.label) })
-                }
-            }
+            val shown = Tab.entries.filter { it != Tab.APlusTab }
+            val emoji = mapOf(Tab.Results to "📊", Tab.Quiz to "⚡", Tab.Ask to "❓", Tab.Lessons to "🎬", Tab.Labs to "🧪", Tab.Profile to "👤")
+            uz.milliymock.core.ProBottomBar(shown.map { uz.milliymock.core.NavTab(emoji[it] ?: "•", it.label) }, shown.indexOf(tab).coerceAtLeast(0)) { tab = shown[it] }
         },
     ) { pad ->
         Box(Modifier.padding(bottom = pad.calculateBottomPadding()).fillMaxSize()) {
@@ -232,14 +230,30 @@ private fun StudentApp(store: SessionStore, onLogout: () -> Unit) {
 }
 
 private fun LazyListScope.header(h: Home, eyebrow: String, title: String, subtitle: String? = null) {
-    item { HeroHeader(eyebrow, title, subtitle) }
+    item { uz.milliymock.core.ProTopBar(title, listOfNotNull(eyebrow, subtitle).joinToString(" · "), onBack = null) }
+    item { Spacer(Modifier.height(14.dp)) }
+}
+
+/** Results home: greeting header with the student's key numbers. */
+private fun LazyListScope.homeHeader(h: Home) {
+    item {
+        val s = uz.milliymock.core.summarize(h.results)
+        val pct = { v: Double? -> v?.let { "${Math.round(it)}%" } ?: "—" }
+        uz.milliymock.core.ProHeader(h.name, listOf("ID ${h.candidateId}", h.groups.joinToString { it.name }).filter { it.isNotBlank() }.joinToString(" · "),
+            listOfNotNull(
+                uz.milliymock.core.ProStat("O‘rtacha", pct(s.average), "📊"),
+                uz.milliymock.core.ProStat("Oxirgi", pct(s.last), "🎯"),
+                uz.milliymock.core.ProStat("Testlar", "${s.tests}", "🧾"),
+                uz.milliymock.core.ProStat("A+ yo‘li", "${Math.round(h.aPlus.progress * 100)}%", "🏆"),
+            ))
+    }
     item { Spacer(Modifier.height(14.dp)) }
 }
 
 @Composable
 private fun ResultsTab(h: Home) {
     LazyColumn(Modifier.fillMaxSize()) {
-        header(h, "Salom, ${h.name.substringBefore(' ')}", "Haftalik natijalar", h.groups.joinToString { it.name }.ifBlank { null })
+        homeHeader(h)
         item { Box(Modifier.appear(0)) { uz.milliymock.core.LevelCard(h.results, h.name) } }
         h.attendance?.let { a -> item { uz.milliymock.core.AttendanceCard(a) } }
         if (h.titul.isNotEmpty() || h.sheetNo != null) {
@@ -367,7 +381,7 @@ private fun LabsTab(h: Home, store: SessionStore, onUnlocked: () -> Unit) {
     var msg by remember { mutableStateOf<Pair<Boolean, String>?>(null) }
     val anyLocked = h.labs.values.any { !it }
     LazyColumn(Modifier.fillMaxSize()) {
-        item { HeroHeader("Virtual fan", "3D laboratoriyalar", "Telefoningizda haqiqiy tajribalar") { uz.milliymock.core.AtomBadge(Modifier.size(64.dp)) } }
+        item { uz.milliymock.core.ProTopBar("3D laboratoriyalar", "Virtual fan · telefoningizda haqiqiy tajribalar", onBack = null) { uz.milliymock.core.AtomBadge(Modifier.size(48.dp)) } }
         item { Spacer(Modifier.height(14.dp)) }
         items(LABS) { lab ->
             val open = lab.key == null || h.labs[lab.key] == true
@@ -428,7 +442,7 @@ private fun APlusTabView(h: Home) {
     val b = CompositionLocalBrand.brand
     LazyColumn(Modifier.fillMaxSize()) {
         item {
-            HeroHeader("A+ sertifikat yo‘li", if (a.earned) "A+ olindi! 🎉" else "A+ sari", a.hint) {
+            uz.milliymock.core.ProTopBar(if (a.earned) "A+ olindi! 🎉" else "A+ sertifikat yo‘li", a.hint, onBack = null) {
                 Ring(a.progress, if (a.earned) "A+" else "${Math.round(a.progress * 100)}%", Modifier.padding(start = 8.dp))
             }
         }

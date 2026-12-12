@@ -152,7 +152,15 @@ private fun ParentHome(token: String, onLogout: () -> Unit) {
             else -> PullToRefreshBox(isRefreshing = refreshing, onRefresh = { refreshing = true; nonce++ }) {
                 LazyColumn(Modifier.fillMaxSize()) {
                     item {
-                        HeroHeader("Ota-ona paneli", d.name, listOf("ID: ${d.candidateId}", d.groups.joinToString { g -> g.name + (g.teacher?.let { " · $it" } ?: "") }).filter { it.isNotBlank() }.joinToString("\n")) {
+                        val sm = uz.milliymock.core.summarize(d.results)
+                        val pct = { v: Double? -> v?.let { "${Math.round(it)}%" } ?: "—" }
+                        uz.milliymock.core.ProHeader(d.name, listOf("Farzandingiz · ID ${d.candidateId}", d.groups.joinToString { g -> g.name + (g.teacher?.let { " · $it" } ?: "") }).filter { it.isNotBlank() }.joinToString(" · "),
+                            listOf(
+                                uz.milliymock.core.ProStat("O‘rtacha", pct(sm.average), "📊"),
+                                uz.milliymock.core.ProStat("Oxirgi", pct(sm.last), "🎯"),
+                                uz.milliymock.core.ProStat("Testlar", "${sm.tests}", "🧾"),
+                                uz.milliymock.core.ProStat("Davomat", d.attendance?.rate?.let { "$it%" } ?: "—", "🙋"),
+                            )) {
                             IconButton(onClick = { confirm = true }) { Icon(Icons.AutoMirrored.Filled.ExitToApp, "Chiqish", tint = Color.White) }
                         }
                     }
