@@ -179,6 +179,7 @@ private fun TeacherApp(store: SessionStore, onLogout: () -> Unit) {
     }
 
     Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
+        if (screen == "kabinet") { uz.milliymock.core.KabinetScreen(store) { screen = null }; return@Surface }
         if (screen == "ai") { AiScreen(store, groups.orEmpty()) { screen = null }; return@Surface }
         if (screen == "tracker") { TrackerScreen(store) { screen = null }; return@Surface }
         if (screen == "questions") { QuestionsScreen(store) { screen = null }; return@Surface }
@@ -209,6 +210,18 @@ private fun TeacherApp(store: SessionStore, onLogout: () -> Unit) {
                         }
                     }
                     item { Spacer(Modifier.height(12.dp)) }
+                    item {
+                        AppCard(Modifier.padding(horizontal = 16.dp, vertical = 4.dp).clickable { screen = "kabinet" }) {
+                            Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text("🧪", fontSize = 32.sp)
+                                Spacer(Modifier.width(12.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text("Ustoz kabineti", fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                                    Text("Bugun · Tekshirish · Guruhlar · Davomat · To‘lovlar · Natijalar · Reyting · Testlar · Kalitlar", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                        }
+                    }
                     item {
                         Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             listOf(Triple("ai", "🤖", "AI agentlar"), Triple("tracker", "📍", "Tracker")).forEach { (k, e, l) ->

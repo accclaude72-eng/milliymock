@@ -133,6 +133,7 @@ private fun AssistantApp(store: SessionStore, onLogout: () -> Unit) {
     )
     Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
         val m = me
+        if (openId == "kabinet") { uz.milliymock.core.KabinetScreen(store) { openId = null }; return@Surface }
         val g = groups?.find { it.id == openId }
         if (g != null && m != null) {
             BackHandler { openId = null }
@@ -151,6 +152,14 @@ private fun AssistantApp(store: SessionStore, onLogout: () -> Unit) {
                     Column(Modifier.padding(14.dp)) {
                         Text("Sizga berilgan ruxsatlar", fontWeight = FontWeight.SemiBold)
                         Text(if (m.perms.isEmpty()) "Hozircha ruxsat yo‘q — ustozingizga murojaat qiling." else m.perms.joinToString(" · ") { m.labels[it] ?: it }, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+            if (m != null && "tests" in m.perms) item {
+                AppCard(Modifier.padding(horizontal = 16.dp, vertical = 5.dp).clickable { openId = "kabinet" }) {
+                    Column(Modifier.padding(16.dp)) {
+                        Text("🧪 Ustoz kabineti", fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                        Text("Ustozingiz bilan bitta kabinet: tekshirish, natijalar, reyting, davomat", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
