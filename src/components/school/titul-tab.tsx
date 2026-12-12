@@ -21,7 +21,6 @@ interface Group {
   subject?: string | null;
 }
 type Msg = { ok: boolean; t: string } | null;
-const API = "/api/school/teacher/titul";
 const errText = (e: unknown) => (e instanceof Error ? e.message : "Xatolik yuz berdi.");
 const KINDS = { topic: "Mavzu testi", daily: "Kundalik test", weekly: "Haftalik (yakshanba)" } as const;
 const RMODES = { oddiy: "Oddiy", ikkala: "Oddiy + Rasch", rasch: "Faqat Rasch" } as const;
@@ -79,7 +78,8 @@ interface Detail {
   students: Stu[];
 }
 
-export function TitulTab({ g, call, groups, teacher }: { g: Group; call: Call; groups: Group[]; teacher: string }) {
+export function TitulTab({ g, call, groups, teacher, api = "/api/school/teacher/titul" }: { g: Group; call: Call; groups: Group[]; teacher: string; api?: string }) {
+  const API = api;
   const [rows, setRows] = useState<ListRow[] | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
@@ -97,7 +97,7 @@ export function TitulTab({ g, call, groups, teacher }: { g: Group; call: Call; g
       setMsg({ ok: false, t: errText(e) });
     }
   };
-  if (open) return <TitulDetail id={open} call={call} g={g} teacher={teacher} onBack={() => (setOpen(null), setN((x) => x + 1))} />;
+  if (open) return <TitulDetail id={open} call={call} g={g} teacher={teacher} api={api} onBack={() => (setOpen(null), setN((x) => x + 1))} />;
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
@@ -110,7 +110,7 @@ export function TitulTab({ g, call, groups, teacher }: { g: Group; call: Call; g
         </button>
       </div>
       <Note msg={msg} />
-      {creating && <NewTitul g={g} groups={groups} call={call} onDone={(id) => (setCreating(false), setOpen(id))} />}
+      {creating && <NewTitul g={g} groups={groups} call={call} api={api} onDone={(id) => (setCreating(false), setOpen(id))} />}
       {!rows ? (
         <PageLoader />
       ) : !rows.length ? (
@@ -146,7 +146,7 @@ function Note({ msg }: { msg: Msg }) {
 
 /* ───────────────────────────── new test */
 
-function NewTitul({ g, groups, call, onDone }: { g: Group; groups: Group[]; call: Call; onDone: (id: string) => void }) {
+function NewTitul({ g, groups, call, api: API, onDone }: { g: Group; groups: Group[]; call: Call; api: string; onDone: (id: string) => void }) {
   const [title, setTitle] = useState("");
   const [kind, setKind] = useState<keyof typeof KINDS>("topic");
   const [rmode, setRmode] = useState<keyof typeof RMODES>("ikkala");
@@ -159,8 +159,8 @@ function NewTitul({ g, groups, call, onDone }: { g: Group; groups: Group[]; call
   const [msg, setMsg] = useState<Msg>(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
-    call<{ topics: { id: string; title: string }[] }>(`/api/school/teacher/topics?groupId=${g.id}`).then((r) => setTopics(r.topics), () => setTopics([]));
-  }, [g.id, call]);
+    call<{ topics: { id: string; title: string }[] }>(API.includes("/admin/") ? `${API}?topicsOf=${g.id}` : `/api/school/teacher/topics?groupId=${g.id}`).then((r) => setTopics(r.topics), () => setTopics([]));
+  }, [g.id, call, API]);
   const spec: TestSpec = { secs, nv };
   const L = sheetLayout(spec);
   const X = slotsOf(spec);
@@ -335,7 +335,7 @@ interface Card {
   error?: string | null;
 }
 
-function TitulDetail({ id, call, g, teacher, onBack }: { id: string; call: Call; g: Group; teacher: string; onBack: () => void }) {
+function TitulDetail({ id, call, g, teacher, api: API, onBack }: { id: string; call: Call; g: Group; teacher: string; api: string; onBack: () => void }) {
   const [d, setD] = useState<Detail | null>(null);
   const [n, setN] = useState(0);
   const [msg, setMsg] = useState<Msg>(null);

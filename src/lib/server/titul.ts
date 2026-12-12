@@ -559,3 +559,47 @@ export async function shareProgress(s: Staff, groupId: string) {
   await audit("progress.share", `groups/${groupId}`, { students: per.length, sms: sms.queued }, s.actor);
   return { students: per.length, sms: sms.queued, smsMissing: sms.missing.length, preview: sms.preview };
 }
+
+/* ================================================================ admin (CEO) — full control */
+
+/** The admin acts as the group's own teacher (every action, release included), recorded as "admin" in the audit log. */
+export async function adminStaffForGroup(groupId: string): Promise<Staff> {
+  if (!uuid.test(groupId)) throw new ApiError(404, "not_found", "Guruh topilmadi.");
+  const g = must(await sb().from("school_groups").select("teacher_id").eq("id", groupId).maybeSingle(), "group") as { teacher_id: string | null } | null;
+  if (!g?.teacher_id) throw new ApiError(400, "no_teacher", "Bu guruhga o‘qituvchi biriktirilmagan.");
+  const t = must(await sb().from("teachers").select("*").eq("user_id", g.teacher_id).maybeSingle(), "teacher") as Staff["teacher"] | null;
+  if (!t) throw new ApiError(404, "not_found", "Guruh o‘qituvchisi topilmadi.");
+  return { teacher: t, assistant: null, actor: "admin", name: "Admin", role: "teacher", can: () => true };
+}
+
+export async function adminStaffForTest(id: string): Promise<Staff> {
+  if (!uuid.test(id)) throw new ApiError(404, "not_found", "Test topilmadi.");
+  const t = must(await sb().from("graded_tests").select("group_id").eq("id", id).maybeSingle(), "titul") as { group_id: string } | null;
+  if (!t) throw new ApiError(404, "not_found", "Test topilmadi.");
+  return adminStaffForGroup(t.group_id);
+}
+
+/** Every teacher's groups with their answer-sheet test counts — the admin's starting point. */
+export async function adminOverview() {
+  const [groups, teachers, tests] = await Promise.all([
+    sb().from("school_groups").select("id, name, subject, teacher_id").order("name"),
+    sb().from("teachers").select("user_id, first_name, last_name, subject, active"),
+    sb().from("graded_tests").select("id, group_id, extra_groups, released_at").not("layout", "is", null),
+  ]);
+  const ts = (must(tests, "tests") ?? []) as { id: string; group_id: string; extra_groups: string[]; released_at: string | null }[];
+  const ids = ts.map((t) => t.id);
+  const review = ids.length ? ((must(await sb().from("graded_sheets").select("test_id").in("test_id", ids).eq("status", "review"), "review") ?? []) as { test_id: string }[]) : [];
+  const tName = new Map(((must(teachers, "teachers") ?? []) as { user_id: string; first_name: string; last_name: string; subject: string | null }[]).map((t) => [t.user_id, `${t.first_name} ${t.last_name}`]));
+  return ((must(groups, "groups") ?? []) as { id: string; name: string; subject: string | null; teacher_id: string | null }[]).map((g) => {
+    const mine = ts.filter((t) => t.group_id === g.id || (t.extra_groups ?? []).includes(g.id));
+    return {
+      id: g.id,
+      name: g.name,
+      subject: g.subject,
+      teacher: g.teacher_id ? (tName.get(g.teacher_id) ?? null) : null,
+      tests: mine.length,
+      released: mine.filter((t) => t.released_at).length,
+      review: review.filter((r) => mine.some((t) => t.id === r.test_id)).length,
+    };
+  });
+}

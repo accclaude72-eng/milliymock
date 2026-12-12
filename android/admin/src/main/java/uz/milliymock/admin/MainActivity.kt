@@ -25,6 +25,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Settings
@@ -145,6 +146,7 @@ private val APP = mapOf("student" to "🎓 Student", "parent" to "👨‍👩‍
 
 private enum class Tab(val label: String, val icon: ImageVector) {
     Panel("Panel", Icons.Default.Settings),
+    Titul("Titul", Icons.Default.Edit),
     Tracker("Tracker", Icons.Default.Star),
     Students("O‘quvchilar", Icons.Default.Person),
     Teachers("O‘qituvchilar", Icons.AutoMirrored.Filled.List),
@@ -184,7 +186,7 @@ private fun AdminApp(token: String, exp: Long, onLogout: () -> Unit) {
         Box(Modifier.padding(bottom = pad.calculateBottomPadding()).fillMaxSize()) {
             val d = data
             when {
-                tab == Tab.Panel -> WebPanel(token, exp, web, onLogout)
+                tab == Tab.Panel || tab == Tab.Titul -> WebPanel(token, exp, web, onLogout, if (tab == Tab.Titul) "/admin/titul" else "/admin")
                 d == null && error != null -> ErrorBox(error!!) { nonce++ }
                 d == null -> Loading()
                 else -> PullToRefreshBox(isRefreshing = refreshing, onRefresh = { refreshing = true; nonce++ }) {
@@ -193,7 +195,7 @@ private fun AdminApp(token: String, exp: Long, onLogout: () -> Unit) {
                         Tab.Students -> StudentsTab(d) { open = it }
                         Tab.Teachers -> TeachersTab(d)
                         Tab.Map -> MapTab(d) { open = it }
-                        Tab.Panel -> Unit
+                        Tab.Panel, Tab.Titul -> Unit
                     }
                 }
             }

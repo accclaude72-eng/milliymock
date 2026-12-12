@@ -63,7 +63,9 @@ private fun isLogin(u: Uri?) = u?.path?.startsWith("/admin/kirish") == true
  */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-fun WebPanel(token: String, exp: Long, holder: MutableState<WebView?>, onExpired: () -> Unit) {
+fun WebPanel(token: String, exp: Long, holder: MutableState<WebView?>, onExpired: () -> Unit, start: String = "/admin") {
+    // The "Titul" tab opens the same panel straight on the answer-sheet tests page.
+    androidx.compose.runtime.LaunchedEffect(start) { holder.value?.let { if (it.url?.contains(start) != true) it.loadUrl("${Http.BASE}$start") } }
     val expired by rememberUpdatedState(onExpired)
     var progress by remember { mutableIntStateOf(100) }
     var canBack by remember { mutableStateOf(holder.value?.canGoBack() == true) }
@@ -88,7 +90,7 @@ fun WebPanel(token: String, exp: Long, holder: MutableState<WebView?>, onExpired
                         settings.allowContentAccess = false
                         settings.userAgentString = settings.userAgentString + " BAAdmin"
                         layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-                        loadUrl("${Http.BASE}/admin")
+                        loadUrl("${Http.BASE}$start")
                         holder.value = this
                     }.also { w ->
                         // Clients are (re)attached each time so they talk to the current composition.
