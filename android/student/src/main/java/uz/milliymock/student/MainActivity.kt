@@ -138,7 +138,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-data class Home(val name: String, val candidateId: String, val groups: List<Group>, val results: List<WeeklyResult>, val lessons: List<Lesson>, val labs: Map<String, Boolean>, val aPlus: APlus, val storageKey: String?, val reviews: List<Review>, val tests: List<uz.milliymock.core.TestItem>, val inbox: List<uz.milliymock.core.InboxItem>, val lessonTimes: List<uz.milliymock.core.LessonItem> = emptyList(), val attendance: uz.milliymock.core.Attendance? = null)
+data class Home(val name: String, val candidateId: String, val groups: List<Group>, val results: List<WeeklyResult>, val lessons: List<Lesson>, val labs: Map<String, Boolean>, val aPlus: APlus, val storageKey: String?, val reviews: List<Review>, val tests: List<uz.milliymock.core.TestItem>, val inbox: List<uz.milliymock.core.InboxItem>, val lessonTimes: List<uz.milliymock.core.LessonItem> = emptyList(), val attendance: uz.milliymock.core.Attendance? = null, val titul: List<uz.milliymock.core.TitulResult> = emptyList(), val sheetNo: Int? = null)
 
 private fun parseHome(o: JSONObject): Home {
     val me = o.getJSONObject("me")
@@ -157,6 +157,8 @@ private fun parseHome(o: JSONObject): Home {
         inbox = uz.milliymock.core.parseInbox(o),
         lessonTimes = uz.milliymock.core.parseLessons(o),
         attendance = uz.milliymock.core.parseAttendance(o.optJSONObject("attendance")),
+        titul = uz.milliymock.core.parseTitul(o),
+        sheetNo = if (o.isNull("sheetNo")) null else o.optInt("sheetNo"),
     )
 }
 
@@ -240,6 +242,10 @@ private fun ResultsTab(h: Home) {
         header(h, "Salom, ${h.name.substringBefore(' ')}", "Haftalik natijalar", h.groups.joinToString { it.name }.ifBlank { null })
         item { Box(Modifier.appear(0)) { uz.milliymock.core.LevelCard(h.results, h.name) } }
         h.attendance?.let { a -> item { uz.milliymock.core.AttendanceCard(a) } }
+        if (h.titul.isNotEmpty() || h.sheetNo != null) {
+            item { uz.milliymock.core.SectionTitle("📝 Titul testlar") }
+            item { uz.milliymock.core.TitulResults(h.titul, h.sheetNo, forParent = false) }
+        }
         itemsIndexed(h.tests, key = { _, t -> "t" + t.id }) { i, t -> Box(Modifier.appear(i + 1)) { uz.milliymock.core.CountdownCard(t) } }
         item { Box(Modifier.appear(2)) { uz.milliymock.core.LessonsCard(h.lessonTimes) } }
         item { Box(Modifier.appear(2)) { uz.milliymock.core.MotivationCard() } }

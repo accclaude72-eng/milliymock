@@ -178,7 +178,7 @@ private fun AssistantApp(store: SessionStore, onLogout: () -> Unit) {
 private fun GroupScreen(g: AGroup, me: Me, store: SessionStore, onBack: () -> Unit) {
     val tabs = buildList {
         if ("attendance" in me.perms) add("attendance" to "🙋 Yo‘qlama")
-        if ("tests" in me.perms) { add("tests" to "🧪 AI test"); add("topics" to "🎯 Mavzular") }
+        if ("tests" in me.perms) { add("titul" to "📝 Titul test"); add("tests" to "🧪 AI test"); add("topics" to "🎯 Mavzular") }
         if ("sms" in me.perms) add("sms" to "📩 SMS")
         if ("students" in me.perms) add("students" to "👤 O‘quvchi")
     }
@@ -194,6 +194,7 @@ private fun GroupScreen(g: AGroup, me: Me, store: SessionStore, onBack: () -> Un
         Column(Modifier.weight(1f)) {
             when (tabs[tab.coerceAtMost(tabs.lastIndex)].first) {
                 "attendance" -> AttendanceTab(g.id, store)
+                "titul" -> uz.milliymock.core.TitulTab(g.id, store, isTeacher = false, canSms = "sms" in me.perms)
                 "tests" -> AiTestsTab(g.id, store, canSms = "sms" in me.perms)
                 "topics" -> TopicsTab(g.id, store, canEdit = true, canSms = "sms" in me.perms)
                 "sms" -> LazyColumn { item { ParentSmsCard(g.id, store) } }

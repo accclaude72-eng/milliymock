@@ -52,10 +52,11 @@ export async function topicsWithMastery(s: Staff, groupId: string) {
   await staffGroup(s, groupId);
   const [topics, tests, ids] = await Promise.all([
     sb().from("group_topics").select("id, title, planned_on, created_at").eq("group_id", groupId).order("planned_on", { ascending: true, nullsFirst: false }),
-    sb().from("graded_tests").select("id, topic_id").eq("group_id", groupId),
+    sb().from("graded_tests").select("id, topic_id, layout, released_at").eq("group_id", groupId),
     members(groupId),
   ]);
-  const tRows = (must(tests, "tests") ?? []) as { id: string; topic_id: string | null }[];
+  // Answer-sheet tests count only after the teacher released them.
+  const tRows = ((must(tests, "tests") ?? []) as { id: string; topic_id: string | null; layout: unknown; released_at: string | null }[]).filter((t) => !t.layout || t.released_at);
   const sheets = tRows.length ? ((must(await sb().from("graded_sheets").select("test_id, student_id, correct, total").in("test_id", tRows.map((t) => t.id)).eq("status", "done"), "sheets") ?? []) as { test_id: string; student_id: string; correct: number; total: number }[]) : [];
   const profiles = await profilesOf(ids);
   const topicOf = new Map(tRows.map((t) => [t.id, t.topic_id]));
@@ -136,7 +137,7 @@ async function ownTest(s: Staff, id: string): Promise<TestRow> {
 
 export async function listTests(s: Staff, groupId: string) {
   await staffGroup(s, groupId);
-  const tests = (must(await sb().from("graded_tests").select("id, title, variants, keys, topic_id, created_at").eq("group_id", groupId).order("created_at", { ascending: false }).limit(50), "tests") ?? []) as TestRow[];
+  const tests = (must(await sb().from("graded_tests").select("id, title, variants, keys, topic_id, created_at").eq("group_id", groupId).is("layout", null).order("created_at", { ascending: false }).limit(50), "tests") ?? []) as TestRow[];
   const sheets = tests.length ? ((must(await sb().from("graded_sheets").select("test_id, status, correct, total").in("test_id", tests.map((t) => t.id)), "sheets") ?? []) as Pick<SheetRow, "test_id" | "status" | "correct" | "total">[]) : [];
   return tests.map((t) => {
     const mine = sheets.filter((x) => x.test_id === t.id);

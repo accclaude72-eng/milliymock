@@ -308,25 +308,26 @@ internal fun GroupScreen(g: TGroup, store: SessionStore, allGroups: List<TGroup>
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Orqaga", tint = Color.White) }
         }
         PrimaryScrollableTabRow(selectedTabIndex = tab, containerColor = MaterialTheme.colorScheme.background, edgePadding = 8.dp) {
-            listOf("🙋 Yo‘qlama", "🧪 AI test", "🎯 Mavzular", "📝 Natija", "📈 Tarix", "📚 Darslar", "✅ Tekshirish", "👥 O‘quvchilar ${g.students.size}", "💬 Xabarlar", "⚡ Chaqmoq", "⏰ Taymer", "🔔 Jadval").forEachIndexed { i, t -> Tab(selected = tab == i, onClick = { tab = i }, text = { Text(t) }) }
+            listOf("🙋 Yo‘qlama", "📝 Titul test", "🧪 AI test", "🎯 Mavzular", "📝 Natija", "📈 Tarix", "📚 Darslar", "✅ Tekshirish", "👥 O‘quvchilar ${g.students.size}", "💬 Xabarlar", "⚡ Chaqmoq", "⏰ Taymer", "🔔 Jadval").forEachIndexed { i, t -> Tab(selected = tab == i, onClick = { tab = i }, text = { Text(t) }) }
         }
         if (error != null) Text(error!!, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(16.dp))
         val names = remember(g) { g.students.associate { it.id to it.name } }
         when (tab) {
             0 -> uz.milliymock.core.AttendanceTab(g.id, store)
-            1 -> uz.milliymock.core.AiTestsTab(g.id, store, canSms = true)
-            2 -> uz.milliymock.core.TopicsTab(g.id, store, canEdit = true, canSms = true)
-            3 -> EnterResults(g, store) { nonce++ }
-            4 -> {
+            1 -> uz.milliymock.core.TitulTab(g.id, store, isTeacher = true, canSms = true)
+            2 -> uz.milliymock.core.AiTestsTab(g.id, store, canSms = true)
+            3 -> uz.milliymock.core.TopicsTab(g.id, store, canEdit = true, canSms = true)
+            4 -> EnterResults(g, store) { nonce++ }
+            5 -> {
                 val r = results
                 if (r == null) Loading() else History(r, names, store) { nonce++ }
             }
-            5 -> Lessons(g, lessons, store) { nonce++ }
-            6 -> ReviewScreen(g, reviews, store) { nonce++ }
-            7 -> Members(g, store, allGroups, onMembers)
-            8 -> MessagesTab(g, store)
-            9 -> QuizBoardTab(g, store)
-            10 -> TestDateTab(g, store)
+            6 -> Lessons(g, lessons, store) { nonce++ }
+            7 -> ReviewScreen(g, reviews, store) { nonce++ }
+            8 -> Members(g, store, allGroups, onMembers)
+            9 -> MessagesTab(g, store)
+            10 -> QuizBoardTab(g, store)
+            11 -> TestDateTab(g, store)
             else -> ScheduleTab(g, store)
         }
     }

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { ResultList } from "@/components/school/results";
 import { ReviewCard, type ReviewOut } from "@/components/school/review-view";
 import { fmtSize } from "@/components/school/student-data";
+import { TitulTab } from "@/components/school/titul-tab";
 import { AiTestsTab, AssistantsSection, AttendanceTab, NewStudentCard, SmsTab, StudentTools, TopicsTab } from "@/components/school/staff-tabs";
 import { Alert, PageLoader } from "@/components/ui";
 import { cx } from "@/lib/format-utils";
@@ -210,7 +211,7 @@ function TeacherHome({ call, onLogout }: { call: Call; onLogout: () => void }) {
               </button>
             ))}
           </div>
-          {g && <GroupWork key={g.id} g={g} call={call} onMembers={reloadHome} groups={home.groups} />}
+          {g && <GroupWork key={g.id} g={g} call={call} onMembers={reloadHome} groups={home.groups} teacher={home.me.name} />}
           <AiAgents call={call} groups={home.groups} />
         </>
       )}
@@ -219,9 +220,9 @@ function TeacherHome({ call, onLogout }: { call: Call; onLogout: () => void }) {
   );
 }
 
-function GroupWork({ g, call, onMembers, groups }: { g: TGroup; call: Call; onMembers: () => void; groups: TGroup[] }) {
+function GroupWork({ g, call, onMembers, groups, teacher }: { g: TGroup; call: Call; onMembers: () => void; groups: TGroup[]; teacher: string }) {
   const [detail, setDetail] = useState<{ results: (WeeklyResult & { studentId: string })[]; lessons: TLesson[]; reviews: ReviewOut[] } | null>(null);
-  const [tab, setTab] = useState<"attendance" | "aitest" | "topics" | "sms" | "enter" | "history" | "lessons" | "reviews" | "members" | "test">("attendance");
+  const [tab, setTab] = useState<"attendance" | "titul" | "aitest" | "topics" | "sms" | "enter" | "history" | "lessons" | "reviews" | "members" | "test">("attendance");
   const [nonce, setNonce] = useState(0);
   useEffect(() => {
     call<{ results: (WeeklyResult & { studentId: string })[]; lessons: TLesson[]; reviews: ReviewOut[] }>(`/api/school/teacher/group?id=${g.id}`).then(setDetail, () => setDetail({ results: [], lessons: [], reviews: [] }));
@@ -233,6 +234,7 @@ function GroupWork({ g, call, onMembers, groups }: { g: TGroup; call: Call; onMe
         {(
           [
             ["attendance", "🙋 Yo‘qlama"],
+            ["titul", "📝 Titul test"],
             ["aitest", "🧪 AI test"],
             ["topics", "🎯 Mavzular"],
             ["sms", "📩 SMS"],
@@ -251,6 +253,8 @@ function GroupWork({ g, call, onMembers, groups }: { g: TGroup; call: Call; onMe
       </div>
       {tab === "attendance" ? (
         <AttendanceTab g={g} call={call} />
+      ) : tab === "titul" ? (
+        <TitulTab g={g} call={call} groups={groups} teacher={teacher} />
       ) : tab === "aitest" ? (
         <AiTestsTab g={g} call={call} />
       ) : tab === "topics" ? (

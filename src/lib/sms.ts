@@ -3,7 +3,7 @@
  * (Uzbek ‘ ’ ʻ would switch the whole SMS to UCS-2 = 70 chars per part instead of 160). No I/O.
  */
 
-export const SMS_KEYS = ["absent", "mastery", "test", "custom"] as const;
+export const SMS_KEYS = ["absent", "mastery", "test", "custom", "progress"] as const;
 export type SmsKey = (typeof SMS_KEYS)[number];
 
 export const SMS_VARS: Record<SmsKey, string[]> = {
@@ -11,6 +11,7 @@ export const SMS_VARS: Record<SmsKey, string[]> = {
   mastery: ["ism", "familiya", "guruh", "mavzu", "foiz", "izoh", "markaz"],
   test: ["ism", "familiya", "guruh", "mavzu", "ball", "jami", "foiz", "markaz"],
   custom: ["ism", "familiya", "guruh", "matn", "markaz"],
+  progress: ["ism", "familiya", "guruh", "foiz", "orin", "jami", "mavzular", "markaz"],
 };
 
 export const SMS_DEFAULTS: Record<SmsKey, string> = {
@@ -18,6 +19,7 @@ export const SMS_DEFAULTS: Record<SmsKey, string> = {
   mastery: '{markaz}: {ism} "{mavzu}" mavzusini {foiz}% o\'zlashtirdi. {izoh}',
   test: '{markaz}: {ism} "{mavzu}" testidan {ball}/{jami} ({foiz}%) natija oldi.',
   custom: "{markaz}: {matn}",
+  progress: "{markaz}: {ism} o'zlashtirishi {foiz}%, guruhda {orin}-o'rin ({jami} ta). {mavzular}",
 };
 
 const GSM = "@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ !\"#¤%&'()*+,-./0123456789:;<=>?¡ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÑÜ§¿abcdefghijklmnopqrstuvwxyzäöñüà";

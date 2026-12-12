@@ -33,7 +33,7 @@ interface Data {
   today: Record<string, number>;
 }
 
-const TITLES: Record<SmsKey, string> = { absent: "Darsga kelmadi", mastery: "Mavzu o‘zlashtirish", test: "Test natijasi", custom: "Erkin xabar" };
+const TITLES: Record<SmsKey, string> = { absent: "Darsga kelmadi", mastery: "Mavzu o‘zlashtirish", test: "Test natijasi", custom: "Erkin xabar", progress: "O‘zlashtirish va o‘rin" };
 const SAMPLE: Record<string, string> = { ism: "Mohinur", familiya: "Karimova", guruh: "9-B kimyo", sana: "11.12.2026", ustoz: "Dilnoza Karimova", ustoz_tel: "+998901234567", mavzu: "Alkenlar", foiz: "86", izoh: "Barakalla!", ball: "26", jami: "30", matn: "Ertaga dars 15:00 da." };
 const STATUS: Record<string, string> = { queued: "navbatda", sending: "yuborilmoqda", sent: "yuborildi", failed: "xato" };
 const fmt = (s: string | null) => (s ? new Date(s).toLocaleString("uz-UZ", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "—");
