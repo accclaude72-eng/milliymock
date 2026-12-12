@@ -232,6 +232,7 @@ function TeacherHome({ call, onLogout }: { call: Call; onLogout: () => void }) {
             ))}
           </div>
           {g && <GroupWork key={g.id} g={g} call={call} onMembers={reloadHome} groups={home.groups} teacher={home.me.name} />}
+          <AgentAct call={call} />
           <AiAgents call={call} groups={home.groups} />
         </>
       )}
@@ -749,6 +750,116 @@ const AI_KINDS = [
 ] as const;
 
 /** Teacher gives tasks to the Base44 AI agents (one, the other, or both in parallel). */
+interface ActRun {
+  id: string;
+  task: string;
+  report: string;
+  error?: string;
+  startedAt: number;
+  actions: { method: string; path: string; outcome: string; reason?: string }[];
+}
+interface ActPending {
+  id: string;
+  method: string;
+  path: string;
+  reason: string;
+  task: string;
+}
+const SECTION: Record<string, string> = { attendance: "Yo‘qlama", topics: "Mavzular", "ai-tests": "AI test", titul: "Titul test", results: "Natijalar", tests: "Test sanasi", schedule: "Jadval", lessons: "Darslar", reviews: "Tekshirish", messages: "Xabar", message: "Xabar", sms: "SMS", students: "O‘quvchilar", groups: "Guruhlar", questions: "Savollar" };
+const actLabel = (m: string, p: string) => `${SECTION[p.split("?")[0].replace("/api/school/teacher", "").replace(/^\//, "")] ?? p} — ${m === "DELETE" ? "o‘chirish" : m === "GET" ? "ko‘rish" : "o‘zgartirish"}`;
+
+/** The teacher's AI agents doing work on the site in the teacher's name (own groups only). */
+function AgentAct({ call }: { call: Call }) {
+  const [task, setTask] = useState("");
+  const [agent, setAgent] = useState<"1" | "2">("1");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const [runs, setRuns] = useState<ActRun[]>([]);
+  const [pending, setPending] = useState<ActPending[]>([]);
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    call<{ runs: ActRun[]; pending: ActPending[] }>("/api/school/teacher/ai/act").then((r) => (setRuns(r.runs), setPending(r.pending)), () => undefined);
+  }, [call, n]);
+  const decide = async (id: string, decision: "confirm" | "decline") => {
+    try {
+      await call("/api/school/teacher/ai/act", { method: "PATCH", body: { id, decision } });
+    } catch (e) {
+      setErr((e as Error).message);
+    }
+    setN((x) => x + 1);
+  };
+  return (
+    <section className="mt-8 rounded-3xl border border-hair bg-card p-5">
+      <p className="eyebrow">AI agentlar · saytda bajarish</p>
+      <h2 className="display mt-1 text-2xl">🛠 Agentga buyruq bering</h2>
+      <p className="mt-1 text-sm text-muted">Agent sizning nomingizdan, faqat sizning guruhlaringizda ishlaydi: yo‘qlama, mavzular, testlar, natijalar, darslar, xabarlar, jadval. O‘chirish, SMS va parol — sizning tasdig‘ingiz bilan.</p>
+      <textarea className="field mt-3 min-h-24 w-full" maxLength={4000} placeholder="Masalan: 9-B guruhiga ertangi nazorat haqida xabar yoz" value={task} onChange={(e) => setTask(e.target.value)} />
+      <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+        Agent:
+        {(["1", "2"] as const).map((a) => (
+          <button key={a} className={cx("rounded-xl border px-3 py-1", agent === a ? "border-ink bg-ink text-paper" : "border-hair")} onClick={() => setAgent(a)}>
+            Agent {a}
+          </button>
+        ))}
+        <button
+          className="btn ml-auto"
+          disabled={busy || task.trim().length < 3}
+          onClick={async () => {
+            setBusy(true);
+            setErr(null);
+            try {
+              await call("/api/school/teacher/ai/act", { method: "POST", body: { task: task.trim(), agent } });
+              setTask("");
+            } catch (e) {
+              setErr((e as Error).message);
+            } finally {
+              setBusy(false);
+              setN((x) => x + 1);
+            }
+          }}
+        >
+          {busy ? "Agent ishlayapti… (1–4 daqiqa)" : "🛠 Bajarish"}
+        </button>
+      </div>
+      {err && <Alert tone="error" className="mt-3">{err}</Alert>}
+      {pending.length > 0 && (
+        <div className="mt-4 space-y-2">
+          <p className="font-semibold">🛡️ Tasdiq kutayotgan amallar ({pending.length})</p>
+          {pending.map((p) => (
+            <div key={p.id} className="rounded-2xl border border-amber-300 bg-amber-50 p-3 text-sm dark:bg-amber-950/30">
+              <b>{actLabel(p.method, p.path)}</b>
+              {p.reason && <p className="text-muted">{p.reason}</p>}
+              <p className="text-xs text-muted">Topshiriq: {p.task}</p>
+              <div className="mt-2 flex gap-2">
+                <button className="btn btn-sm" onClick={() => decide(p.id, "confirm")}>✅ Tasdiqlash</button>
+                <button className="btn-ghost btn-sm" onClick={() => decide(p.id, "decline")}>Rad etish</button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+      <div className="mt-4 space-y-2">
+        {runs.map((r) => (
+          <details key={r.id} className="rounded-2xl border border-hair p-3 text-sm">
+            <summary className="cursor-pointer">
+              <b>{r.task.slice(0, 140)}</b>{" "}
+              <span className="text-muted">
+                · {r.error ? "⚠️ xato" : "✅ tugadi"} · {r.actions.filter((a) => a.outcome === "done" && a.method !== "GET").length} ta o‘zgarish · {new Date(r.startedAt).toLocaleString("uz")}
+              </span>
+            </summary>
+            <p className="mt-2 whitespace-pre-wrap">{r.report || r.error}</p>
+            <ul className="mt-2 text-xs text-muted">
+              {r.actions.filter((a) => a.method !== "GET").map((a, i) => (
+                <li key={i}>{a.outcome === "done" ? "✓" : a.outcome === "pending" ? "⏸" : "✗"} {actLabel(a.method, a.path)}</li>
+              ))}
+            </ul>
+          </details>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 function AiAgents({ call, groups }: { call: Call; groups: TGroup[] }) {
   const [kind, setKind] = useState<(typeof AI_KINDS)[number][0]>("analyze");
   const [agent, setAgent] = useState<"1" | "2" | "both">("both");

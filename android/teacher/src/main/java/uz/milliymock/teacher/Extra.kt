@@ -1,5 +1,12 @@
 package uz.milliymock.teacher
 
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.background
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
 import android.content.ClipData
@@ -76,7 +83,7 @@ private fun Screen(eyebrow: String, title: String, subtitle: String?, onBack: ()
     Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
         LazyColumn(Modifier.fillMaxSize().imePadding()) {
             item {
-                HeroHeader(eyebrow, title, subtitle) { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Orqaga", tint = Color.White) } }
+                uz.milliymock.core.ProTopBar(title, subtitle, onBack = onBack)
             }
             item { Spacer(Modifier.height(12.dp)) }
             content()
@@ -171,7 +178,19 @@ fun AiScreen(store: SessionStore, groups: List<TGroup>, onBack: () -> Unit) {
             tasks = (store.authed("GET", "/api/school/teacher/ai") as JSONObject).optJSONArray("tasks").mapObj { AiTask(it.getString("id"), it.optInt("agent"), it.optString("kind"), it.optString("prompt"), it.optString("status"), it.str("result"), it.optString("createdAt")) }
         } catch (_: ApiError) {}
     }
-    Screen("AI yordamchi", "🤖 AI agentlar", "Topshiriq bering — agentlar bajaradi", onBack) {
+    var mode by remember { mutableStateOf("act") }
+    Screen("AI yordamchi", "🤖 AI agentlar", "Saytda o‘zi bajaradi yoki maslahat beradi", onBack) {
+        item {
+            Row(Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceVariant).padding(4.dp)) {
+                listOf("act" to "🛠 Saytda bajarish", "ask" to "💬 Tahlil va matn").forEach { (k, l) ->
+                    Box(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(if (mode == k) MaterialTheme.colorScheme.surface else Color.Transparent).clickable { mode = k }.padding(vertical = 11.dp), contentAlignment = Alignment.Center) {
+                        Text(l, fontWeight = if (mode == k) FontWeight.Bold else FontWeight.Medium, color = if (mode == k) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+        }
+        if (mode == "act") item { ActPanel(store) } else {
         item {
             AppCard(Modifier.padding(horizontal = 16.dp)) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -217,7 +236,121 @@ fun AiScreen(store: SessionStore, groups: List<TGroup>, onBack: () -> Unit) {
                 }
             }
         }
+        }
     }
+}
+
+/* ------------------------------------------------------------ AI agents acting on the site */
+
+private class ActRun(val id: String, val task: String, val report: String, val error: String?, val actions: List<Triple<String, String, String>>, val at: Long)
+private class ActPending(val id: String, val method: String, val path: String, val reason: String, val task: String)
+
+private val EXAMPLES = listOf(
+    "Bugun 9-B guruhida hamma keldi deb yo‘qlama qil",
+    "Har bir guruhim bo‘yicha o‘zlashtirishi 60% dan past o‘quvchilarni ro‘yxat qil",
+    "«Alkenlar» mavzusini rejaga qo‘sh va guruhga xabar yoz",
+    "Javob berilmagan savollarga qisqa javob yoz",
+)
+
+@Composable
+private fun ActPanel(store: SessionStore) {
+    val scope = rememberCoroutineScope()
+    var task by remember { mutableStateOf("") }
+    var agent by remember { mutableStateOf("1") }
+    var busy by remember { mutableStateOf(false) }
+    var err by remember { mutableStateOf<String?>(null) }
+    var runs by remember { mutableStateOf<List<ActRun>>(emptyList()) }
+    var pending by remember { mutableStateOf<List<ActPending>>(emptyList()) }
+    var n by remember { mutableIntStateOf(0) }
+    LaunchedEffect(n) {
+        try {
+            val o = store.authed("GET", "/api/school/teacher/ai/act") as JSONObject
+            runs = o.optJSONArray("runs").mapObj { r ->
+                ActRun(r.optString("id"), r.optString("task"), r.optString("report"), r.optString("error").ifBlank { null },
+                    r.optJSONArray("actions").mapObj { a -> Triple(a.optString("method"), a.optString("path").substringBefore("?"), a.optString("outcome")) }, r.optLong("startedAt"))
+            }
+            pending = o.optJSONArray("pending").mapObj { p -> ActPending(p.optString("id"), p.optString("method"), p.optString("path"), p.optString("reason"), p.optString("task")) }
+        } catch (_: ApiError) {}
+    }
+    Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        AppCard {
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Agentga buyruq bering", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Text("Agent sizning nomingizdan, faqat sizning guruhlaringizda ishlaydi: yo‘qlama, mavzular, testlar, natijalar, darslar, xabarlar, jadval. O‘chirish, SMS va parol — sizning tasdig‘ingiz bilan.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                OutlinedTextField(task, { task = it.take(4000) }, placeholder = { Text("Masalan: 9-B guruhiga ertangi nazorat haqida xabar yoz") }, modifier = Modifier.fillMaxWidth(), minLines = 3, shape = RoundedCornerShape(14.dp))
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    EXAMPLES.forEach { e -> AssistChip(onClick = { task = e }, label = { Text(e, maxLines = 1, fontSize = 12.sp) }) }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Agent:", fontSize = 13.sp)
+                    listOf("1" to "Agent 1", "2" to "Agent 2").forEach { (k, l) -> FilterChip(selected = agent == k, onClick = { agent = k }, label = { Text(l) }) }
+                }
+                err?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 13.sp) }
+                Button(enabled = !busy && task.trim().length >= 3, modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(14.dp), onClick = {
+                    busy = true; err = null
+                    scope.launch {
+                        try {
+                            store.authed("POST", "/api/school/teacher/ai/act", JSONObject().put("task", task.trim()).put("agent", agent))
+                            task = ""
+                        } catch (e: ApiError) { err = e.message } catch (e: Exception) { err = "Tarmoq xatosi. Natija birozdan so‘ng shu yerda chiqadi." } finally { busy = false; n++ }
+                    }
+                }) {
+                    if (busy) { CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = Color.White); Spacer(Modifier.width(10.dp)); Text("Agent ishlayapti… (1–4 daqiqa)") } else Text("🛠 Bajarish", fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+        if (pending.isNotEmpty()) {
+            Text("🛡️ Tasdiq kutayotgan amallar (${pending.size})", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 6.dp))
+            pending.forEach { p ->
+                AppCard {
+                    Column(Modifier.padding(14.dp)) {
+                        Text("${actLabel(p.method, p.path)}", fontWeight = FontWeight.SemiBold)
+                        if (p.reason.isNotBlank()) Text(p.reason, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Topshiriq: ${p.task}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
+                            listOf("confirm" to "✅ Tasdiqlash", "decline" to "Rad etish").forEach { (d, l) ->
+                                OutlinedButton(onClick = {
+                                    scope.launch {
+                                        try { store.authed("PATCH", "/api/school/teacher/ai/act", JSONObject().put("id", p.id).put("decision", d)) } catch (e: ApiError) { err = e.message }
+                                        n++
+                                    }
+                                }, shape = RoundedCornerShape(12.dp)) { Text(l) }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if (runs.isEmpty()) EmptyBox("🛠", "Hali buyruq berilmagan", "Agentga oddiy so‘z bilan yozing — u saytda o‘zi bajaradi va hisobot beradi.")
+        runs.forEach { r ->
+            var open by remember(r.id) { mutableStateOf(false) }
+            AppCard {
+                Column(Modifier.clickable { open = !open }.padding(14.dp)) {
+                    val done = r.actions.count { it.third == "done" && it.first != "GET" }
+                    val wait = r.actions.count { it.third == "pending" }
+                    Text(r.task, fontWeight = FontWeight.SemiBold, maxLines = if (open) 6 else 2)
+                    Text(listOfNotNull(if (r.error != null) "⚠️ xato" else "✅ tugadi", if (done > 0) "$done ta o‘zgarish" else null, if (wait > 0) "$wait ta tasdiq kutmoqda" else null, ago(r.at)).joinToString(" · "), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (open) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(r.report.ifBlank { r.error ?: "" }, fontSize = 14.sp)
+                        r.actions.filter { it.first != "GET" }.forEach { a ->
+                            Text("${when (a.third) { "done" -> "✓"; "pending" -> "⏸"; else -> "✗" }} ${actLabel(a.first, a.second)}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun actLabel(method: String, path: String): String {
+    val sec = when (path.substringBefore("?").removePrefix("/api/school/teacher").trim('/')) {
+        "attendance" -> "Yo‘qlama"; "topics" -> "Mavzular"; "ai-tests" -> "AI test"; "titul" -> "Titul test"; "results" -> "Natijalar"
+        "tests" -> "Test sanasi"; "schedule" -> "Jadval"; "lessons" -> "Darslar"; "reviews" -> "Tekshirish"; "messages", "message" -> "Xabar"
+        "sms" -> "SMS"; "students" -> "O‘quvchilar"; "groups" -> "Guruhlar"; "questions" -> "Savollar"; else -> path
+    }
+    val verb = when (method) { "DELETE" -> "o‘chirish"; "GET" -> "ko‘rish"; else -> "o‘zgartirish" }
+    return "$sec — $verb"
 }
 
 /* ------------------------------------------------------------ tracker */

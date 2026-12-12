@@ -126,31 +126,37 @@ const TOOLS: Tool[] = [
   { pattern: "/api/admin/videos", mod: videosList, doc: "GET — video darslar. POST — video qo‘shish." },
   { pattern: "/api/admin/videos/:id", mod: videoOne, doc: 'POST {action:"status"|"update", …}.' },
   { pattern: "/api/admin/telegram", mod: telegram, confirm: ["POST"], doc: "GET — Telegram bot holati. POST — bot sozlamalari (TASDIQ)." },
-  // ---- every teacher section, run as a chosen teacher: add ?asTeacher=<userId from GET /api/admin/teachers>
-  { pattern: "/api/school/teacher", mod: tHome, doc: "GET ?asTeacher= — o‘qituvchi bosh sahifasi: guruhlari, o‘quvchilari." },
-  { pattern: "/api/school/teacher/group", mod: tGroup, doc: "GET ?asTeacher=&groupId= — guruh tafsiloti." },
-  { pattern: "/api/school/teacher/groups", mod: tGroups, confirmActions: ["remove"], doc: 'POST ?asTeacher= {action:"create"|"rename"|"add"|"remove", …} — guruh yaratish, o‘quvchi qo‘shish (remove TASDIQ).' },
-  { pattern: "/api/school/teacher/students", mod: tStudents, confirmActions: ["reset"], doc: 'POST ?asTeacher= {action:"create"|"reset"|"contacts"|"getContacts", …} — o‘quvchi qo‘shish, kontaktlar (reset TASDIQ).' },
-  { pattern: "/api/school/teacher/attendance", mod: tAttendance, doc: "GET ?asTeacher=&groupId=&date= — yo‘qlama. POST ?asTeacher= — yo‘qlamani saqlash." },
-  { pattern: "/api/school/teacher/topics", mod: tTopics, confirmActions: ["delete", "sms"], doc: 'GET ?asTeacher=&groupId= — mavzular va o‘zlashtirish. POST ?asTeacher= {action:"create"|"delete"|"sms", …} (delete/sms TASDIQ).' },
-  { pattern: "/api/school/teacher/ai-tests", mod: tAiTests, confirmActions: ["sms"], doc: 'GET ?asTeacher=&groupId= — AI testlar. POST ?asTeacher= {action:"create", groupId, title, keys:["ABCD…"] (1–10 variant, savollar soni cheklanmagan)} | {action:"sms", testId} (TASDIQ).' },
-  { pattern: "/api/school/teacher/titul", mod: tTitul, confirmActions: ["release", "progress", "deleteSheet"], doc: "GET/POST ?asTeacher= — titul testlar (admin uchun /api/admin/titul qulayroq)." },
-  { pattern: "/api/school/teacher/results", mod: tResults, doc: "POST ?asTeacher= — haftalik natija kiritish. DELETE — o‘chirish (TASDIQ)." },
-  { pattern: "/api/school/teacher/tests", mod: tTests, doc: "GET ?asTeacher=&groupId= — rejalashtirilgan test sanalari. POST {groupId,title,startsAt}. DELETE (TASDIQ)." },
-  { pattern: "/api/school/teacher/schedule", mod: tSchedule, doc: "GET ?asTeacher= — dars jadvali va eslatmalar. POST — qo‘shish. DELETE (TASDIQ)." },
-  { pattern: "/api/school/teacher/lessons", mod: tLessons, doc: "POST ?asTeacher= — dars materiali (test, video, fayl, havola, matn) joylash. DELETE (TASDIQ)." },
-  { pattern: "/api/school/teacher/reviews", mod: tReviews, doc: "POST ?asTeacher= — o‘quvchi topshirig‘ini tekshirish/baholash. DELETE (TASDIQ)." },
-  { pattern: "/api/school/teacher/messages", mod: tMessages, confirmActions: ["delete"], doc: 'GET ?asTeacher=&groupId= — guruh xabarlari. POST ?asTeacher= — xabar yuborish; {action:"delete"} (TASDIQ).' },
-  { pattern: "/api/school/teacher/message", mod: tMessage, doc: "POST ?asTeacher= — o‘quvchi/ota-onaga ilova ichida xabar (push)." },
-  { pattern: "/api/school/teacher/sms", mod: tSms, confirm: ["POST"], doc: "GET ?asTeacher=&groupId= — SMS tarixi. POST — ota-onalarga SMS (TASDIQ, pulli)." },
-  { pattern: "/api/school/teacher/questions", mod: tQuestions, doc: "GET ?asTeacher= — o‘quvchilarning rasmli savollari. POST {id, answer} — javob berish." },
-  { pattern: "/api/school/teacher/assistants", mod: tAssistants, confirm: ["POST"], doc: 'GET ?asTeacher= — assistentlar. POST {action:"create"|"update"|"reset", …} (TASDIQ).' },
-  { pattern: "/api/school/teacher/quiz", mod: tQuiz, doc: "GET ?asTeacher=&groupId= — Chaqmoq (jonli viktorina) holati." },
-  { pattern: "/api/school/teacher/tracker", mod: tTracker, doc: "GET ?asTeacher= — o‘quvchilar ilovaga qachon kirgani." },
-  { pattern: "/api/school/teacher/ai", mod: tAi, doc: 'POST ?asTeacher= {groupId?, agent:"1"|"2"|"both", kind:"analyze"|"feedback"|"questions"|"lesson"|"free", text} — guruh tahlili, savollar tuzish, dars rejasi. GET — natijalar.' },
+  // ---- every teacher section (admin: add ?asTeacher=<userId from GET /api/admin/teachers>)
+  { pattern: "/api/school/teacher", mod: tHome, doc: "GET — o‘qituvchi bosh sahifasi: guruhlari, o‘quvchilari." },
+  { pattern: "/api/school/teacher/group", mod: tGroup, doc: "GET ?groupId= — guruh tafsiloti." },
+  { pattern: "/api/school/teacher/groups", mod: tGroups, confirmActions: ["remove"], doc: 'POST {action:"create"|"rename"|"add"|"remove", …} — guruh yaratish, o‘quvchi qo‘shish (remove TASDIQ).' },
+  { pattern: "/api/school/teacher/students", mod: tStudents, confirmActions: ["reset"], doc: 'POST {action:"create"|"reset"|"contacts"|"getContacts", …} — o‘quvchi qo‘shish, kontaktlar (reset TASDIQ).' },
+  { pattern: "/api/school/teacher/attendance", mod: tAttendance, doc: "GET ?groupId=&date= — yo‘qlama. POST — yo‘qlamani saqlash." },
+  { pattern: "/api/school/teacher/topics", mod: tTopics, confirmActions: ["delete", "sms"], doc: 'GET ?groupId= — mavzular va o‘zlashtirish. POST {action:"create"|"delete"|"sms", …} (delete/sms TASDIQ).' },
+  { pattern: "/api/school/teacher/ai-tests", mod: tAiTests, confirmActions: ["sms"], doc: 'GET ?groupId= — AI testlar. POST {action:"create", groupId, title, keys:["ABCD…"] (1–10 variant, savollar soni cheklanmagan)} | {action:"sms", testId} (TASDIQ).' },
+  { pattern: "/api/school/teacher/titul", mod: tTitul, confirmActions: ["release", "progress", "deleteSheet"], doc: "GET/POST — titul testlar (admin uchun /api/admin/titul qulayroq)." },
+  { pattern: "/api/school/teacher/results", mod: tResults, doc: "POST — haftalik natija kiritish. DELETE — o‘chirish (TASDIQ)." },
+  { pattern: "/api/school/teacher/tests", mod: tTests, doc: "GET ?groupId= — rejalashtirilgan test sanalari. POST {groupId,title,startsAt}. DELETE (TASDIQ)." },
+  { pattern: "/api/school/teacher/schedule", mod: tSchedule, doc: "GET — dars jadvali va eslatmalar. POST — qo‘shish. DELETE (TASDIQ)." },
+  { pattern: "/api/school/teacher/lessons", mod: tLessons, doc: "POST — dars materiali (test, video, fayl, havola, matn) joylash. DELETE (TASDIQ)." },
+  { pattern: "/api/school/teacher/reviews", mod: tReviews, doc: "POST — o‘quvchi topshirig‘ini tekshirish/baholash. DELETE (TASDIQ)." },
+  { pattern: "/api/school/teacher/messages", mod: tMessages, confirmActions: ["delete"], doc: 'GET ?groupId= — guruh xabarlari. POST — xabar yuborish; {action:"delete"} (TASDIQ).' },
+  { pattern: "/api/school/teacher/message", mod: tMessage, doc: "POST — o‘quvchi/ota-onaga ilova ichida xabar (push)." },
+  { pattern: "/api/school/teacher/sms", mod: tSms, confirm: ["POST"], doc: "GET ?groupId= — SMS tarixi. POST — ota-onalarga SMS (TASDIQ, pulli)." },
+  { pattern: "/api/school/teacher/questions", mod: tQuestions, doc: "GET — o‘quvchilarning rasmli savollari. POST {id, answer} — javob berish." },
+  { pattern: "/api/school/teacher/assistants", mod: tAssistants, confirm: ["POST"], doc: 'GET — assistentlar. POST {action:"create"|"update"|"reset", …} (TASDIQ).' },
+  { pattern: "/api/school/teacher/quiz", mod: tQuiz, doc: "GET ?groupId= — Chaqmoq (jonli viktorina) holati." },
+  { pattern: "/api/school/teacher/tracker", mod: tTracker, doc: "GET — o‘quvchilar ilovaga qachon kirgani." },
+  { pattern: "/api/school/teacher/ai", mod: tAi, doc: 'POST {groupId?, agent:"1"|"2"|"both", kind:"analyze"|"feedback"|"questions"|"lesson"|"free", text} — guruh tahlili, savollar tuzish, dars rejasi. GET — natijalar.' },
 ];
 
 export const TOOL_DOCS = TOOLS.map((t) => `${t.pattern} — ${t.doc}`).join("\n");
+
+/** The teacher's own agents: only their own sections (no admin APIs, no AI-agent route itself). */
+const TEACHER_TOOLS = TOOLS.filter((t) => t.pattern.startsWith("/api/school/teacher") && t.pattern !== "/api/school/teacher/ai" && t.pattern !== "/api/school/teacher/assistants");
+export const TEACHER_TOOL_DOCS = TEACHER_TOOLS.map((t) => `${t.pattern} — ${t.doc.replace(" (admin uchun /api/admin/titul qulayroq)", "")}`).join("\n");
+export type Scope = "admin" | "teacher";
+const toolsOf = (scope: Scope) => (scope === "teacher" ? TEACHER_TOOLS : TOOLS);
 
 export interface AgentAction {
   method: Method;
@@ -159,9 +165,9 @@ export interface AgentAction {
   reason?: string;
 }
 
-function match(path: string): { tool: Tool; params: Record<string, string> } | null {
+function match(path: string, scope: Scope = "admin"): { tool: Tool; params: Record<string, string> } | null {
   const clean = path.split("?")[0].replace(/\/+$/, "");
-  for (const tool of TOOLS) {
+  for (const tool of toolsOf(scope)) {
     const a = tool.pattern.split("/");
     const b = clean.split("/");
     if (a.length !== b.length) continue;
@@ -179,11 +185,12 @@ function match(path: string): { tool: Tool; params: Record<string, string> } | n
 }
 
 /** Checks an action without running it. */
-export function classify(a: AgentAction): { ok: true; needsConfirm: boolean } | { ok: false; error: string } {
+export function classify(a: AgentAction, scope: Scope = "admin"): { ok: true; needsConfirm: boolean } | { ok: false; error: string } {
   const METHODS = ["GET", "POST", "PATCH", "PUT", "DELETE"];
   if (!a || typeof a.path !== "string" || !METHODS.includes(a.method)) return { ok: false, error: "method/path noto‘g‘ri" };
   if (a.path.length > 300) return { ok: false, error: "path juda uzun" };
-  const m = match(a.path);
+  if (scope === "teacher" && /[?&]asTeacher=/.test(a.path)) return { ok: false, error: "asTeacher ishlatib bo‘lmaydi" };
+  const m = match(a.path, scope);
   if (!m) return { ok: false, error: `ruxsat etilmagan yo‘l: ${a.path}` };
   if (typeof m.tool.mod[a.method] !== "function") return { ok: false, error: `${a.method} bu yo‘lda yo‘q` };
   const act = a.body && typeof a.body === "object" ? String((a.body as { action?: unknown }).action ?? "") : "";
@@ -191,14 +198,14 @@ export function classify(a: AgentAction): { ok: true; needsConfirm: boolean } | 
 }
 
 /** Runs an (already classified) action through the real admin route handler. */
-export async function runAction(a: AgentAction, origin: string): Promise<{ status: number; data: unknown }> {
-  const m = match(a.path);
+export async function runAction(a: AgentAction, origin: string, scope: Scope = "admin", auth?: string): Promise<{ status: number; data: unknown }> {
+  const m = match(a.path, scope);
   if (!m) return { status: 400, data: { error: "ruxsat etilmagan yo‘l" } };
   const handler = m.tool.mod[a.method] as Handler;
   const hasBody = a.method !== "GET" && a.method !== "DELETE" && a.body !== undefined;
   const req = new Request(new URL(a.path, origin), {
     method: a.method,
-    headers: hasBody ? { "Content-Type": "application/json" } : undefined,
+    headers: { ...(hasBody ? { "Content-Type": "application/json" } : {}), ...(auth ? { Authorization: auth } : {}) },
     body: hasBody ? JSON.stringify(a.body) : undefined,
   });
   const res = await handler(req, { params: Promise.resolve(m.params) });

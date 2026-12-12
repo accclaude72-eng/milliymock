@@ -178,114 +178,167 @@ private fun TeacherApp(store: SessionStore, onLogout: () -> Unit) {
         )
     }
 
+    var navTab by androidx.compose.runtime.saveable.rememberSaveable { mutableIntStateOf(0) }
+    var openTab by remember { mutableIntStateOf(0) }
+    var pickFor by remember { mutableStateOf<Int?>(null) }
+    var questionsOpen by remember { mutableIntStateOf(0) }
+    var aiPending by remember { mutableIntStateOf(0) }
+    LaunchedEffect(nonce) {
+        try {
+            val a = (store.authed("GET", "/api/school/teacher/questions") as JSONObject).optJSONArray("questions")
+            questionsOpen = if (a == null) 0 else (0 until a.length()).count { a.getJSONObject(it).isNull("answer") }
+        } catch (_: Exception) {}
+        try { aiPending = (store.authed("GET", "/api/school/teacher/ai/act") as JSONObject).optJSONArray("pending")?.length() ?: 0 } catch (_: Exception) {}
+    }
+    /** Opens a group on a given section; with several groups asks which one first. */
+    fun openSection(tab: Int) {
+        val l = groups.orEmpty()
+        when (l.size) {
+            0 -> navTab = 1
+            1 -> { openTab = tab; openId = l[0].id }
+            else -> pickFor = tab
+        }
+    }
+    pickFor?.let { tab ->
+        AlertDialog(
+            onDismissRequest = { pickFor = null },
+            title = { Text("Qaysi guruh?") },
+            text = {
+                Column {
+                    groups.orEmpty().forEach { gr ->
+                        Text("${gr.name} · ${gr.students.size} o‘quvchi", fontSize = 16.sp, modifier = Modifier.fillMaxWidth().clickable { pickFor = null; openTab = tab; openId = gr.id }.padding(vertical = 12.dp))
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { pickFor = null }) { Text("Bekor qilish") } },
+        )
+    }
+
     Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
-        if (screen == "kabinet") { uz.milliymock.core.KabinetScreen(store) { screen = null }; return@Surface }
-        if (screen == "ai") { AiScreen(store, groups.orEmpty()) { screen = null }; return@Surface }
+        if (screen == "ai") { AiScreen(store, groups.orEmpty()) { screen = null; nonce++ }; return@Surface }
         if (screen == "tracker") { TrackerScreen(store) { screen = null }; return@Surface }
-        if (screen == "questions") { QuestionsScreen(store) { screen = null }; return@Surface }
+        if (screen == "questions") { QuestionsScreen(store) { screen = null; nonce++ }; return@Surface }
         if (screen == "assistants") { AssistantsScreen(store) { screen = null }; return@Surface }
         if (screen == "student") {
             BackHandler { screen = null }
             LazyColumn(Modifier.fillMaxSize().imePadding()) {
-                item { HeroHeader("O‘quvchilar", "👤 Yangi o‘quvchi", "Login va parol avtomatik yaratiladi") { IconButton(onClick = { screen = null }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Orqaga", tint = Color.White) } } }
+                item { uz.milliymock.core.ProTopBar("Yangi o‘quvchi", "Login va parol avtomatik yaratiladi", onBack = { screen = null }) }
+                item { Spacer(Modifier.height(10.dp)) }
                 item { NewStudentCard(groups.orEmpty(), groups?.singleOrNull()?.id, store) { nonce++ } }
             }
             return@Surface
         }
         val g = groups?.find { it.id == openId }
         if (g != null) {
-            BackHandler { openId = null }
-            GroupScreen(g, store, groups.orEmpty(), onMembers = { nonce++ }) { openId = null }
+            BackHandler { openId = null; openTab = 0 }
+            GroupScreen(g, store, groups.orEmpty(), onMembers = { nonce++ }, startTab = openTab) { openId = null; openTab = 0 }
             return@Surface
         }
         val list = groups
-        when {
-            list == null && error != null -> ErrorBox(error!!) { nonce++ }
-            list == null -> Loading()
-            else -> PullToRefreshBox(isRefreshing = refreshing, onRefresh = { refreshing = true; nonce++ }) {
-                LazyColumn(Modifier.fillMaxSize()) {
-                    item {
-                        HeroHeader("O‘qituvchi", me?.first ?: "", "Login: ${me?.second ?: ""} · ${list.size} ta guruh") {
-                            IconButton(onClick = { confirm = true }) { Icon(Icons.AutoMirrored.Filled.ExitToApp, "Chiqish", tint = Color.White) }
-                        }
-                    }
-                    item { Spacer(Modifier.height(12.dp)) }
-                    item {
-                        AppCard(Modifier.padding(horizontal = 16.dp, vertical = 4.dp).clickable { screen = "kabinet" }) {
-                            Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Text("🧪", fontSize = 32.sp)
-                                Spacer(Modifier.width(12.dp))
-                                Column(Modifier.weight(1f)) {
-                                    Text("Ustoz kabineti", fontWeight = FontWeight.Bold, fontSize = 17.sp)
-                                    Text("Bugun · Tekshirish · Guruhlar · Davomat · To‘lovlar · Natijalar · Reyting · Testlar · Kalitlar", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
-                            }
-                        }
-                    }
-                    item {
-                        Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            listOf(Triple("ai", "🤖", "AI agentlar"), Triple("tracker", "📍", "Tracker")).forEach { (k, e, l) ->
-                                AppCard(Modifier.weight(1f).clickable { screen = k }) {
-                                    Column(Modifier.padding(16.dp)) {
-                                        Text(e, fontSize = 28.sp)
-                                        Text(l, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                                        Text(if (k == "ai") "Topshiriq berish" else "Kim qachon kirgan", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (list == null) {
+            if (error != null) ErrorBox(error!!) { nonce++ } else uz.milliymock.core.PremiumLoading()
+            return@Surface
+        }
+        val total = list.sumOf { it.students.size }
+        androidx.compose.material3.Scaffold(
+            containerColor = MaterialTheme.colorScheme.background,
+            contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0),
+            bottomBar = {
+                uz.milliymock.core.ProBottomBar(
+                    listOf(uz.milliymock.core.NavTab("🏠", "Asosiy"), uz.milliymock.core.NavTab("👥", "Guruhlar"), uz.milliymock.core.NavTab("🤖", "AI", aiPending), uz.milliymock.core.NavTab("🧪", "Kabinet"), uz.milliymock.core.NavTab("☰", "Ko‘proq", questionsOpen)),
+                    navTab,
+                ) { navTab = it; if (it == 0) nonce++ }
+            },
+        ) { pad ->
+            Box(Modifier.padding(bottom = pad.calculateBottomPadding()).fillMaxSize()) {
+                when (navTab) {
+                    2 -> AiScreen(store, list) { navTab = 0; nonce++ }
+                    3 -> uz.milliymock.core.KabinetScreen(store) { navTab = 0 }
+                    else -> PullToRefreshBox(isRefreshing = refreshing, onRefresh = { refreshing = true; nonce++ }) {
+                        LazyColumn(Modifier.fillMaxSize().imePadding()) {
+                            val logoutBtn: @Composable () -> Unit = { IconButton(onClick = { confirm = true }) { Icon(Icons.AutoMirrored.Filled.ExitToApp, "Chiqish", tint = Color.White) } }
+                            when (navTab) {
+                                0 -> {
+                                    item {
+                                        uz.milliymock.core.ProHeader(
+                                            me?.first ?: "", "O‘qituvchi · login ${me?.second ?: ""}",
+                                            listOf(
+                                                uz.milliymock.core.ProStat("Guruh", "${list.size}", "👥") { navTab = 1 },
+                                                uz.milliymock.core.ProStat("O‘quvchi", "$total", "🎓") { navTab = 1 },
+                                                uz.milliymock.core.ProStat("Savol", "$questionsOpen", "❓") { screen = "questions" },
+                                                uz.milliymock.core.ProStat("Tasdiq", "$aiPending", "🛡️") { navTab = 2 },
+                                            ),
+                                            logoutBtn,
+                                        )
                                     }
-                                }
-                            }
-                        }
-                    }
-                    item {
-                        Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            listOf(Triple("questions", "❓", "Savollar"), Triple("student", "👤", "Yangi o‘quvchi"), Triple("assistants", "🧑‍💼", "Assistentlar")).forEach { (k, e, l) ->
-                                AppCard(Modifier.weight(1f).clickable { screen = k }) {
-                                    Column(Modifier.padding(16.dp)) {
-                                        Text(e, fontSize = 28.sp)
-                                        Text(l, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                                        Text(when (k) { "questions" -> "Rasmli savollar"; "student" -> "Login va parol"; else -> "Ruxsat bering" }, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    item { uz.milliymock.core.ProSection("Tezkor amallar") }
+                                    item {
+                                        val b = uz.milliymock.core.CompositionLocalBrand.brand.primary
+                                        uz.milliymock.core.TileGrid(listOf(
+                                            { m -> uz.milliymock.core.ActionTile("🧪", "Ustoz kabineti", "Titul, skaner, reyting, to‘lovlar", Color(0xFF4F46E5), m) { navTab = 3 } },
+                                            { m -> uz.milliymock.core.ActionTile("🤖", "AI agentlar", "Saytda o‘zi bajaradi", Color(0xFF7C3AED), m, aiPending) { navTab = 2 } },
+                                            { m -> uz.milliymock.core.ActionTile("🙋", "Yo‘qlama", "Bugungi davomat", Color(0xFF059669), m) { openSection(0) } },
+                                            { m -> uz.milliymock.core.ActionTile("📝", "Titul skaner", "Varaqni kamerada tekshirish", b, m) { openSection(1) } },
+                                            { m -> uz.milliymock.core.ActionTile("🧾", "AI test", "Kalit bering — AI tekshiradi", Color(0xFF0891B2), m) { openSection(2) } },
+                                            { m -> uz.milliymock.core.ActionTile("📊", "Natija kiritish", "Haftalik ballar", Color(0xFFD97706), m) { openSection(4) } },
+                                            { m -> uz.milliymock.core.ActionTile("❓", "Savollar", "O‘quvchilar so‘ragan", Color(0xFFDC2626), m, questionsOpen) { screen = "questions" } },
+                                            { m -> uz.milliymock.core.ActionTile("💬", "Xabarlar", "Guruhga yozish", Color(0xFF2563EB), m) { openSection(9) } },
+                                        ))
                                     }
+                                    item { uz.milliymock.core.ProSection("Guruhlarim", if (list.size > 3) "Hammasi →" else null) { navTab = 1 } }
+                                    if (list.isEmpty()) item { EmptyBox("🗂️", "Hali guruh yo‘q", "«Guruhlar» bo‘limida guruh yarating.") }
+                                    items(list.take(3), key = { "h" + it.id }) { gr -> GroupRow(gr) { openTab = 0; openId = gr.id } }
+                                    item { Spacer(Modifier.height(20.dp)) }
                                 }
-                            }
-                        }
-                    }
-                    item {
-                        AppCard(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
-                            Column(Modifier.padding(14.dp)) {
-                                Text("Yangi guruh", fontWeight = FontWeight.SemiBold)
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    OutlinedTextField(newName, { newName = it.take(80) }, placeholder = { Text("masalan: 9-B kimyo") }, singleLine = true, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp))
-                                    Spacer(Modifier.width(8.dp))
-                                    Button(enabled = newName.trim().length >= 2, onClick = {
-                                        scope.launch {
-                                            try {
-                                                val r = store.authed("POST", "/api/school/teacher/groups", JSONObject().put("action", "create").put("name", newName.trim())) as JSONObject
-                                                newName = ""
-                                                createMsg = null
-                                                openId = r.getString("id")
-                                                nonce++
-                                            } catch (e: ApiError) {
-                                                createMsg = e.message
+                                1 -> {
+                                    item { uz.milliymock.core.ProTopBar("Guruhlar", "${list.size} ta guruh · $total o‘quvchi", onBack = null) { logoutBtn() } }
+                                    item {
+                                        AppCard(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+                                            Column(Modifier.padding(14.dp)) {
+                                                Text("➕ Yangi guruh", fontWeight = FontWeight.Bold)
+                                                Spacer(Modifier.height(6.dp))
+                                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                                    OutlinedTextField(newName, { newName = it.take(80) }, placeholder = { Text("masalan: 9-B kimyo") }, singleLine = true, modifier = Modifier.weight(1f), shape = RoundedCornerShape(14.dp))
+                                                    Spacer(Modifier.width(8.dp))
+                                                    Button(enabled = newName.trim().length >= 2, onClick = {
+                                                        scope.launch {
+                                                            try {
+                                                                val r = store.authed("POST", "/api/school/teacher/groups", JSONObject().put("action", "create").put("name", newName.trim())) as JSONObject
+                                                                newName = ""
+                                                                createMsg = null
+                                                                openId = r.getString("id")
+                                                                nonce++
+                                                            } catch (e: ApiError) {
+                                                                createMsg = e.message
+                                                            }
+                                                        }
+                                                    }, shape = RoundedCornerShape(14.dp), modifier = Modifier.height(54.dp)) { Text("Yaratish") }
+                                                }
+                                                createMsg?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 13.sp) }
                                             }
                                         }
-                                    }, shape = RoundedCornerShape(12.dp)) { Text("Yaratish") }
+                                    }
+                                    if (list.isEmpty()) item { EmptyBox("🗂️", "Hali guruh yo‘q", "Yuqorida guruh yarating yoki administrator sizga guruh biriktiradi.") }
+                                    items(list, key = { it.id }) { gr -> GroupRow(gr) { openTab = 0; openId = gr.id } }
+                                    item { Spacer(Modifier.height(20.dp)) }
                                 }
-                                createMsg?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 13.sp) }
-                            }
-                        }
-                    }
-                    if (list.isEmpty()) item { EmptyBox("🗂️", "Hali guruh yo‘q", "Yuqorida guruh yarating yoki administrator sizga guruh biriktiradi.") }
-                    items(list, key = { it.id }) { gr ->
-                        AppCard(Modifier.padding(horizontal = 16.dp, vertical = 6.dp).clickable { openId = gr.id }) {
-                            Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Box(Modifier.size(52.dp).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
-                                    Text(gr.name.take(2).uppercase(), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                                else -> {
+                                    item { uz.milliymock.core.ProTopBar("Ko‘proq", me?.let { "${it.first} · ${it.second}" }, onBack = null) { logoutBtn() } }
+                                    item { Spacer(Modifier.height(12.dp)) }
+                                    item {
+                                        uz.milliymock.core.TileGrid(listOf(
+                                            { m -> uz.milliymock.core.ActionTile("❓", "Savollar", "Rasmli savollarga javob", Color(0xFFDC2626), m, questionsOpen) { screen = "questions" } },
+                                            { m -> uz.milliymock.core.ActionTile("👤", "Yangi o‘quvchi", "Login va parol", Color(0xFF059669), m) { screen = "student" } },
+                                            { m -> uz.milliymock.core.ActionTile("🧑‍💼", "Assistentlar", "Ruxsat bering", Color(0xFFEA580C), m) { screen = "assistants" } },
+                                            { m -> uz.milliymock.core.ActionTile("📍", "Tracker", "Kim qachon kirgan", Color(0xFF0891B2), m) { screen = "tracker" } },
+                                            { m -> uz.milliymock.core.ActionTile("📚", "Darslar", "Material joylash", Color(0xFF4F46E5), m) { openSection(6) } },
+                                            { m -> uz.milliymock.core.ActionTile("🔔", "Jadval", "Dars va eslatmalar", Color(0xFF7C3AED), m) { openSection(12) } },
+                                            { m -> uz.milliymock.core.ActionTile("⚡", "Chaqmoq", "Jonli viktorina", Color(0xFFD97706), m) { openSection(10) } },
+                                            { m -> uz.milliymock.core.ActionTile("🚪", "Chiqish", "Hisobdan chiqish", Color(0xFF6B7280), m) { confirm = true } },
+                                        ))
+                                    }
+                                    item { Spacer(Modifier.height(20.dp)) }
                                 }
-                                Spacer(Modifier.width(14.dp))
-                                Column(Modifier.weight(1f)) {
-                                    Text(gr.name, fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
-                                    Text(listOfNotNull(gr.subject, "${gr.students.size} o‘quvchi").joinToString(" · "), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
-                                Icon(Icons.Default.KeyboardArrowRight, null)
                             }
                         }
                     }
@@ -295,10 +348,15 @@ private fun TeacherApp(store: SessionStore, onLogout: () -> Unit) {
     }
 }
 
+@Composable
+private fun GroupRow(gr: TGroup, onClick: () -> Unit) {
+    uz.milliymock.core.ProRow(gr.name, listOfNotNull(gr.subject, "${gr.students.size} o‘quvchi").joinToString(" · "), uz.milliymock.core.initials(gr.name), trailing = "${gr.students.size} 🎓", onClick = onClick)
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun GroupScreen(g: TGroup, store: SessionStore, allGroups: List<TGroup>, onMembers: () -> Unit, onBack: () -> Unit) {
-    var tab by remember { mutableIntStateOf(0) }
+internal fun GroupScreen(g: TGroup, store: SessionStore, allGroups: List<TGroup>, onMembers: () -> Unit, startTab: Int = 0, onBack: () -> Unit) {
+    var tab by remember { mutableIntStateOf(startTab) }
     var results by remember { mutableStateOf<List<WeeklyResult>?>(null) }
     var lessons by remember { mutableStateOf<List<Lesson>>(emptyList()) }
     var reviews by remember { mutableStateOf<List<Review>>(emptyList()) }
@@ -317,12 +375,12 @@ internal fun GroupScreen(g: TGroup, store: SessionStore, allGroups: List<TGroup>
         }
     }
     Column(Modifier.fillMaxSize()) {
-        HeroHeader(g.subject ?: "Guruh", g.name, "${g.students.size} o‘quvchi") {
-            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Orqaga", tint = Color.White) }
-        }
-        PrimaryScrollableTabRow(selectedTabIndex = tab, containerColor = MaterialTheme.colorScheme.background, edgePadding = 8.dp) {
-            listOf("🙋 Yo‘qlama", "📝 Titul test", "🧪 AI test", "🎯 Mavzular", "📝 Natija", "📈 Tarix", "📚 Darslar", "✅ Tekshirish", "👥 O‘quvchilar ${g.students.size}", "💬 Xabarlar", "⚡ Chaqmoq", "⏰ Taymer", "🔔 Jadval").forEachIndexed { i, t -> Tab(selected = tab == i, onClick = { tab = i }, text = { Text(t) }) }
-        }
+        uz.milliymock.core.ProTopBar(g.name, listOfNotNull(g.subject, "${g.students.size} o‘quvchi").joinToString(" · "), onBack = onBack)
+        uz.milliymock.core.PillTabs(
+            listOf("🙋" to "Yo‘qlama", "📝" to "Titul test", "🧾" to "AI test", "🎯" to "Mavzular", "📊" to "Natija", "📈" to "Tarix", "📚" to "Darslar", "✅" to "Tekshirish", "👥" to "O‘quvchilar ${g.students.size}", "💬" to "Xabarlar", "⚡" to "Chaqmoq", "⏰" to "Taymer", "🔔" to "Jadval"),
+            tab,
+            { tab = it },
+        )
         if (error != null) Text(error!!, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(16.dp))
         val names = remember(g) { g.students.associate { it.id to it.name } }
         when (tab) {

@@ -142,7 +142,8 @@ private fun AssistantApp(store: SessionStore, onLogout: () -> Unit) {
         }
         LazyColumn(Modifier.fillMaxSize()) {
             item {
-                HeroHeader("Assistent", "🧑‍💼 ${m?.name ?: "…"}", m?.let { "Ustoz: ${it.teacher} · ${it.login}" }) {
+                uz.milliymock.core.ProHeader(m?.name ?: "…", m?.let { "Assistent · ustoz ${it.teacher}" } ?: "Assistent",
+                    listOfNotNull(groups?.let { uz.milliymock.core.ProStat("Guruh", "${it.size}", "👥") }, groups?.let { gs -> uz.milliymock.core.ProStat("O‘quvchi", "${gs.sumOf { it.students.size }}", "🎓") }, m?.let { uz.milliymock.core.ProStat("Ruxsat", "${it.perms.size}", "🔑") })) {
                     IconButton(onClick = { confirm = true }) { Icon(Icons.AutoMirrored.Filled.ExitToApp, "Chiqish", tint = Color.White) }
                 }
             }
@@ -193,13 +194,9 @@ private fun GroupScreen(g: AGroup, me: Me, store: SessionStore, onBack: () -> Un
     }
     var tab by remember { mutableIntStateOf(0) }
     Column(Modifier.fillMaxSize()) {
-        HeroHeader(g.subject ?: "Guruh", g.name, "${g.students.size} o‘quvchi") {
-            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Orqaga", tint = Color.White) }
-        }
+        uz.milliymock.core.ProTopBar(g.name, listOfNotNull(g.subject, "${g.students.size} o‘quvchi").joinToString(" · "), onBack = onBack)
         if (tabs.isEmpty()) { EmptyBox("🔒", "Ruxsat yo‘q", "Ustozingiz sizga hali hech qanday ruxsat bermagan."); return@Column }
-        PrimaryScrollableTabRow(selectedTabIndex = tab.coerceAtMost(tabs.lastIndex), edgePadding = 12.dp) {
-            tabs.forEachIndexed { i, (_, l) -> Tab(selected = tab == i, onClick = { tab = i }, text = { Text(l) }) }
-        }
+        uz.milliymock.core.PillTabs(tabs.map { (_, l) -> l.substringBefore(" ") to l.substringAfter(" ") }, tab.coerceAtMost(tabs.lastIndex), { tab = it })
         Column(Modifier.weight(1f)) {
             when (tabs[tab.coerceAtMost(tabs.lastIndex)].first) {
                 "attendance" -> AttendanceTab(g.id, store)

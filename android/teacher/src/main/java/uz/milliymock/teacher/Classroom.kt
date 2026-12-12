@@ -256,9 +256,7 @@ fun QuestionsScreen(store: SessionStore, onBack: () -> Unit) {
         try { list = parseSQ(store.authed("GET", "/api/school/teacher/questions") as JSONObject); err = null } catch (e: ApiError) { err = e.message; if (list == null) list = emptyList() }
     }
     Column(Modifier.fillMaxSize()) {
-        HeroHeader("O‘quvchilar savollari", "❓ Savollar", "2 soat ichida javob berilmasa, AI yordamchi o‘quvchiga yechimni yuboradi.") {
-            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Orqaga", tint = Color.White) }
-        }
+        uz.milliymock.core.ProTopBar("❓ Savollar", "2 soat ichida javob berilmasa, AI yordamchi o‘quvchiga yechimni yuboradi.", onBack = onBack)
         err?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(16.dp)) }
         val l = list
         if (l == null) { Loading(); return@Column }
@@ -425,9 +423,7 @@ fun AssistantsScreen(store: SessionStore, onBack: () -> Unit) {
     }
     LazyColumn(Modifier.fillMaxSize().imePadding()) {
         item {
-            HeroHeader("Jamoangiz", "🧑‍💼 Assistentlar", "Assistent “BA Assistant” ilovasi orqali siz bergan ishlarni bajaradi. Har bir amali sizga va CEO’ga ko‘rinadi.") {
-                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Orqaga", tint = Color.White) }
-            }
+            uz.milliymock.core.ProTopBar("🧑‍💼 Assistentlar", "Assistent “BA Assistant” ilovasi orqali siz bergan ishlarni bajaradi. Har bir amali sizga va CEO’ga ko‘rinadi.", onBack = onBack)
         }
         item {
             AppCard(Modifier.padding(16.dp)) {
