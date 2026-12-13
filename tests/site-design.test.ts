@@ -33,8 +33,17 @@ describe("homepage links point to real routes", () => {
     const hrefs = [...new Set([...src.matchAll(/href: "(\/[^"#?]*)/g), ...src.matchAll(/href="(\/[^"#?]*)/g), ...src.matchAll(/\["(\/[a-z/]+)",/g)].map((m) => m[1]))].filter((h) => h !== "/");
     expect(hrefs.length).toBeGreaterThan(10);
     for (const h of hrefs) {
-      const page = join(__dirname, "..", "src", "app", "(site)", ...h.split("/").filter(Boolean), "page.tsx");
-      expect(() => readFileSync(page), h).not.toThrow();
+      // Pages live in the (site) group, or at the app root when they bring their own full-screen layout (/oqituvchi).
+      const parts = h.split("/").filter(Boolean);
+      const found = [join(__dirname, "..", "src", "app", "(site)", ...parts, "page.tsx"), join(__dirname, "..", "src", "app", ...parts, "page.tsx")].some((f) => {
+        try {
+          readFileSync(f);
+          return true;
+        } catch {
+          return false;
+        }
+      });
+      expect(found, h).toBe(true);
     }
   });
 });

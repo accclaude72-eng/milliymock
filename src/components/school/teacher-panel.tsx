@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { ResultList } from "@/components/school/results";
 import { ReviewCard, type ReviewOut } from "@/components/school/review-view";
 import { fmtSize } from "@/components/school/student-data";
-import { KabinetFrame } from "@/components/school/kabinet-frame";
+import { TeacherProgram } from "@/components/school/teacher-program";
 import { TitulTab } from "@/components/school/titul-tab";
 import { AiTestsTab, AssistantsSection, AttendanceTab, NewStudentCard, SmsTab, StudentTools, TopicsTab } from "@/components/school/staff-tabs";
 import { Alert, PageLoader } from "@/components/ui";
@@ -144,17 +144,11 @@ function useTeacherSession() {
 export function TeacherPanel() {
   const { sess, save, call, fresh } = useTeacherSession();
   const logout = useCallback(() => save(null), [save]);
-  const token = useCallback(() => {
-    try {
-      return (JSON.parse(localStorage.getItem(KEY) ?? "null") as Sess | null)?.access_token ?? "";
-    } catch {
-      return "";
-    }
-  }, []);
   const keepFresh = useCallback(() => fresh(10 * 60_000), [fresh]);
   if (sess === undefined) return <PageLoader />;
   if (!sess) return <TeacherLogin onDone={save} />;
-  return <TeacherHome call={call} onLogout={logout} kabinet={{ token, keepFresh }} />;
+  // The teacher's workspace is the USTOZ program itself (the platform panel opens inside it).
+  return <TeacherProgram call={call} keepFresh={keepFresh} onLogout={logout} />;
 }
 
 /**
@@ -216,8 +210,7 @@ function TeacherLogin({ onDone }: { onDone: (s: Sess) => void }) {
 
 type Call = <T>(path: string, opts?: { method?: string; body?: unknown }) => Promise<T>;
 
-function TeacherHome({ call, onLogout, kabinet, embedded }: { call: Call; onLogout: () => void; kabinet?: { token: () => string; keepFresh: () => Promise<unknown> }; embedded?: boolean }) {
-  // The USTOZ program is the whole workspace; the platform panel opens inside it («Platforma»).
+function TeacherHome({ call, onLogout, embedded }: { call: Call; onLogout: () => void; embedded?: boolean }) {
   const [home, setHome] = useState<THome | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [gid, setGid] = useState<string | null>(null);
@@ -251,10 +244,6 @@ function TeacherHome({ call, onLogout, kabinet, embedded }: { call: Call; onLogo
           </button>
         )}
       </div>
-      {kabinet ? (
-        <KabinetFrame call={call} token={kabinet.token} keepFresh={kabinet.keepFresh} />
-      ) : (
-        <>
       <NewGroup call={call} onDone={(id) => { setGid(id); reloadHome(); }} />
       {home.groups.length === 0 ? (
         <Alert tone="info" className="mt-6">
@@ -275,8 +264,6 @@ function TeacherHome({ call, onLogout, kabinet, embedded }: { call: Call; onLogo
         </>
       )}
       <AssistantsSection call={call} />
-        </>
-      )}
     </div>
   );
 }
