@@ -4,10 +4,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.test.core.app.ApplicationProvider
@@ -52,6 +54,7 @@ class Shots {
                 path.startsWith("/api/school/teacher/ai") -> JSONObject().put("tasks", JSONArray().put(JSONObject().put("id", "a1").put("agent", 1).put("kind", "analyze").put("prompt", "9-B guruh natijalarini tahlil qil va keyingi haftaga reja tuz").put("status", "done").put("result", "Guruh o‘rtacha natijasi 74%. Mohinur va Javohir o‘sishda...").put("createdAt", "2026-12-10T08:00:00Z")))
                 path.startsWith("/api/school/teacher/tracker") -> JSONObject().put("rows", JSONArray().put(JSONObject().put("name", "Mohinur Karimova").put("candidateId", "MM-26-000122").put("apps", JSONArray().put(JSONObject().put("app", "student").put("lastSeenAt", "2026-12-10T08:00:00Z").put("opens", 12))).put("location", JSONObject().put("lat", 41.3).put("lng", 69.2).put("at", "2026-12-10T08:00:00Z"))))
                 path == "/api/school/teacher" -> JSONObject().put("me", JSONObject().put("name", "Dilnoza Karimova").put("login", "dilnoza.karimova")).put("groups", JSONArray().put(JSONObject().put("id", "g1").put("name", g.name).put("subject", "Kimyo").put("students", JSONArray(students.map { JSONObject().put("id", it.id).put("name", it.name).put("candidateId", it.candidateId) }))))
+                path.startsWith("/api/school/teacher/exam") -> JSONObject("""{"subjects":[{"code":"kimyo","total":214,"topics":[{"name":"Organik kimyo","count":96},{"name":"Eritmalar","count":48},{"name":"Elektroliz","count":40},{"name":"Aralash","count":30}]},{"code":"biologiya","total":120,"topics":[{"name":"Hujayra","count":120}]}]}""")
                 else -> JSONObject()
             }
         }
@@ -68,6 +71,8 @@ class Shots {
     @Test fun login() = shot("0-login") { uz.milliymock.core.LoginScreen("Teacher", "📘", "Natijalar, darslar, AI agentlar va o‘quvchilar — hammasi bir joyda.", "Login", "masalan: t.dilnozak42", "Parol", "Login va parolni administrator beradi.") { _, _ -> } }
     @Test fun home() = shot("0-home") { Column { uz.milliymock.core.HeroHeader("O‘qituvchi paneli", "Dilnoza Karimova", "9-B kimyo · 24 o‘quvchi"); Row(Modifier.padding(16.dp)) { uz.milliymock.core.StatTile("O‘rtacha", "78%", Modifier.weight(1f)); Spacer(Modifier.width(10.dp)); uz.milliymock.core.StatTile("Davomat", "96%", Modifier.weight(1f), uz.milliymock.core.Good) }; uz.milliymock.core.PremiumLoading(2) } }
     @Test fun dashboard() = shot("0-dashboard") { TeacherApp(it) {} }
+    @Test fun exam() = shot("7-exam") { ExamScreen(it, listOf(TGroup("g1", g.name, "Kimyo", students))) {} }
+    @Test fun qr() = shot("8-qr") { Column(Modifier.padding(48.dp)) { uz.milliymock.core.QrImage("BEST-ATT|0f8fad5b-d9cb-469f-a165-70867728950e|58833333|482913"); Text("482 913", fontSize = 34.sp) } }
     @Test fun attendance() = shot("5-attendance") { uz.milliymock.core.AttendanceTab(g.id, it) }
     @Test fun aiTests() = shot("8-ai-tests") { uz.milliymock.core.AiTestsTab(g.id, it, canSms = true) }
     @Test fun topics() = shot("9-topics") { uz.milliymock.core.TopicsTab(g.id, it, canEdit = true, canSms = true) }

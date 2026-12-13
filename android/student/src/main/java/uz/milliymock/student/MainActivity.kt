@@ -226,7 +226,7 @@ private fun StudentApp(store: SessionStore, onLogout: () -> Unit) {
                 else -> PullToRefreshBox(isRefreshing = refreshing, onRefresh = { refreshing = true; nonce++ }) {
                     val great = (uz.milliymock.core.summarize(h.results).last ?: 0.0) >= 85.0
                     when (tab) {
-                        Tab.Results -> ResultsTab(h) { tab = Tab.APlusTab }
+                        Tab.Results -> ResultsTab(h, store, { nonce++ }) { tab = Tab.APlusTab }
                         Tab.Quiz -> QuizTab(store)
                         Tab.Ask -> AskTab(h.groups, store)
                         Tab.Lessons -> LessonsTab(h, store)
@@ -263,10 +263,11 @@ private fun LazyListScope.homeHeader(h: Home) {
 }
 
 @Composable
-private fun ResultsTab(h: Home, onAPlus: () -> Unit = {}) {
+private fun ResultsTab(h: Home, store: SessionStore? = null, onReload: () -> Unit = {}, onAPlus: () -> Unit = {}) {
     LazyColumn(Modifier.fillMaxSize()) {
         homeHeader(h)
         // Bento dashboard: one purpose per card, real data only.
+        if (store != null && h.groups.isNotEmpty()) item { uz.milliymock.core.BentoWide { m -> CheckInBento(store, m, onReload) } }
         item { uz.milliymock.core.BentoWide { m -> uz.milliymock.core.NextLessonBento(h.lessonTimes, m) } }
         item { uz.milliymock.core.BentoPair({ m -> uz.milliymock.core.LastResultBento(h.results, m) }, { m -> uz.milliymock.core.AttendanceBento(h.attendance, m) }) }
         item { uz.milliymock.core.BentoPair({ m -> uz.milliymock.core.NextTestBento(h.tests, m) }, { m -> uz.milliymock.core.APlusBento(h.aPlus.progress, h.aPlus.earned, if (h.aPlus.earned) "Sertifikat olindi" else "Sertifikat sari", m, onAPlus) }) }

@@ -115,6 +115,8 @@ fun AttendanceTab(groupId: String, store: SessionStore) {
     var rows by remember { mutableStateOf<List<Mark>?>(null) }
     var msg by remember { mutableStateOf<Pair<Boolean, String>?>(null) }
     var nonce by remember { mutableIntStateOf(0) }
+    var qrOpen by remember { mutableStateOf(false) }
+    if (qrOpen) QrRollCall(groupId, store) { qrOpen = false; nonce++ }
     LaunchedEffect(day, nonce) {
         rows = null
         try {
@@ -151,6 +153,7 @@ fun AttendanceTab(groupId: String, store: SessionStore) {
                 IconButton(enabled = day < today, onClick = { day = day.plusDays(1) }) { Icon(Icons.Default.KeyboardArrowRight, "Keyingi kun") }
             }
         }
+        if (day == today) item { QrRollCallButton { qrOpen = true } }
         val r = rows
         if (r == null) {
             item { Loading() }

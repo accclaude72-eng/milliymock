@@ -21,8 +21,8 @@ android {
         applicationId = "uz.bestacademy.student"
         minSdk = 26
         targetSdk = 36
-        versionCode = 16
-        versionName = "2.3.0"
+        versionCode = 17
+        versionName = "2.4.0"
     }
     signingConfigs {
         create("release") {
@@ -53,4 +53,5 @@ kotlin { jvmToolchain(21) }
 
 dependencies {
     implementation(project(":core"))
+    implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
 }

@@ -1,6 +1,7 @@
 package uz.milliymock.teacher
 
 import androidx.compose.material.icons.rounded.Assessment
+import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.DocumentScanner
@@ -269,6 +270,7 @@ internal fun TeacherApp(store: SessionStore, onLogout: () -> Unit) {
     Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
         if (screen == "ai") { AiScreen(store, groups.orEmpty()) { screen = null; nonce++ }; return@Surface }
         if (screen == "tracker") { TrackerScreen(store) { screen = null }; return@Surface }
+        if (screen == "exam") { ExamScreen(store, groups.orEmpty()) { screen = null }; return@Surface }
         if (screen == "questions") { QuestionsScreen(store) { screen = null; nonce++ }; return@Surface }
         if (screen == "assistants") { AssistantsScreen(store) { screen = null }; return@Surface }
         if (screen == "student") {
@@ -347,6 +349,7 @@ internal fun TeacherApp(store: SessionStore, onLogout: () -> Unit) {
                                             { m -> uz.milliymock.core.ActionTile("📊", "Natija kiritish", "Haftalik ballar", Color(0xFFD97706), m, vector = androidx.compose.material.icons.Icons.Rounded.Assessment) { openSection(4) } },
                                             { m -> uz.milliymock.core.ActionTile("❓", "Savollar", "O‘quvchilar so‘ragan", Color(0xFFDC2626), m, questionsOpen, vector = androidx.compose.material.icons.Icons.Rounded.QuestionAnswer) { screen = "questions" } },
                                             { m -> uz.milliymock.core.ActionTile("💬", "Xabarlar", "Guruhga yozish", Color(0xFF2563EB), m, vector = androidx.compose.material.icons.Icons.Rounded.Forum) { openSection(9) } },
+                                            { m -> uz.milliymock.core.ActionTile("📄", "PDF imtihon", "Variantlar + javob kaliti", Color(0xFFD64545), m, vector = androidx.compose.material.icons.Icons.Rounded.PictureAsPdf) { screen = "exam" } },
                                         ))
                                     }
                                     item { uz.milliymock.core.ProSection("Guruhlarim", if (list.size > 3) "Hammasi →" else null) { navTab = 1 } }
@@ -395,6 +398,7 @@ internal fun TeacherApp(store: SessionStore, onLogout: () -> Unit) {
                                             { m -> uz.milliymock.core.ActionTile("👤", "Yangi o‘quvchi", "Login va parol", Color(0xFF059669), m, vector = androidx.compose.material.icons.Icons.Rounded.PersonAdd) { screen = "student" } },
                                             { m -> uz.milliymock.core.ActionTile("🧑‍💼", "Assistentlar", "Ruxsat bering", Color(0xFFEA580C), m, vector = androidx.compose.material.icons.Icons.Rounded.ManageAccounts) { screen = "assistants" } },
                                             { m -> uz.milliymock.core.ActionTile("📍", "Tracker", "Kim qachon kirgan", Color(0xFF0891B2), m, vector = androidx.compose.material.icons.Icons.Rounded.TrackChanges) { screen = "tracker" } },
+                                            { m -> uz.milliymock.core.ActionTile("📄", "PDF imtihon", "Chop etish yoki PDF", Color(0xFFD64545), m, vector = androidx.compose.material.icons.Icons.Rounded.PictureAsPdf) { screen = "exam" } },
                                             { m -> uz.milliymock.core.ActionTile("📚", "Darslar", "Material joylash", Color(0xFF4F46E5), m, vector = androidx.compose.material.icons.Icons.Rounded.MenuBook) { openSection(6) } },
                                             { m -> uz.milliymock.core.ActionTile("🔔", "Jadval", "Dars va eslatmalar", Color(0xFF7C3AED), m, vector = androidx.compose.material.icons.Icons.Rounded.EventNote) { openSection(12) } },
                                             { m -> uz.milliymock.core.ActionTile("⚡", "Chaqmoq", "Jonli viktorina", Color(0xFFD97706), m, vector = androidx.compose.material.icons.Icons.Rounded.Bolt) { openSection(10) } },
