@@ -59,7 +59,7 @@ export function TeacherProgram({ call, keepFresh, onLogout }: { call: Call; keep
     let dead = false;
     (async () => {
       try {
-        const m = await call<{ url: string; version: string; owner: string }>("/api/school/teacher/kabinet");
+        const m = await call<{ url: string; version: string; owner: string; name?: string }>("/api/school/teacher/kabinet");
         const html = await program(m.url, m.version);
         if (dead) return;
         const w = window as Host;
@@ -67,6 +67,7 @@ export function TeacherProgram({ call, keepFresh, onLogout }: { call: Call; keep
         w.BestAndroid = {
           base: () => window.location.origin,
           user: () => m.owner,
+          name: () => m.name ?? "",
           token: () => {
             try {
               return (JSON.parse(localStorage.getItem(KEY) ?? "null") as { access_token?: string } | null)?.access_token ?? "";

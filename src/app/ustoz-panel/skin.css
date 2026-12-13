@@ -129,3 +129,16 @@
   background: var(--color-accent);
   color: #fff;
 }
+/* The accent the teacher picked in the program («Yana → Rang»). */
+.ustoz-skin[data-accent="kok"] { --color-accent: #3868e8; --color-accent-ink: #2a52c4; --color-accent-soft: #e3ebfd; }
+.ustoz-skin[data-accent="yashil"] { --color-accent: #17a77b; --color-accent-ink: #0f7a5a; --color-accent-soft: #dff4ec; }
+.ustoz-skin[data-accent="binafsha"] { --color-accent: #6a5ae0; --color-accent-ink: #4b3cc0; --color-accent-soft: #ebe8fc; }
+.ustoz-skin[data-accent="qizil"] { --color-accent: #c2342b; --color-accent-ink: #9c251e; --color-accent-soft: #fbe3e1; }
+.ustoz-skin[data-accent="moviy"] { --color-accent: #0e9aa7; --color-accent-ink: #0b7480; --color-accent-soft: #dcf3f5; }
+.ustoz-skin[data-accent="qora"] { --color-accent: #101b36; --color-accent-ink: #22305a; --color-accent-soft: #e6e9f1; }
+.ustoz-skin[data-theme="dark"][data-accent="kok"] { --color-accent: #7fa2ff; --color-accent-ink: #a5bdff; --color-accent-soft: #1a2540; }
+.ustoz-skin[data-theme="dark"][data-accent="yashil"] { --color-accent: #4fd1a5; --color-accent-ink: #7fe0bf; --color-accent-soft: #12302a; }
+.ustoz-skin[data-theme="dark"][data-accent="binafsha"] { --color-accent: #a69bff; --color-accent-ink: #c2baff; --color-accent-soft: #231f45; }
+.ustoz-skin[data-theme="dark"][data-accent="qizil"] { --color-accent: #ff7a70; --color-accent-ink: #ff9d95; --color-accent-soft: #3a1a18; }
+.ustoz-skin[data-theme="dark"][data-accent="moviy"] { --color-accent: #4fd1db; --color-accent-ink: #80e0e7; --color-accent-soft: #12303a; }
+.ustoz-skin[data-theme="dark"][data-accent="qora"] { --color-accent: #9fb2d9; --color-accent-ink: #c2cfea; --color-accent-soft: #1b2440; }

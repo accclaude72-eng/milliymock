@@ -210,7 +210,12 @@ function TeacherLogin({ onDone }: { onDone: (s: Sess) => void }) {
 
 type Call = <T>(path: string, opts?: { method?: string; body?: unknown }) => Promise<T>;
 
-function TeacherHome({ call, onLogout, embedded }: { call: Call; onLogout: () => void; embedded?: boolean }) {
+interface EmbedView {
+  view: string;
+  g: string;
+}
+
+function TeacherHome({ call, onLogout, embedded, ev }: { call: Call; onLogout: () => void; embedded?: boolean; ev?: EmbedView }) {
   const [home, setHome] = useState<THome | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [gid, setGid] = useState<string | null>(null);
@@ -219,7 +224,7 @@ function TeacherHome({ call, onLogout, embedded }: { call: Call; onLogout: () =>
     call<THome>("/api/school/teacher")
       .then((h) => {
         setHome(h);
-        setGid((g) => g ?? h.groups[0]?.id ?? null);
+        setGid((g) => g ?? (ev?.g && h.groups.some((x) => x.id === ev.g) ? ev.g : null) ?? h.groups[0]?.id ?? null);
       })
       .catch((e: HttpErr) => (e.status === 401 && !embedded ? onLogout() : setErr(e.status === 401 ? "Sessiya tugagan. Ustoz kabinetini qayta oching." : e.message)));
   }, [call, onLogout, hn, embedded]);
@@ -227,6 +232,40 @@ function TeacherHome({ call, onLogout, embedded }: { call: Call; onLogout: () =>
   if (err) return <div className="mx-auto max-w-3xl px-4 py-10"><Alert tone="error">{err}</Alert></div>;
   if (!home) return <PageLoader />;
   const g = home.groups.find((x) => x.id === gid) ?? null;
+  // Inside the USTOZ program each platform feature opens on its own, from the program's menu.
+  if (ev?.view) {
+    const pills = (
+      <div className="no-scrollbar mb-4 flex gap-2 overflow-x-auto">
+        {home.groups.map((x) => (
+          <button key={x.id} onClick={() => setGid(x.id)} className={cx("shrink-0 rounded-full border px-4 py-2 text-sm", x.id === gid ? "border-ink bg-ink text-paper" : "border-hair bg-card")}>
+            {x.name} · {x.students.length}
+          </button>
+        ))}
+      </div>
+    );
+    const noGroup = <Alert tone="info">Hali guruh yo‘q. «Guruhlar» bo‘limida guruh oching — u platformada ham ochiladi.</Alert>;
+    return (
+      <div className="px-1 py-2">
+        {ev.view === "ai" ? (
+          <>
+            <AgentAct call={call} />
+            {home.groups.length ? <AiAgents call={call} groups={home.groups} /> : null}
+          </>
+        ) : ev.view === "assistants" ? (
+          <AssistantsSection call={call} />
+        ) : (GTABS as string[]).includes(ev.view) ? (
+          home.groups.length === 0 ? (
+            noGroup
+          ) : (
+            <>
+              {pills}
+              {g && <GroupWork key={g.id + ev.view} g={g} call={call} onMembers={reloadHome} groups={home.groups} teacher={home.me.name} initialTab={ev.view as GTab} single />}
+            </>
+          )
+        ) : null}
+      </div>
+    );
+  }
   return (
     <div className={embedded ? "px-1 py-2" : "mx-auto max-w-6xl px-4 py-8 sm:px-6"}>
       <div className={cx("flex flex-wrap items-end justify-between gap-3", embedded && "hidden")}>
@@ -268,9 +307,12 @@ function TeacherHome({ call, onLogout, embedded }: { call: Call; onLogout: () =>
   );
 }
 
-function GroupWork({ g, call, onMembers, groups, teacher }: { g: TGroup; call: Call; onMembers: () => void; groups: TGroup[]; teacher: string }) {
+type GTab = "attendance" | "titul" | "aitest" | "topics" | "sms" | "enter" | "history" | "lessons" | "reviews" | "members" | "test";
+const GTABS: GTab[] = ["attendance", "titul", "aitest", "topics", "sms", "enter", "history", "lessons", "reviews", "members", "test"];
+
+function GroupWork({ g, call, onMembers, groups, teacher, initialTab, single }: { g: TGroup; call: Call; onMembers: () => void; groups: TGroup[]; teacher: string; initialTab?: GTab; single?: boolean }) {
   const [detail, setDetail] = useState<{ results: (WeeklyResult & { studentId: string })[]; lessons: TLesson[]; reviews: ReviewOut[] } | null>(null);
-  const [tab, setTab] = useState<"attendance" | "titul" | "aitest" | "topics" | "sms" | "enter" | "history" | "lessons" | "reviews" | "members" | "test">("attendance");
+  const [tab, setTab] = useState<GTab>(initialTab ?? "attendance");
   const [nonce, setNonce] = useState(0);
   useEffect(() => {
     call<{ results: (WeeklyResult & { studentId: string })[]; lessons: TLesson[]; reviews: ReviewOut[] }>(`/api/school/teacher/group?id=${g.id}`).then(setDetail, () => setDetail({ results: [], lessons: [], reviews: [] }));
@@ -278,7 +320,7 @@ function GroupWork({ g, call, onMembers, groups, teacher }: { g: TGroup; call: C
   const reload = () => setNonce((n) => n + 1);
   return (
     <div className="mt-6 space-y-5">
-      <div role="tablist" className="no-scrollbar flex gap-1 overflow-x-auto rounded-2xl bg-paper-2 p-1 sm:inline-flex">
+      <div role="tablist" className={cx("no-scrollbar flex gap-1 overflow-x-auto rounded-2xl bg-paper-2 p-1 sm:inline-flex", single && "hidden")}>
         {(
           [
             ["attendance", "🙋 Yo‘qlama"],
@@ -970,7 +1012,11 @@ function AiAgents({ call, groups }: { call: Call; groups: TGroup[] }) {
  */
 export function EmbeddedTeacherPanel() {
   const [token, setToken] = useState<(() => string) | null | undefined>(undefined);
+  const [ev, setEv] = useState<EmbedView>({ view: "", g: "" });
   useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- read once from the URL after mount
+    setEv({ view: q.get("view") ?? "", g: q.get("g") ?? "" });
     let t: (() => string) | null = null;
     try {
       const b = (window.parent as Window & { BestAndroid?: { token?: () => string } }).BestAndroid;
@@ -993,11 +1039,32 @@ export function EmbeddedTeacherPanel() {
   );
   const noop = useCallback(() => {}, []);
   const theme = useProgramTheme();
+  const accent = useProgramAccent();
   return (
-    <div className="ustoz-skin min-h-screen bg-paper text-ink" data-theme={theme}>
-      {token === undefined ? <PageLoader /> : !token ? <div className="mx-auto max-w-md px-4 py-12"><Alert tone="info">Bu bo‘lim Ustoz kabineti ichida ochiladi.</Alert></div> : <TeacherHome call={call} onLogout={noop} embedded />}
+    <div className="ustoz-skin min-h-screen bg-paper text-ink" data-theme={theme} data-accent={accent}>
+      {token === undefined ? <PageLoader /> : !token ? <div className="mx-auto max-w-md px-4 py-12"><Alert tone="info">Bu bo‘lim Ustoz kabineti ichida ochiladi.</Alert></div> : <TeacherHome call={call} onLogout={noop} embedded ev={ev} />}
     </div>
   );
+}
+
+/** The program's accent colour (its «Rang» choice, shared through localStorage). */
+function useProgramAccent(): string {
+  const [a, setA] = useState("sabzi");
+  useEffect(() => {
+    const read = () => {
+      try {
+        setA(localStorage.getItem("ahk-accent") || "sabzi");
+      } catch {}
+    };
+    read();
+    window.addEventListener("storage", read);
+    const t = window.setInterval(read, 3000);
+    return () => {
+      window.removeEventListener("storage", read);
+      window.clearInterval(t);
+    };
+  }, []);
+  return a;
 }
 
 /** Follows the program's light / dark choice (its «Ko‘rinish» button), else the device setting. */
