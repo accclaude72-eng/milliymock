@@ -193,6 +193,11 @@ private fun StudentApp(store: SessionStore, onLogout: () -> Unit) {
     var nonce by remember { mutableIntStateOf(0) }
     var tab by rememberSaveable { mutableStateOf(Tab.Results) }
     val ctx = androidx.compose.ui.platform.LocalContext.current
+    var cabinet by rememberSaveable { mutableStateOf(false) }
+    if (cabinet) {
+        uz.milliymock.core.UstozCabinetScreen("/api/school/student/kabinet", parent = false, call = { m, p, b -> store.authed(m, p, b) }) { cabinet = false }
+        return
+    }
 
     LaunchedEffect(nonce) {
         try {
@@ -226,7 +231,7 @@ private fun StudentApp(store: SessionStore, onLogout: () -> Unit) {
                 else -> PullToRefreshBox(isRefreshing = refreshing, onRefresh = { refreshing = true; nonce++ }) {
                     val great = (uz.milliymock.core.summarize(h.results).last ?: 0.0) >= 85.0
                     when (tab) {
-                        Tab.Results -> ResultsTab(h, store, { nonce++ }) { tab = Tab.APlusTab }
+                        Tab.Results -> ResultsTab(h, store, { nonce++ }, { cabinet = true }) { tab = Tab.APlusTab }
                         Tab.Quiz -> QuizTab(store)
                         Tab.Ask -> AskTab(h.groups, store)
                         Tab.Lessons -> LessonsTab(h, store)
@@ -263,7 +268,7 @@ private fun LazyListScope.homeHeader(h: Home) {
 }
 
 @Composable
-private fun ResultsTab(h: Home, store: SessionStore? = null, onReload: () -> Unit = {}, onAPlus: () -> Unit = {}) {
+private fun ResultsTab(h: Home, store: SessionStore? = null, onReload: () -> Unit = {}, onCabinet: () -> Unit = {}, onAPlus: () -> Unit = {}) {
     LazyColumn(Modifier.fillMaxSize()) {
         homeHeader(h)
         // Bento dashboard: one purpose per card, real data only.
@@ -272,6 +277,13 @@ private fun ResultsTab(h: Home, store: SessionStore? = null, onReload: () -> Uni
         item { uz.milliymock.core.BentoPair({ m -> uz.milliymock.core.LastResultBento(h.results, m) }, { m -> uz.milliymock.core.AttendanceBento(h.attendance, m) }) }
         item { uz.milliymock.core.BentoPair({ m -> uz.milliymock.core.NextTestBento(h.tests, m) }, { m -> uz.milliymock.core.APlusBento(h.aPlus.progress, h.aPlus.earned, if (h.aPlus.earned) "Sertifikat olindi" else "Sertifikat sari", m, onAPlus) }) }
         item { uz.milliymock.core.BentoWide { m -> uz.milliymock.core.AnnouncementsBento(h.inbox, m) } }
+        item {
+            uz.milliymock.core.BentoWide { m ->
+                uz.milliymock.core.BentoCard(m, eyebrow = "Ustoz kabineti", accent = uz.milliymock.core.BA.Teal, onClick = onCabinet) {
+                    Text("Natijalar va o‘rningiz, xato savollar yechimi bilan, davomat, to‘lov va ustoz bilan suhbat", fontSize = 14.sp)
+                }
+            }
+        }
         item { Box(Modifier.padding(top = 4.dp)) { uz.milliymock.core.LevelCard(h.results, h.name) } }
         if (h.titul.isNotEmpty() || h.sheetNo != null) {
             item { uz.milliymock.core.ProSection("Titul testlar") }

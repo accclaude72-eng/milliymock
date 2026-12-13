@@ -12,6 +12,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.onNodeWithText
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.json.JSONArray
@@ -153,4 +155,16 @@ class BentoShots {
         rule.waitForIdle()
         rule.onRoot().captureRoboImage("../shots/student-login.png")
     }
+    private val cab = """{"teachers":[{"teacherId":"00000000-0000-0000-0000-000000000001","teacher":"Dilnoza Karimova","sid":"s1","name":"Karimova Mohinur","fans":{"kimyo":{"name":"Kimyo","imtihon":{"at":"2027-05-20T09:00","l":"Milliy sertifikat imtihoni (kimyo)"},"aloqa":{"tel1":"+998 90 123 45 67","tg":"best_kimyo"}}},"groups":[{"gid":"g1","fan":"kimyo","name":"9-B kimyo","elon":[],"closed":false,"muted":false}],
+      "natija":[{"fanName":"Kimyo","group":"9-B kimyo","overall":{"N":{"avg":78.5,"place":3,"of":14,"took":6,"n":7},"X":{"avg":71,"place":5,"of":14,"took":2,"n":2}},"items":{"N12":{"k":"N","label":"12-nazorat · Alkenlar","date":"2026-12-10","val":84,"ball":84,"max":100,"place":2,"of":14,"avg":69.4},"X1":{"k":"X","label":"Titul test №4","date":"2026-12-06","val":71,"ball":32,"max":45,"place":5,"of":14,"avg":64.2,"rasch":{"ball":68.4,"lvl":"B"}}},"dav":{"2026-12-10":"k","2026-12-08":"y","2026-12-06":"k"},"tol":{"2026-12":{"narx":400000,"s":250000}},"elon":[{"at":"2026-12-11T10:00","x":"Juma kuni nazorat ishi: alkenlar va alkinlar.","by":"Dilnoza Karimova"}],"naz":[{"d":"2026-12-19","t":"15:00","x":"13-nazorat"}]}],
+      "savol":[{"k":"N","t":"12","fan":"kimyo","label":"12-nazorat · Alkenlar","q":{"3":{"s":"Etilen gidratlanganda nima hosil bo‘ladi?","o":["Etanal","Etanol","Etan","Sirka kislota"],"a":"B","y":"CH<sub>2</sub>=CH<sub>2</sub> + H<sub>2</sub>O → C<sub>2</sub>H<sub>5</sub>OH","lv":2}},"img":{},"at":"2026-12-11"}],
+      "mashq":[],"chat":[{"id":"c1","k":"d","t":"Ustoz, 3-savolni tushunmadim","at":"2026-12-11T08:00","nm":"Karimova Mohinur","mine":true,"staff":false},{"id":"c2","k":"d","t":"Ertaga darsdan keyin qolib ketgin, tushuntiraman","at":"2026-12-11T09:00","nm":"Dilnoza Karimova","mine":false,"staff":true}]}]}"""
+    private fun cabShot(name: String, tab: Int) {
+        rule.setContent { MilliyTheme(Brands.Student) { Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { uz.milliymock.core.UstozCabinetScreen("/x", parent = false, call = { _, _, _ -> JSONObject(cab) }) {} } } }
+        rule.waitForIdle()
+        if (tab > 0) { rule.onNodeWithText(listOf("Natijalar", "Xatolarim", "Davomat", "Suhbat")[tab]).performClick(); rule.waitForIdle() }
+        rule.onRoot().captureRoboImage("../shots/$name.png")
+    }
+    @Test fun cabinetResults() = cabShot("student-cabinet", 0)
+    @Test fun cabinetChat() = cabShot("student-cabinet-chat", 3)
 }

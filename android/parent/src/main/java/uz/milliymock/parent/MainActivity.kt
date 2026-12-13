@@ -116,6 +116,11 @@ private fun ParentHome(token: String, onLogout: () -> Unit) {
     var nonce by remember { mutableIntStateOf(0) }
     var confirm by remember { mutableStateOf(false) }
     val ctx = androidx.compose.ui.platform.LocalContext.current
+    var cabinet by remember { mutableStateOf(false) }
+    if (cabinet) {
+        uz.milliymock.core.UstozCabinetScreen("/api/school/parent/kabinet", parent = true, call = { m, p, b -> Http.call(m, p, b, bearer = token) }) { cabinet = false }
+        return
+    }
     uz.milliymock.core.StartupPermissions("parent") { body -> Http.call("POST", "/api/school/presence", body, bearer = token) }
 
     LaunchedEffect(nonce) {
@@ -165,6 +170,13 @@ private fun ParentHome(token: String, onLogout: () -> Unit) {
                         }
                     }
                     item { Spacer(Modifier.height(14.dp)) }
+                    item {
+                        uz.milliymock.core.BentoWide { m ->
+                            uz.milliymock.core.BentoCard(m, eyebrow = "Ustoz kabineti", accent = uz.milliymock.core.BA.Teal, onClick = { cabinet = true }) {
+                                Text("Farzandingiz natijalari va o‘rni, davomati, to‘lovlari, e’lonlar va ustozga yozish", fontSize = 14.sp)
+                            }
+                        }
+                    }
                     items(d.tests, key = { "t" + it.id }) { uz.milliymock.core.CountdownCard(it) }
                     d.attendance?.let { a -> item { uz.milliymock.core.AttendanceCard(a, "Darsga qatnashish") } }
                     if (d.titul.isNotEmpty()) {
