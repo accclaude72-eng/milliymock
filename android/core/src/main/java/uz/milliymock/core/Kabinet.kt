@@ -1,7 +1,15 @@
 package uz.milliymock.core
 
 import android.annotation.SuppressLint
+import android.app.Activity
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
 import android.content.ContentValues
+import android.content.IntentFilter
+import android.content.pm.PackageManager
+import android.telephony.SmsManager
+import android.telephony.SubscriptionManager
+import androidx.core.content.ContextCompat
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -69,6 +77,23 @@ fun KabinetScreen(store: SessionStore, onBack: () -> Unit) {
         pending = null
         shot = null
     }
+    val perms = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { web?.evaluateJavascript("try{typeof smsDrawPanel==='function'&&smsDrawPanel()}catch(e){}", null) }
+    DisposableEffect(Unit) {
+        // Sent / delivered reports for SMS the program sends from this phone's SIM.
+        val rx = object : BroadcastReceiver() {
+            override fun onReceive(c: Context, i: Intent) {
+                val id = JSONObject.quote(i.getStringExtra("id") ?: return)
+                val ev = when {
+                    i.action == SMS_DELIVERED -> "delivered"
+                    resultCode == Activity.RESULT_OK -> "sent"
+                    else -> "fail"
+                }
+                web?.evaluateJavascript("try{window.__smsCb&&window.__smsCb($id,'$ev',$resultCode)}catch(e){}", null)
+            }
+        }
+        ContextCompat.registerReceiver(ctx, rx, IntentFilter().apply { addAction(SMS_SENT); addAction(SMS_DELIVERED) }, ContextCompat.RECEIVER_NOT_EXPORTED)
+        onDispose { runCatching { ctx.unregisterReceiver(rx) } }
+    }
     BackHandler {
         val w = web
         if (w != null && w.canGoBack()) w.goBack() else onBack()
@@ -102,7 +127,13 @@ fun KabinetScreen(store: SessionStore, onBack: () -> Unit) {
                         settings.allowFileAccess = false
                         settings.allowContentAccess = true
                         settings.mediaPlaybackRequiresUserGesture = false
-                        addJavascriptInterface(Bridge(c.applicationContext, store, m.getString("owner")), "BestAndroid")
+                        val view = this
+                        addJavascriptInterface(
+                            Bridge(c.applicationContext, store, m.getString("owner"),
+                                ask = { android.os.Handler(c.mainLooper).post { perms.launch(arrayOf(android.Manifest.permission.SEND_SMS, android.Manifest.permission.READ_PHONE_STATE)) } },
+                                awake = { on -> view.post { view.keepScreenOn = on } }),
+                            "BestAndroid",
+                        )
                         webViewClient = object : WebViewClient() {
                             override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest): Boolean {
                                 val u = r.url
@@ -144,7 +175,60 @@ fun KabinetScreen(store: SessionStore, onBack: () -> Unit) {
 }
 
 /** What the program may ask the app for. The token is our own session's, handed over per request. */
-private class Bridge(private val ctx: Context, private val store: SessionStore, private val owner: String) {
+private const val SMS_SENT = "uz.milliymock.kabinet.SMS_SENT"
+private const val SMS_DELIVERED = "uz.milliymock.kabinet.SMS_DELIVERED"
+
+private class Bridge(private val ctx: Context, private val store: SessionStore, private val owner: String, private val ask: () -> Unit, private val awake: (Boolean) -> Unit) {
+    /** Clipboard (the program's "copy" buttons). */
+    @JavascriptInterface fun copy(text: String): String = try {
+        android.os.Handler(ctx.mainLooper).post {
+            (ctx.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("BEST", text))
+        }
+        "ok"
+    } catch (e: Exception) { "no" }
+
+    /** Keeps the screen on while the SMS queue is being sent. */
+    @JavascriptInterface fun keepAwake(on: Boolean) = awake(on)
+
+    /** Asks for the SMS permission (and phone state, to list SIM cards). */
+    @JavascriptInterface fun smsAsk() = ask()
+
+    /** { perm, phone, model, sims:[{id, slot, name}] } */
+    @JavascriptInterface fun smsState(): String {
+        val o = JSONObject()
+        o.put("perm", ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.SEND_SMS) == PackageManager.PERMISSION_GRANTED)
+        o.put("phone", ctx.packageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY))
+        o.put("model", "${Build.MANUFACTURER} ${Build.MODEL}".trim())
+        val sims = org.json.JSONArray()
+        if (ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED) runCatching {
+            val sm = ctx.getSystemService(SubscriptionManager::class.java)
+            sm?.activeSubscriptionInfoList?.forEach { s -> sims.put(JSONObject().put("id", s.subscriptionId).put("slot", s.simSlotIndex + 1).put("name", (s.carrierName ?: s.displayName ?: "SIM").toString())) }
+        }
+        o.put("sims", sims)
+        return o.toString()
+    }
+
+    /** Sends one SMS from this phone's SIM ([sim] = subscription id, or -1 for the default). Reports come to window.__smsCb. */
+    @JavascriptInterface fun smsSend(id: String, to: String, text: String, sim: Int): String = try {
+        if (ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.SEND_SMS) != PackageManager.PERMISSION_GRANTED) "SMS yuborishga ruxsat yo‘q"
+        else if (!Regex("^\\+?998\\d{9}$").matches(to)) "Telefon raqami noto‘g‘ri"
+        else {
+            @Suppress("DEPRECATION")
+            val mgr: SmsManager = if (Build.VERSION.SDK_INT >= 31) ctx.getSystemService(SmsManager::class.java).let { if (sim >= 0) it.createForSubscriptionId(sim) else it }
+            else if (sim >= 0) SmsManager.getSmsManagerForSubscriptionId(sim) else SmsManager.getDefault()
+            val parts = mgr.divideMessage(text)
+            val code = (id.hashCode() and 0x3fffffff)
+            fun pi(action: String, n: Int) = PendingIntent.getBroadcast(ctx, code + n, Intent(action).setPackage(ctx.packageName).putExtra("id", id), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+            // Only the last part reports, so one message gives one "sent" and one "delivered".
+            val sent = ArrayList(parts.indices.map { i -> if (i == parts.lastIndex) pi(SMS_SENT, 0) else null })
+            val dlv = ArrayList(parts.indices.map { i -> if (i == parts.lastIndex) pi(SMS_DELIVERED, 1) else null })
+            mgr.sendMultipartTextMessage(to, null, parts, sent, dlv)
+            "ok"
+        }
+    } catch (e: Exception) {
+        "SMS yuborilmadi: ${e.message ?: "xato"}"
+    }
+
     @JavascriptInterface fun base(): String = Http.BASE
     @JavascriptInterface fun user(): String = owner
     @JavascriptInterface fun token(): String = try { runBlocking { store.accessToken() } } catch (e: Exception) { "" }

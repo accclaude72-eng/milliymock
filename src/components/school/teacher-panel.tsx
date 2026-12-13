@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { ResultList } from "@/components/school/results";
 import { ReviewCard, type ReviewOut } from "@/components/school/review-view";
 import { fmtSize } from "@/components/school/student-data";
+import { KabinetFrame } from "@/components/school/kabinet-frame";
 import { TitulTab } from "@/components/school/titul-tab";
 import { AiTestsTab, AssistantsSection, AttendanceTab, NewStudentCard, SmsTab, StudentTools, TopicsTab } from "@/components/school/staff-tabs";
 import { Alert, PageLoader } from "@/components/ui";
@@ -92,6 +93,28 @@ function useTeacherSession() {
     else localStorage.removeItem(KEY);
     setSess(s);
   }, []);
+  /** Refreshes the access token when it expires within `ahead` ms; returns the current session. */
+  const fresh = useCallback(
+    async (ahead = 60_000): Promise<Sess> => {
+      let s: Sess | null = sess ?? null;
+      try {
+        s = (JSON.parse(localStorage.getItem(KEY) ?? "null") as Sess | null) ?? s;
+      } catch {}
+      if (!s) throw new HttpErr(401, "Qayta kiring.");
+      if (s.expires_at * 1000 < Date.now() + ahead) {
+        try {
+          const r = await raw<{ session: Sess }>("/api/school/refresh", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ refreshToken: s.refresh_token }) });
+          s = r.session;
+          save(s);
+        } catch {
+          save(null);
+          throw new HttpErr(401, "Sessiya tugadi. Qayta kiring.");
+        }
+      }
+      return s;
+    },
+    [sess, save],
+  );
   /** Authenticated JSON call; refreshes the access token when it is about to expire. */
   const call = useCallback(
     async <T,>(path: string, opts: { method?: string; body?: unknown } = {}): Promise<T> => {
@@ -115,15 +138,23 @@ function useTeacherSession() {
     },
     [sess, save],
   );
-  return { sess, save, call };
+  return { sess, save, call, fresh };
 }
 
 export function TeacherPanel() {
-  const { sess, save, call } = useTeacherSession();
+  const { sess, save, call, fresh } = useTeacherSession();
   const logout = useCallback(() => save(null), [save]);
+  const token = useCallback(() => {
+    try {
+      return (JSON.parse(localStorage.getItem(KEY) ?? "null") as Sess | null)?.access_token ?? "";
+    } catch {
+      return "";
+    }
+  }, []);
+  const keepFresh = useCallback(() => fresh(10 * 60_000), [fresh]);
   if (sess === undefined) return <PageLoader />;
   if (!sess) return <TeacherLogin onDone={save} />;
-  return <TeacherHome call={call} onLogout={logout} />;
+  return <TeacherHome call={call} onLogout={logout} kabinet={{ token, keepFresh }} />;
 }
 
 /**
@@ -185,7 +216,9 @@ function TeacherLogin({ onDone }: { onDone: (s: Sess) => void }) {
 
 type Call = <T>(path: string, opts?: { method?: string; body?: unknown }) => Promise<T>;
 
-function TeacherHome({ call, onLogout }: { call: Call; onLogout: () => void }) {
+function TeacherHome({ call, onLogout, kabinet }: { call: Call; onLogout: () => void; kabinet?: { token: () => string; keepFresh: () => Promise<unknown> } }) {
+  // The original USTOZ program comes first, in its own order; platform sections are one tap away.
+  const [view, setView] = useState<"kabinet" | "panel">(kabinet ? "kabinet" : "panel");
   const [home, setHome] = useState<THome | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [gid, setGid] = useState<string | null>(null);
@@ -217,6 +250,20 @@ function TeacherHome({ call, onLogout }: { call: Call; onLogout: () => void }) {
           Chiqish
         </button>
       </div>
+      {kabinet && (
+        <div role="tablist" className="mt-5 inline-flex gap-1 rounded-2xl bg-paper-2 p-1">
+          <button role="tab" aria-selected={view === "kabinet"} onClick={() => setView("kabinet")} className={cx("rounded-xl px-4 py-2 text-sm font-semibold", view === "kabinet" ? "bg-card shadow-sm" : "text-ink-2")}>
+            🧪 Ustoz kabineti
+          </button>
+          <button role="tab" aria-selected={view === "panel"} onClick={() => setView("panel")} className={cx("rounded-xl px-4 py-2 text-sm font-semibold", view === "panel" ? "bg-card shadow-sm" : "text-ink-2")}>
+            Guruhlar va platforma
+          </button>
+        </div>
+      )}
+      {kabinet && view === "kabinet" ? (
+        <KabinetFrame call={call} token={kabinet.token} keepFresh={kabinet.keepFresh} />
+      ) : (
+        <>
       <NewGroup call={call} onDone={(id) => { setGid(id); reloadHome(); }} />
       {home.groups.length === 0 ? (
         <Alert tone="info" className="mt-6">
@@ -237,6 +284,8 @@ function TeacherHome({ call, onLogout }: { call: Call; onLogout: () => void }) {
         </>
       )}
       <AssistantsSection call={call} />
+        </>
+      )}
     </div>
   );
 }
