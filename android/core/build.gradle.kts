@@ -35,6 +35,7 @@ dependencies {
     api("androidx.compose.foundation:foundation")
     api("androidx.compose.material3:material3")
     api("androidx.compose.material:material-icons-core")
+    api("androidx.compose.material:material-icons-extended")
     api("androidx.activity:activity-compose:1.10.1")
     api("androidx.core:core-ktx:1.16.0")
     api("androidx.lifecycle:lifecycle-runtime-compose:2.9.1")

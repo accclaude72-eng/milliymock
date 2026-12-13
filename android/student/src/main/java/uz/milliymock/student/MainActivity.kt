@@ -1,5 +1,17 @@
 package uz.milliymock.student
 
+import androidx.compose.material.icons.outlined.Dashboard
+import androidx.compose.material.icons.filled.Dashboard
+import androidx.compose.material.icons.outlined.Bolt
+import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.outlined.QuestionAnswer
+import androidx.compose.material.icons.filled.QuestionAnswer
+import androidx.compose.material.icons.outlined.PlayCircle
+import androidx.compose.material.icons.filled.PlayCircle
+import androidx.compose.material.icons.outlined.Science
+import androidx.compose.material.icons.filled.Science
+import androidx.compose.material.icons.outlined.AccountCircle
+import androidx.compose.material.icons.filled.AccountCircle
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -202,8 +214,8 @@ private fun StudentApp(store: SessionStore, onLogout: () -> Unit) {
         containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
             val shown = Tab.entries.filter { it != Tab.APlusTab }
-            val emoji = mapOf(Tab.Results to "📊", Tab.Quiz to "⚡", Tab.Ask to "❓", Tab.Lessons to "🎬", Tab.Labs to "🧪", Tab.Profile to "👤")
-            uz.milliymock.core.ProBottomBar(shown.map { uz.milliymock.core.NavTab(emoji[it] ?: "•", it.label) }, shown.indexOf(tab).coerceAtLeast(0)) { tab = shown[it] }
+            val ico = mapOf(Tab.Results to (androidx.compose.material.icons.Icons.Outlined.Dashboard to androidx.compose.material.icons.Icons.Filled.Dashboard), Tab.Quiz to (androidx.compose.material.icons.Icons.Outlined.Bolt to androidx.compose.material.icons.Icons.Filled.Bolt), Tab.Ask to (androidx.compose.material.icons.Icons.Outlined.QuestionAnswer to androidx.compose.material.icons.Icons.Filled.QuestionAnswer), Tab.Lessons to (androidx.compose.material.icons.Icons.Outlined.PlayCircle to androidx.compose.material.icons.Icons.Filled.PlayCircle), Tab.Labs to (androidx.compose.material.icons.Icons.Outlined.Science to androidx.compose.material.icons.Icons.Filled.Science), Tab.Profile to (androidx.compose.material.icons.Icons.Outlined.AccountCircle to androidx.compose.material.icons.Icons.Filled.AccountCircle))
+            uz.milliymock.core.ProBottomBar(shown.map { uz.milliymock.core.NavTab("•", if (it == Tab.Results) "Asosiy" else it.label, vector = ico[it]?.first, selectedVector = ico[it]?.second) }, shown.indexOf(tab).coerceAtLeast(0)) { tab = shown[it] }
         },
     ) { pad ->
         Box(Modifier.padding(bottom = pad.calculateBottomPadding()).fillMaxSize()) {
@@ -214,7 +226,7 @@ private fun StudentApp(store: SessionStore, onLogout: () -> Unit) {
                 else -> PullToRefreshBox(isRefreshing = refreshing, onRefresh = { refreshing = true; nonce++ }) {
                     val great = (uz.milliymock.core.summarize(h.results).last ?: 0.0) >= 85.0
                     when (tab) {
-                        Tab.Results -> ResultsTab(h)
+                        Tab.Results -> ResultsTab(h) { tab = Tab.APlusTab }
                         Tab.Quiz -> QuizTab(store)
                         Tab.Ask -> AskTab(h.groups, store)
                         Tab.Lessons -> LessonsTab(h, store)
@@ -242,42 +254,38 @@ private fun LazyListScope.homeHeader(h: Home) {
         uz.milliymock.core.ProHeader(h.name, listOf("ID ${h.candidateId}", h.groups.joinToString { it.name }).filter { it.isNotBlank() }.joinToString(" · "),
             listOfNotNull(
                 uz.milliymock.core.ProStat("O‘rtacha", pct(s.average), "📊"),
-                uz.milliymock.core.ProStat("Oxirgi", pct(s.last), "🎯"),
                 uz.milliymock.core.ProStat("Testlar", "${s.tests}", "🧾"),
-                uz.milliymock.core.ProStat("A+ yo‘li", "${Math.round(h.aPlus.progress * 100)}%", "🏆"),
+                uz.milliymock.core.ProStat("Darslar", "${h.lessons.size}", "🎬"),
+                uz.milliymock.core.ProStat("Guruh", "${h.groups.size}", "👥"),
             ))
     }
     item { Spacer(Modifier.height(14.dp)) }
 }
 
 @Composable
-private fun ResultsTab(h: Home) {
+private fun ResultsTab(h: Home, onAPlus: () -> Unit = {}) {
     LazyColumn(Modifier.fillMaxSize()) {
         homeHeader(h)
-        item { Box(Modifier.appear(0)) { uz.milliymock.core.LevelCard(h.results, h.name) } }
-        h.attendance?.let { a -> item { uz.milliymock.core.AttendanceCard(a) } }
+        // Bento dashboard: one purpose per card, real data only.
+        item { uz.milliymock.core.BentoWide { m -> uz.milliymock.core.NextLessonBento(h.lessonTimes, m) } }
+        item { uz.milliymock.core.BentoPair({ m -> uz.milliymock.core.LastResultBento(h.results, m) }, { m -> uz.milliymock.core.AttendanceBento(h.attendance, m) }) }
+        item { uz.milliymock.core.BentoPair({ m -> uz.milliymock.core.NextTestBento(h.tests, m) }, { m -> uz.milliymock.core.APlusBento(h.aPlus.progress, h.aPlus.earned, if (h.aPlus.earned) "Sertifikat olindi" else "Sertifikat sari", m, onAPlus) }) }
+        item { uz.milliymock.core.BentoWide { m -> uz.milliymock.core.AnnouncementsBento(h.inbox, m) } }
+        item { Box(Modifier.padding(top = 4.dp)) { uz.milliymock.core.LevelCard(h.results, h.name) } }
         if (h.titul.isNotEmpty() || h.sheetNo != null) {
-            item { uz.milliymock.core.SectionTitle("📝 Titul testlar") }
+            item { uz.milliymock.core.ProSection("Titul testlar") }
             item { uz.milliymock.core.TitulResults(h.titul, h.sheetNo, forParent = false) }
-        }
-        itemsIndexed(h.tests, key = { _, t -> "t" + t.id }) { i, t -> Box(Modifier.appear(i + 1)) { uz.milliymock.core.CountdownCard(t) } }
-        item { Box(Modifier.appear(2)) { uz.milliymock.core.LessonsCard(h.lessonTimes) } }
-        item { Box(Modifier.appear(2)) { uz.milliymock.core.MotivationCard() } }
-        if (h.inbox.isNotEmpty()) {
-            item { SectionTitle("🔔 Bildirishnomalar") }
-            items(h.inbox.take(5), key = { "n" + it.id }) { uz.milliymock.core.InboxCard(it) }
         }
         if (h.groups.isEmpty()) {
             item { EmptyBox("👥", "Hali guruhga biriktirilmagansiz", "O‘qituvchingiz sizni guruhga qo‘shgach, natijalar shu yerda chiqadi. ID: ${h.candidateId}") }
             return@LazyColumn
         }
         if (h.reviews.isNotEmpty()) {
-            item { SectionTitle("Tekshirilgan javoblarim") }
+            item { uz.milliymock.core.ProSection("Tekshirilgan javoblarim") }
             items(h.reviews, key = { "r" + it.id }) { ReviewCard(it) }
             item { Spacer(Modifier.height(8.dp)) }
         }
-        item { StatsRow(h.results) }
-        item { Spacer(Modifier.height(12.dp)) }
+        item { uz.milliymock.core.ProSection("Haftalik dinamika") }
         item { WeeklyChart(h.results) }
         if (h.results.isEmpty()) item { EmptyBox("📝", "Hali natija yo‘q", "O‘qituvchi haftalik test natijasini kiritgach, shu yerda ko‘rasiz.") }
         h.results.groupBy { it.weekStart }.toSortedMap(compareByDescending { it }).forEach { (w, xs) ->

@@ -67,13 +67,14 @@ class Shots {
 
     @Test fun login() = shot("0-login") { uz.milliymock.core.LoginScreen("Teacher", "📘", "Natijalar, darslar, AI agentlar va o‘quvchilar — hammasi bir joyda.", "Login", "masalan: t.dilnozak42", "Parol", "Login va parolni administrator beradi.") { _, _ -> } }
     @Test fun home() = shot("0-home") { Column { uz.milliymock.core.HeroHeader("O‘qituvchi paneli", "Dilnoza Karimova", "9-B kimyo · 24 o‘quvchi"); Row(Modifier.padding(16.dp)) { uz.milliymock.core.StatTile("O‘rtacha", "78%", Modifier.weight(1f)); Spacer(Modifier.width(10.dp)); uz.milliymock.core.StatTile("Davomat", "96%", Modifier.weight(1f), uz.milliymock.core.Good) }; uz.milliymock.core.PremiumLoading(2) } }
+    @Test fun dashboard() = shot("0-dashboard") { TeacherApp(it) {} }
     @Test fun attendance() = shot("5-attendance") { uz.milliymock.core.AttendanceTab(g.id, it) }
     @Test fun aiTests() = shot("8-ai-tests") { uz.milliymock.core.AiTestsTab(g.id, it, canSms = true) }
     @Test fun topics() = shot("9-topics") { uz.milliymock.core.TopicsTab(g.id, it, canEdit = true, canSms = true) }
     @Test fun assistants() = shot("10-assistants") { AssistantsScreen(it) {} }
     @Test fun messages() = shot("6-messages") { MessagesTab(g, it) }
     @Test fun questions() = shot("7-questions") { QuestionsScreen(it) {} }
-    @Test fun enter() = shot("1-enter") { GroupScreen(g, it, listOf(g), {}, {}) }
+    @Test fun enter() = shot("1-enter") { GroupScreen(g, it, listOf(g), {}) {} }
     @Test fun members() = shot("2-members") { Members(g, it, listOf(g)) {} }
     @Test fun lessons() = shot("3-lessons") { Lessons(g, emptyList(), it) {} }
     @Test fun review() = shot("4-review") { ReviewScreen(g, emptyList(), it) {} }
@@ -109,3 +110,42 @@ class StudentShots {
     }
 }
 
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], qualifiers = "w393dp-h852dp-xxhdpi")
+class BentoShots {
+    @get:Rule val rule = createComposeRule()
+
+    private fun student(name: String) {
+        val now = System.currentTimeMillis()
+        val rs = listOf(62.0, 71.0, 84.0).mapIndexed { i, p -> uz.milliymock.core.WeeklyResult("r$i", "9-B", "2026-11-${10 + i * 7}", "Haftalik test ${10 + i}", p, 100.0, p, null, null) }
+        val today = java.time.LocalDate.now(uz.milliymock.core.TASHKENT).dayOfWeek.value
+        val lessons = listOf(uz.milliymock.core.LessonItem("l1", "9-B kimyo", "Organik kimyo", listOf(today, (today % 7) + 1), "18:30"))
+        val inbox = listOf(uz.milliymock.core.InboxItem("n1", "note", "Ertaga nazorat testi", "Alkenlar mavzusi, 20 ta savol. Kalkulyator olib keling.", "2026-12-12"))
+        rule.setContent {
+            MilliyTheme(Brands.Student) {
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    Column {
+                        uz.milliymock.core.ProHeader("Mohinur Karimova", "ID 1043 · 9-B kimyo", listOf(uz.milliymock.core.ProStat("O‘rtacha", "72%", "📊"), uz.milliymock.core.ProStat("Testlar", "3", "🧾"), uz.milliymock.core.ProStat("Darslar", "8", "🎬"), uz.milliymock.core.ProStat("Guruh", "1", "👥")))
+                        Spacer(Modifier.padding(5.dp))
+                        uz.milliymock.core.BentoWide { m -> uz.milliymock.core.NextLessonBento(lessons, m) }
+                        uz.milliymock.core.BentoPair({ m -> uz.milliymock.core.LastResultBento(rs, m) }, { m -> uz.milliymock.core.AttendanceBento(uz.milliymock.core.Attendance(18, 2, 90, emptyList()), m) })
+                        uz.milliymock.core.BentoPair({ m -> uz.milliymock.core.NextTestBento(listOf(uz.milliymock.core.TestItem("t", "9-B", "Haftalik test №13", now + 2 * 86_400_000L + 3_600_000L)), m) }, { m -> uz.milliymock.core.APlusBento(0.64f, false, "Sertifikat sari", m) })
+                        uz.milliymock.core.BentoWide { m -> uz.milliymock.core.AnnouncementsBento(inbox, m) }
+                    }
+                }
+            }
+        }
+        rule.waitForIdle()
+        rule.onRoot().captureRoboImage("../shots/$name.png")
+    }
+
+    @Test fun studentLight() = student("student-bento")
+    @Test @Config(qualifiers = "+night") fun studentDark() = student("student-bento-dark")
+    @Test fun login() {
+        rule.setContent { MilliyTheme(Brands.Student) { uz.milliymock.core.LoginScreen("Student", "🎓", "Natijalar, darslar, AI ustoz va laboratoriyalar — bir joyda.", "Login", "masalan: 1043", "Parol", "Login va parolni o‘qituvchingiz beradi.") { _, _ -> } } }
+        rule.waitForIdle()
+        rule.onRoot().captureRoboImage("../shots/student-login.png")
+    }
+}

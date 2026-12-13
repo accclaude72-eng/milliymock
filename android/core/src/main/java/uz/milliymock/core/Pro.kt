@@ -74,7 +74,7 @@ fun todayLabel(): String {
 
 fun initials(name: String) = name.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }.take(2).joinToString("") { it.take(1).uppercase() }.ifEmpty { "?" }
 
-data class ProStat(val label: String, val value: String, val icon: String, val onClick: (() -> Unit)? = null)
+data class ProStat(val label: String, val value: String, val icon: String, val vector: androidx.compose.ui.graphics.vector.ImageVector? = null, val onClick: (() -> Unit)? = null)
 
 /** Header: date, greeting with the person's name, avatar, actions and a row of glass stat chips. */
 @Composable
@@ -94,7 +94,7 @@ fun ProHeader(name: String, role: String, stats: List<ProStat>, actions: @Compos
     ) {
         Column {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(50.dp).clip(CircleShape).background(Brush.linearGradient(listOf(b.glow, Gold))).padding(2.dp).clip(CircleShape).background(b.deep), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(50.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.22f)).padding(2.dp).clip(CircleShape).background(b.deep), contentAlignment = Alignment.Center) {
                     Text(initials(name), color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
                 }
                 Spacer(Modifier.width(12.dp))
@@ -115,7 +115,7 @@ fun ProHeader(name: String, role: String, stats: List<ProStat>, actions: @Compos
                                 .then(if (s.onClick != null) Modifier.clickable(onClick = s.onClick) else Modifier)
                                 .padding(horizontal = 10.dp, vertical = 10.dp),
                         ) {
-                            Text(s.icon, fontSize = 15.sp)
+                            if (s.vector != null) androidx.compose.material3.Icon(s.vector, null, tint = Color.White.copy(alpha = 0.85f), modifier = Modifier.size(18.dp)) else Text(s.icon, fontSize = 15.sp)
                             Text(s.value, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
                             Text(s.label, color = Color.White.copy(alpha = 0.75f), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
@@ -163,20 +163,19 @@ fun ProSection(title: String, action: String? = null, onAction: (() -> Unit)? = 
 
 /** A tap tile with a gradient icon bubble, title, hint and an optional badge. */
 @Composable
-fun ActionTile(icon: String, title: String, hint: String, tint: Color, modifier: Modifier = Modifier, badge: Int = 0, onClick: () -> Unit) {
+fun ActionTile(icon: String, title: String, hint: String, tint: Color, modifier: Modifier = Modifier, badge: Int = 0, vector: androidx.compose.ui.graphics.vector.ImageVector? = null, onClick: () -> Unit) {
     val src = remember { MutableInteractionSource() }
+    val tick = rememberTick()
     Surface(
-        modifier = modifier.pressScale(src).clip(RoundedCornerShape(22.dp)).clickable(interactionSource = src, indication = androidx.compose.foundation.LocalIndication.current, onClick = onClick),
+        modifier = modifier.pressScale(src).clip(RoundedCornerShape(22.dp)).clickable(interactionSource = src, indication = androidx.compose.foundation.LocalIndication.current) { tick(); onClick() },
         shape = RoundedCornerShape(22.dp),
         color = MaterialTheme.colorScheme.surface,
-        tonalElevation = 1.dp,
-        shadowElevation = 3.dp,
-        border = BorderStroke(1.dp, tint.copy(alpha = 0.14f)),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
         Column(Modifier.padding(14.dp)) {
             Row(verticalAlignment = Alignment.Top) {
-                Box(Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(Brush.linearGradient(listOf(tint.copy(alpha = 0.95f), lerp(tint, Color.Black, 0.25f)))), contentAlignment = Alignment.Center) {
-                    Text(icon, fontSize = 21.sp)
+                Box(Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(tint.copy(alpha = 0.13f)), contentAlignment = Alignment.Center) {
+                    if (vector != null) androidx.compose.material3.Icon(vector, null, tint = tint, modifier = Modifier.size(22.dp)) else Text(icon, fontSize = 21.sp)
                 }
                 Spacer(Modifier.weight(1f))
                 if (badge > 0) Badge(containerColor = Low) { Text(if (badge > 99) "99+" else "$badge", color = Color.White) }
@@ -205,6 +204,7 @@ fun TileGrid(tiles: List<@Composable (Modifier) -> Unit>) {
 @Composable
 fun PillTabs(items: List<Pair<String, String>>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
     val state = rememberLazyListState()
+    val tick = rememberTick()
     LaunchedEffect(selected) { state.animateScrollToItem((selected - 1).coerceAtLeast(0)) }
     LazyRow(modifier.fillMaxWidth(), state = state, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         itemsIndexed(items) { i, (icon, label) ->
@@ -214,7 +214,7 @@ fun PillTabs(items: List<Pair<String, String>>, selected: Int, onSelect: (Int) -
             Row(
                 Modifier.scale(s).clip(RoundedCornerShape(50)).background(bg)
                     .border(1.dp, if (on) Color.Transparent else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f), RoundedCornerShape(50))
-                    .clickable { onSelect(i) }.padding(horizontal = 14.dp, vertical = 9.dp),
+                    .clickable { tick(); onSelect(i) }.padding(horizontal = 14.dp, vertical = 9.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(icon, fontSize = 15.sp)
@@ -229,10 +229,11 @@ fun PillTabs(items: List<Pair<String, String>>, selected: Int, onSelect: (Int) -
 @Composable
 fun ProRow(title: String, subtitle: String, avatar: String, modifier: Modifier = Modifier, trailing: String? = null, tint: Color? = null, onClick: () -> Unit) {
     val c = tint ?: MaterialTheme.colorScheme.primary
+    val tick = rememberTick()
     Surface(
-        modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp).clip(RoundedCornerShape(20.dp)).clickable(onClick = onClick),
-        shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surface, shadowElevation = 2.dp,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
+        modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp).clip(RoundedCornerShape(20.dp)).clickable { tick(); onClick() },
+        shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(48.dp).clip(RoundedCornerShape(15.dp)).background(Brush.linearGradient(listOf(c.copy(alpha = 0.20f), c.copy(alpha = 0.08f)))), contentAlignment = Alignment.Center) {
@@ -249,24 +250,29 @@ fun ProRow(title: String, subtitle: String, avatar: String, modifier: Modifier =
     }
 }
 
-data class NavTab(val icon: String, val label: String, val badge: Int = 0)
+data class NavTab(val icon: String, val label: String, val badge: Int = 0, val vector: androidx.compose.ui.graphics.vector.ImageVector? = null, val selectedVector: androidx.compose.ui.graphics.vector.ImageVector? = null)
 
 /** Bottom navigation with emoji icons, badges and the brand indicator. */
 @Composable
 fun ProBottomBar(tabs: List<NavTab>, selected: Int, onSelect: (Int) -> Unit) {
-    NavigationBar(containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 6.dp) {
+    val tick = rememberTick()
+    androidx.compose.foundation.layout.Column {
+    androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+    NavigationBar(containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp) {
         tabs.forEachIndexed { i, t ->
             NavigationBarItem(
                 selected = i == selected,
-                onClick = { onSelect(i) },
+                onClick = { if (i != selected) tick(); onSelect(i) },
                 icon = {
                     BadgedBox(badge = { if (t.badge > 0) Badge(containerColor = Low) { Text("${t.badge}", color = Color.White) } }) {
-                        Text(t.icon, fontSize = 21.sp)
+                        val v = if (i == selected) t.selectedVector ?: t.vector else t.vector
+                        if (v != null) androidx.compose.material3.Icon(v, null) else Text(t.icon, fontSize = 21.sp)
                     }
                 },
                 label = { Text(t.label, fontSize = 11.sp, fontWeight = if (i == selected) FontWeight.Bold else FontWeight.Medium, maxLines = 1) },
-                colors = NavigationBarItemDefaults.colors(indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)),
+                colors = NavigationBarItemDefaults.colors(indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f), selectedTextColor = MaterialTheme.colorScheme.primary, selectedIconColor = MaterialTheme.colorScheme.primary),
             )
         }
+    }
     }
 }

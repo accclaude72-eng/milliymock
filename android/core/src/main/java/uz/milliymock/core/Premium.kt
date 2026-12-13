@@ -78,15 +78,16 @@ fun goldText(size: Int, weight: FontWeight = FontWeight.Black) = TextStyle(brush
 
 /** Fades and slides content in once, with a slight spring — cards "arrive" instead of popping. */
 fun Modifier.enterAnim(delayMs: Int = 0): Modifier = composed {
+    if (reducedMotion()) return@composed this
     val a = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
         if (delayMs > 0) kotlinx.coroutines.delay(delayMs.toLong())
-        a.animateTo(1f, spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMediumLow))
+        a.animateTo(1f, tween(BA.BASE, easing = FastOutSlowInEasing))
     }
     graphicsLayer {
         alpha = a.value.coerceIn(0f, 1f)
-        translationY = (1f - a.value) * 26.dp.toPx()
-        val s = 0.96f + 0.04f * a.value
+        translationY = (1f - a.value) * 12.dp.toPx()
+        val s = 0.985f + 0.015f * a.value
         scaleX = s
         scaleY = s
     }
@@ -359,8 +360,12 @@ private fun DrawScope.drawQorqiz(wave: Float, blink: Float, tw: Float) {
 fun PremiumLoading(rows: Int = 3) {
     val base = MaterialTheme.colorScheme.surfaceVariant
     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        NewYearCharacter(Character.Qorbobo, height = 84.dp)
-        Text("Yuklanmoqda…", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        // Bento-shaped skeleton: a wide card, then two half cards, then rows.
+        Box(Modifier.fillMaxWidth().height(120.dp).clip(RoundedCornerShape(22.dp)).shimmer(base))
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(Modifier.weight(1f).height(96.dp).clip(RoundedCornerShape(22.dp)).shimmer(base))
+            Box(Modifier.weight(1f).height(96.dp).clip(RoundedCornerShape(22.dp)).shimmer(base))
+        }
         repeat(rows) { i ->
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surface).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).shimmer(base))

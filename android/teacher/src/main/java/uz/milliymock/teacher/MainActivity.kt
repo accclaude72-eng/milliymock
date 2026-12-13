@@ -1,5 +1,34 @@
 package uz.milliymock.teacher
 
+import androidx.compose.material.icons.rounded.Assessment
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.DocumentScanner
+import androidx.compose.material.icons.rounded.EventNote
+import androidx.compose.material.icons.rounded.Forum
+import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.HowToReg
+import androidx.compose.material.icons.rounded.Logout
+import androidx.compose.material.icons.rounded.ManageAccounts
+import androidx.compose.material.icons.rounded.MenuBook
+import androidx.compose.material.icons.rounded.PersonAdd
+import androidx.compose.material.icons.rounded.QuestionAnswer
+import androidx.compose.material.icons.rounded.Quiz
+import androidx.compose.material.icons.rounded.School
+import androidx.compose.material.icons.rounded.Science
+import androidx.compose.material.icons.rounded.Today
+import androidx.compose.material.icons.rounded.TrackChanges
+import androidx.compose.material.icons.rounded.VerifiedUser
+import androidx.compose.material.icons.outlined.Dashboard
+import androidx.compose.material.icons.filled.Dashboard
+import androidx.compose.material.icons.outlined.Groups
+import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.outlined.Science
+import androidx.compose.material.icons.filled.Science
+import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.material.icons.filled.GridView
 import android.content.Context
 import android.net.Uri
 import android.os.Bundle
@@ -14,6 +43,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -140,7 +170,7 @@ data class TGroup(val id: String, val name: String, val subject: String?, val st
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun TeacherApp(store: SessionStore, onLogout: () -> Unit) {
+internal fun TeacherApp(store: SessionStore, onLogout: () -> Unit) {
     var me by remember { mutableStateOf<Pair<String, String>?>(null) }
     var groups by remember { mutableStateOf<List<TGroup>?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -189,6 +219,28 @@ private fun TeacherApp(store: SessionStore, onLogout: () -> Unit) {
             questionsOpen = if (a == null) 0 else (0 until a.length()).count { a.getJSONObject(it).isNull("answer") }
         } catch (_: Exception) {}
         try { aiPending = (store.authed("GET", "/api/school/teacher/ai/act") as JSONObject).optJSONArray("pending")?.length() ?: 0 } catch (_: Exception) {}
+    }
+    var dayLessons by remember { mutableStateOf<List<uz.milliymock.core.LessonItem>>(emptyList()) }
+    var upTests by remember { mutableStateOf<List<uz.milliymock.core.TestItem>>(emptyList()) }
+    LaunchedEffect(groups) {
+        val gs = groups ?: return@LaunchedEffect
+        val ls = mutableListOf<uz.milliymock.core.LessonItem>()
+        val ts = mutableListOf<uz.milliymock.core.TestItem>()
+        gs.forEach { gr ->
+            try {
+                (store.authed("GET", "/api/school/teacher/schedule?groupId=${gr.id}") as JSONObject).optJSONArray("lessons").mapObj { l ->
+                    val d = l.optJSONArray("weekdays")
+                    uz.milliymock.core.LessonItem(l.getString("id"), gr.name, l.optString("title"), (0 until (d?.length() ?: 0)).map { d!!.getInt(it) }, l.optString("time"))
+                }.let(ls::addAll)
+            } catch (_: Exception) {}
+            try {
+                (store.authed("GET", "/api/school/teacher/tests?groupId=${gr.id}") as JSONObject).optJSONArray("tests").mapObj { t ->
+                    uz.milliymock.core.TestItem(t.getString("id"), gr.name, t.optString("title"), runCatching { java.time.Instant.parse(t.optString("startsAt")).toEpochMilli() }.getOrDefault(0L))
+                }.let(ts::addAll)
+            } catch (_: Exception) {}
+        }
+        dayLessons = ls
+        upTests = ts
     }
     /** Opens a group on a given section; with several groups asks which one first. */
     fun openSection(tab: Int) {
@@ -245,7 +297,7 @@ private fun TeacherApp(store: SessionStore, onLogout: () -> Unit) {
             contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0),
             bottomBar = {
                 uz.milliymock.core.ProBottomBar(
-                    listOf(uz.milliymock.core.NavTab("🏠", "Asosiy"), uz.milliymock.core.NavTab("👥", "Guruhlar"), uz.milliymock.core.NavTab("🤖", "AI", aiPending), uz.milliymock.core.NavTab("🧪", "Kabinet"), uz.milliymock.core.NavTab("☰", "Ko‘proq", questionsOpen)),
+                    listOf(uz.milliymock.core.NavTab("🏠", "Asosiy", vector = androidx.compose.material.icons.Icons.Outlined.Dashboard, selectedVector = androidx.compose.material.icons.Icons.Filled.Dashboard), uz.milliymock.core.NavTab("👥", "Guruhlar", vector = androidx.compose.material.icons.Icons.Outlined.Groups, selectedVector = androidx.compose.material.icons.Icons.Filled.Groups), uz.milliymock.core.NavTab("🤖", "AI", aiPending, vector = androidx.compose.material.icons.Icons.Outlined.AutoAwesome, selectedVector = androidx.compose.material.icons.Icons.Filled.AutoAwesome), uz.milliymock.core.NavTab("🧪", "Kabinet", vector = androidx.compose.material.icons.Icons.Outlined.Science, selectedVector = androidx.compose.material.icons.Icons.Filled.Science), uz.milliymock.core.NavTab("☰", "Ko‘proq", questionsOpen, vector = androidx.compose.material.icons.Icons.Outlined.GridView, selectedVector = androidx.compose.material.icons.Icons.Filled.GridView)),
                     navTab,
                 ) { navTab = it; if (it == 0) nonce++ }
             },
@@ -263,26 +315,38 @@ private fun TeacherApp(store: SessionStore, onLogout: () -> Unit) {
                                         uz.milliymock.core.ProHeader(
                                             me?.first ?: "", "O‘qituvchi · login ${me?.second ?: ""}",
                                             listOf(
-                                                uz.milliymock.core.ProStat("Guruh", "${list.size}", "👥") { navTab = 1 },
-                                                uz.milliymock.core.ProStat("O‘quvchi", "$total", "🎓") { navTab = 1 },
-                                                uz.milliymock.core.ProStat("Savol", "$questionsOpen", "❓") { screen = "questions" },
-                                                uz.milliymock.core.ProStat("Tasdiq", "$aiPending", "🛡️") { navTab = 2 },
+                                                uz.milliymock.core.ProStat("Guruh", "${list.size}", "👥", vector = androidx.compose.material.icons.Icons.Rounded.Groups) { navTab = 1 },
+                                                uz.milliymock.core.ProStat("O‘quvchi", "$total", "🎓", vector = androidx.compose.material.icons.Icons.Rounded.School) { navTab = 1 },
+                                                uz.milliymock.core.ProStat("Bugun", "${dayLessons.count { java.time.LocalDate.now(uz.milliymock.core.TASHKENT).dayOfWeek.value in it.weekdays }}", "⏰", vector = androidx.compose.material.icons.Icons.Rounded.Today),
+                                                uz.milliymock.core.ProStat("Tasdiq", "$aiPending", "🛡️", vector = androidx.compose.material.icons.Icons.Rounded.VerifiedUser) { navTab = 2 },
                                             ),
                                             logoutBtn,
+                                        )
+                                    }
+                                    item { Spacer(Modifier.height(10.dp)) }
+                                    item { uz.milliymock.core.BentoWide { m -> uz.milliymock.core.TodayLessonsBento(dayLessons, m) { l -> list.find { it.name == l.groupName }?.let { openTab = 0; openId = it.id } } } }
+                                    item {
+                                        uz.milliymock.core.BentoPair(
+                                            { m -> uz.milliymock.core.NextTestBento(upTests, m) },
+                                            { m ->
+                                                uz.milliymock.core.BentoCard(m.heightIn(min = 128.dp), eyebrow = "Javob kutmoqda", accent = uz.milliymock.core.Low, onClick = { screen = "questions" }) {
+                                                    uz.milliymock.core.BigNumber("$questionsOpen", if (questionsOpen == 0) "Hamma savolga javob berilgan" else "o‘quvchi savoli — javob bering", if (questionsOpen > 0) uz.milliymock.core.Low else MaterialTheme.colorScheme.onSurface)
+                                                }
+                                            },
                                         )
                                     }
                                     item { uz.milliymock.core.ProSection("Tezkor amallar") }
                                     item {
                                         val b = uz.milliymock.core.CompositionLocalBrand.brand.primary
                                         uz.milliymock.core.TileGrid(listOf(
-                                            { m -> uz.milliymock.core.ActionTile("🧪", "Ustoz kabineti", "Titul, skaner, reyting, to‘lovlar", Color(0xFF4F46E5), m) { navTab = 3 } },
-                                            { m -> uz.milliymock.core.ActionTile("🤖", "AI agentlar", "Saytda o‘zi bajaradi", Color(0xFF7C3AED), m, aiPending) { navTab = 2 } },
-                                            { m -> uz.milliymock.core.ActionTile("🙋", "Yo‘qlama", "Bugungi davomat", Color(0xFF059669), m) { openSection(0) } },
-                                            { m -> uz.milliymock.core.ActionTile("📝", "Titul skaner", "Varaqni kamerada tekshirish", b, m) { openSection(1) } },
-                                            { m -> uz.milliymock.core.ActionTile("🧾", "AI test", "Kalit bering — AI tekshiradi", Color(0xFF0891B2), m) { openSection(2) } },
-                                            { m -> uz.milliymock.core.ActionTile("📊", "Natija kiritish", "Haftalik ballar", Color(0xFFD97706), m) { openSection(4) } },
-                                            { m -> uz.milliymock.core.ActionTile("❓", "Savollar", "O‘quvchilar so‘ragan", Color(0xFFDC2626), m, questionsOpen) { screen = "questions" } },
-                                            { m -> uz.milliymock.core.ActionTile("💬", "Xabarlar", "Guruhga yozish", Color(0xFF2563EB), m) { openSection(9) } },
+                                            { m -> uz.milliymock.core.ActionTile("🧪", "Ustoz kabineti", "Titul, skaner, reyting, to‘lovlar", Color(0xFF4F46E5), m, vector = androidx.compose.material.icons.Icons.Rounded.Science) { navTab = 3 } },
+                                            { m -> uz.milliymock.core.ActionTile("🤖", "AI agentlar", "Saytda o‘zi bajaradi", Color(0xFF7C3AED), m, aiPending, vector = androidx.compose.material.icons.Icons.Rounded.AutoAwesome) { navTab = 2 } },
+                                            { m -> uz.milliymock.core.ActionTile("🙋", "Yo‘qlama", "Bugungi davomat", Color(0xFF059669), m, vector = androidx.compose.material.icons.Icons.Rounded.HowToReg) { openSection(0) } },
+                                            { m -> uz.milliymock.core.ActionTile("📝", "Titul skaner", "Varaqni kamerada tekshirish", b, m, vector = androidx.compose.material.icons.Icons.Rounded.DocumentScanner) { openSection(1) } },
+                                            { m -> uz.milliymock.core.ActionTile("🧾", "AI test", "Kalit bering — AI tekshiradi", Color(0xFF0891B2), m, vector = androidx.compose.material.icons.Icons.Rounded.Quiz) { openSection(2) } },
+                                            { m -> uz.milliymock.core.ActionTile("📊", "Natija kiritish", "Haftalik ballar", Color(0xFFD97706), m, vector = androidx.compose.material.icons.Icons.Rounded.Assessment) { openSection(4) } },
+                                            { m -> uz.milliymock.core.ActionTile("❓", "Savollar", "O‘quvchilar so‘ragan", Color(0xFFDC2626), m, questionsOpen, vector = androidx.compose.material.icons.Icons.Rounded.QuestionAnswer) { screen = "questions" } },
+                                            { m -> uz.milliymock.core.ActionTile("💬", "Xabarlar", "Guruhga yozish", Color(0xFF2563EB), m, vector = androidx.compose.material.icons.Icons.Rounded.Forum) { openSection(9) } },
                                         ))
                                     }
                                     item { uz.milliymock.core.ProSection("Guruhlarim", if (list.size > 3) "Hammasi →" else null) { navTab = 1 } }
@@ -327,14 +391,14 @@ private fun TeacherApp(store: SessionStore, onLogout: () -> Unit) {
                                     item { Spacer(Modifier.height(12.dp)) }
                                     item {
                                         uz.milliymock.core.TileGrid(listOf(
-                                            { m -> uz.milliymock.core.ActionTile("❓", "Savollar", "Rasmli savollarga javob", Color(0xFFDC2626), m, questionsOpen) { screen = "questions" } },
-                                            { m -> uz.milliymock.core.ActionTile("👤", "Yangi o‘quvchi", "Login va parol", Color(0xFF059669), m) { screen = "student" } },
-                                            { m -> uz.milliymock.core.ActionTile("🧑‍💼", "Assistentlar", "Ruxsat bering", Color(0xFFEA580C), m) { screen = "assistants" } },
-                                            { m -> uz.milliymock.core.ActionTile("📍", "Tracker", "Kim qachon kirgan", Color(0xFF0891B2), m) { screen = "tracker" } },
-                                            { m -> uz.milliymock.core.ActionTile("📚", "Darslar", "Material joylash", Color(0xFF4F46E5), m) { openSection(6) } },
-                                            { m -> uz.milliymock.core.ActionTile("🔔", "Jadval", "Dars va eslatmalar", Color(0xFF7C3AED), m) { openSection(12) } },
-                                            { m -> uz.milliymock.core.ActionTile("⚡", "Chaqmoq", "Jonli viktorina", Color(0xFFD97706), m) { openSection(10) } },
-                                            { m -> uz.milliymock.core.ActionTile("🚪", "Chiqish", "Hisobdan chiqish", Color(0xFF6B7280), m) { confirm = true } },
+                                            { m -> uz.milliymock.core.ActionTile("❓", "Savollar", "Rasmli savollarga javob", Color(0xFFDC2626), m, questionsOpen, vector = androidx.compose.material.icons.Icons.Rounded.QuestionAnswer) { screen = "questions" } },
+                                            { m -> uz.milliymock.core.ActionTile("👤", "Yangi o‘quvchi", "Login va parol", Color(0xFF059669), m, vector = androidx.compose.material.icons.Icons.Rounded.PersonAdd) { screen = "student" } },
+                                            { m -> uz.milliymock.core.ActionTile("🧑‍💼", "Assistentlar", "Ruxsat bering", Color(0xFFEA580C), m, vector = androidx.compose.material.icons.Icons.Rounded.ManageAccounts) { screen = "assistants" } },
+                                            { m -> uz.milliymock.core.ActionTile("📍", "Tracker", "Kim qachon kirgan", Color(0xFF0891B2), m, vector = androidx.compose.material.icons.Icons.Rounded.TrackChanges) { screen = "tracker" } },
+                                            { m -> uz.milliymock.core.ActionTile("📚", "Darslar", "Material joylash", Color(0xFF4F46E5), m, vector = androidx.compose.material.icons.Icons.Rounded.MenuBook) { openSection(6) } },
+                                            { m -> uz.milliymock.core.ActionTile("🔔", "Jadval", "Dars va eslatmalar", Color(0xFF7C3AED), m, vector = androidx.compose.material.icons.Icons.Rounded.EventNote) { openSection(12) } },
+                                            { m -> uz.milliymock.core.ActionTile("⚡", "Chaqmoq", "Jonli viktorina", Color(0xFFD97706), m, vector = androidx.compose.material.icons.Icons.Rounded.Bolt) { openSection(10) } },
+                                            { m -> uz.milliymock.core.ActionTile("🚪", "Chiqish", "Hisobdan chiqish", Color(0xFF6B7280), m, vector = androidx.compose.material.icons.Icons.Rounded.Logout) { confirm = true } },
                                         ))
                                     }
                                     item { Spacer(Modifier.height(20.dp)) }

@@ -1,5 +1,17 @@
 package uz.milliymock.admin
 
+import androidx.compose.material.icons.outlined.AdminPanelSettings
+import androidx.compose.material.icons.filled.AdminPanelSettings
+import androidx.compose.material.icons.outlined.DocumentScanner
+import androidx.compose.material.icons.filled.DocumentScanner
+import androidx.compose.material.icons.outlined.Insights
+import androidx.compose.material.icons.filled.Insights
+import androidx.compose.material.icons.outlined.School
+import androidx.compose.material.icons.filled.School
+import androidx.compose.material.icons.outlined.CoPresent
+import androidx.compose.material.icons.filled.CoPresent
+import androidx.compose.material.icons.outlined.Map
+import androidx.compose.material.icons.filled.Map
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -182,8 +194,8 @@ private fun AdminApp(token: String, exp: Long, onLogout: () -> Unit) {
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
-            val emoji = mapOf(Tab.Panel to "⚙️", Tab.Titul to "📝", Tab.Tracker to "📈", Tab.Students to "🎓", Tab.Teachers to "📘", Tab.Map to "📍")
-            uz.milliymock.core.ProBottomBar(Tab.entries.map { uz.milliymock.core.NavTab(emoji[it] ?: "•", it.label) }, tab.ordinal) { tab = Tab.entries[it] }
+            val ico = mapOf(Tab.Panel to (androidx.compose.material.icons.Icons.Outlined.AdminPanelSettings to androidx.compose.material.icons.Icons.Filled.AdminPanelSettings), Tab.Titul to (androidx.compose.material.icons.Icons.Outlined.DocumentScanner to androidx.compose.material.icons.Icons.Filled.DocumentScanner), Tab.Tracker to (androidx.compose.material.icons.Icons.Outlined.Insights to androidx.compose.material.icons.Icons.Filled.Insights), Tab.Students to (androidx.compose.material.icons.Icons.Outlined.School to androidx.compose.material.icons.Icons.Filled.School), Tab.Teachers to (androidx.compose.material.icons.Icons.Outlined.CoPresent to androidx.compose.material.icons.Icons.Filled.CoPresent), Tab.Map to (androidx.compose.material.icons.Icons.Outlined.Map to androidx.compose.material.icons.Icons.Filled.Map))
+            uz.milliymock.core.ProBottomBar(Tab.entries.map { uz.milliymock.core.NavTab("•", if (it == Tab.Students) "O‘quvchi" else if (it == Tab.Teachers) "Ustoz" else it.label, vector = ico[it]?.first, selectedVector = ico[it]?.second) }, tab.ordinal) { tab = Tab.entries[it] }
         },
     ) { pad ->
         Box(Modifier.padding(bottom = pad.calculateBottomPadding()).fillMaxSize()) {
