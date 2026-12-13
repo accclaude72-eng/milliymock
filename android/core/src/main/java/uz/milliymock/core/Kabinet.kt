@@ -137,6 +137,8 @@ fun KabinetScreen(store: SessionStore, onBack: () -> Unit) {
                         webViewClient = object : WebViewClient() {
                             override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest): Boolean {
                                 val u = r.url
+                                // «Platforma» section: our own panel inside the program stays inside.
+                                if (!r.isForMainFrame && u.host == Uri.parse(Http.BASE).host) return false
                                 if (u.scheme == "http" || u.scheme == "https" || u.scheme == "tel" || u.scheme == "sms" || u.scheme == "tg") {
                                     if (u.host == Uri.parse(Http.BASE).host && u.fragment != null) return false
                                     runCatching { c.startActivity(Intent(Intent.ACTION_VIEW, u).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }

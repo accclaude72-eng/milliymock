@@ -1,10 +1,11 @@
 import "server-only";
 import { randomBytes } from "node:crypto";
-import { createStudent, resetStudent } from "@/lib/server/accounts";
+import { contactsOf, createStudent, loginsOf, resetStudent } from "@/lib/server/accounts";
 import { ApiError } from "@/lib/server/http";
+import { normalizePhone } from "@/lib/sms";
 import { audit, rateLimit } from "@/lib/server/repo";
 import { fullName, profilesOf } from "@/lib/server/school";
-import { createAssistant, listAssistants, PERMS, type Staff, updateAssistant } from "@/lib/server/staff";
+import { createAssistant, listAssistants, PERMS, type Staff, staffGroup, updateAssistant } from "@/lib/server/staff";
 import { must, sb } from "@/lib/server/supabase";
 
 /*
@@ -36,6 +37,81 @@ async function linkOf(teacherId: string, sid: string): Promise<string | null> {
 }
 
 /* ================================================================ teacher side */
+
+/** Links the program's student to a platform account; what was published before now reaches them. */
+async function saveLink(teacherId: string, sid: string, uid: string, name: string) {
+  must(await sb().from("kabinet_cloud").upsert({ teacher_id: teacherId, col: "link", doc_id: sid, student_id: uid, data: { name: name.slice(0, 120) }, updated_at: new Date().toISOString() }), "link");
+  for (const col of ["natija", "savol", "mashq"] as const)
+    must(await sb().from("kabinet_cloud").update({ student_id: uid }).eq("teacher_id", teacherId).eq("col", col).filter("data->>sid", "eq", sid), "backfill");
+  must(await sb().from("kabinet_cloud").update({ student_id: uid }).eq("teacher_id", teacherId).eq("col", "chat").filter("data->>sid", "eq", sid).neq("data->>k", "g"), "backfill chat");
+}
+
+/** The teacher's platform groups with students (login and parent phone) — the program mirrors them. */
+export async function roster(s: Staff) {
+  const groups = (must(await sb().from("school_groups").select("id, name, subject").eq("teacher_id", s.teacher.user_id).order("name"), "groups") ?? []) as { id: string; name: string; subject: string | null }[];
+  const ids = groups.map((g) => g.id);
+  const members = ids.length ? ((must(await sb().from("group_students").select("group_id, user_id").in("group_id", ids), "members") ?? []) as { group_id: string; user_id: string }[]) : [];
+  const uids = [...new Set(members.map((m) => m.user_id))];
+  const [profiles, logins, contacts] = await Promise.all([profilesOf(uids), loginsOf(uids), contactsOf(uids)]);
+  return {
+    groups: groups.map((g) => ({
+      id: g.id,
+      name: g.name,
+      subject: g.subject,
+      students: members
+        .filter((m) => m.group_id === g.id)
+        .map((m) => {
+          const p = profiles.get(m.user_id);
+          if (!p) return null;
+          // The program writes names as "Familiya Ism".
+          const name = [p.lastName, p.firstName].filter((x) => x && x !== "-").join(" ").trim() || fullName(p);
+          return { id: m.user_id, name, login: logins.get(m.user_id) ?? null, parentPhone: contacts.get(m.user_id)?.parentPhone ?? null };
+        })
+        .filter((x): x is NonNullable<typeof x> => !!x),
+    })),
+  };
+}
+
+export async function mkGroup(s: Staff, name: string) {
+  if (s.assistant) throw new ApiError(403, "forbidden", "Guruhni o‘qituvchi ochadi.");
+  const g = must(await sb().from("school_groups").insert({ name, subject: s.teacher.subject || null, teacher_id: s.teacher.user_id, created_by_teacher: true }).select("id").single(), "group create") as { id: string };
+  await audit("group.create", `groups/${g.id}`, { name, by: "kabinet" }, s.actor);
+  return { id: g.id };
+}
+
+/** A student added in the program gets a real account in the matching platform group. */
+export async function mkStudent(s: Staff, sid: string, name: string, groupId: string, parentPhone: string | null) {
+  if (!sidOk(sid)) throw new ApiError(400, "invalid_input", "O‘quvchi topilmadi.");
+  if (!s.can("students")) throw new ApiError(403, "forbidden", "O‘quvchi qo‘shishga ruxsatingiz yo‘q.");
+  await staffGroup(s, groupId);
+  if (!(await rateLimit(`mkstudent:${s.teacher.user_id}`, 150, 864e5))) throw new ApiError(429, "rate_limited", "Bugungi limit tugadi (150 ta).");
+  const linked = await linkOf(s.teacher.user_id, sid);
+  if (linked) {
+    must(await sb().from("group_students").upsert({ group_id: groupId, user_id: linked }, { onConflict: "group_id,user_id", ignoreDuplicates: true }), "group add");
+    const r = await resetStudent(linked, s.actor).catch(() => null);
+    return { uid: linked, login: r?.login ?? null, password: r?.password ?? null };
+  }
+  const n = splitName(name);
+  const phone = parentPhone && normalizePhone(parentPhone) ? parentPhone : null;
+  const acc = await createStudent(n.firstName, n.lastName, [groupId], s.actor, { parentPhone: phone });
+  await saveLink(s.teacher.user_id, sid, acc.userId, name);
+  return { uid: acc.userId, login: acc.login, password: acc.password };
+}
+
+/** Links program students to platform students already in this teacher's groups. */
+export async function linkMany(s: Staff, pairs: { sid: string; uid: string }[]) {
+  const mine = (must(await sb().from("school_groups").select("id").eq("teacher_id", s.teacher.user_id), "groups") ?? []) as { id: string }[];
+  if (!mine.length) return { linked: 0 };
+  const members = new Set(((must(await sb().from("group_students").select("user_id").in("group_id", mine.map((g) => g.id)), "members") ?? []) as { user_id: string }[]).map((m) => m.user_id));
+  const have = new Map(((must(await sb().from("kabinet_cloud").select("doc_id, student_id").eq("teacher_id", s.teacher.user_id).eq("col", "link"), "links") ?? []) as { doc_id: string; student_id: string | null }[]).map((r) => [r.doc_id, r.student_id]));
+  let n = 0;
+  for (const p of pairs) {
+    if (!sidOk(p.sid) || !members.has(p.uid) || have.get(p.sid) === p.uid) continue;
+    await saveLink(s.teacher.user_id, p.sid, p.uid, "");
+    n++;
+  }
+  return { linked: n };
+}
 
 export function me(s: Staff) {
   return {
@@ -103,11 +179,7 @@ export async function createAccount(s: Staff, kind: "oquvchi" | "yordamchi", sid
   }
   const n = splitName(name);
   const acc = await createStudent(n.firstName, n.lastName, [], s.actor);
-  must(await sb().from("kabinet_cloud").upsert({ teacher_id: s.teacher.user_id, col: "link", doc_id: sid, student_id: acc.userId, data: { name: name.slice(0, 120) }, updated_at: new Date().toISOString() }), "link");
-  // Results and questions published before the account existed now reach the student.
-  for (const col of ["natija", "savol", "mashq"] as const)
-    must(await sb().from("kabinet_cloud").update({ student_id: acc.userId }).eq("teacher_id", s.teacher.user_id).eq("col", col).filter("data->>sid", "eq", sid), "backfill");
-  must(await sb().from("kabinet_cloud").update({ student_id: acc.userId }).eq("teacher_id", s.teacher.user_id).eq("col", "chat").filter("data->>sid", "eq", sid).neq("data->>k", "g"), "backfill chat");
+  await saveLink(s.teacher.user_id, sid, acc.userId, name);
   await audit("kabinet.student_login", `users/${acc.userId}`, { sid }, s.actor);
   return { uid: acc.userId, login: acc.login, password: acc.password };
 }

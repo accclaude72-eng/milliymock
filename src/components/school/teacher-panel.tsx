@@ -216,9 +216,8 @@ function TeacherLogin({ onDone }: { onDone: (s: Sess) => void }) {
 
 type Call = <T>(path: string, opts?: { method?: string; body?: unknown }) => Promise<T>;
 
-function TeacherHome({ call, onLogout, kabinet }: { call: Call; onLogout: () => void; kabinet?: { token: () => string; keepFresh: () => Promise<unknown> } }) {
-  // The original USTOZ program comes first, in its own order; platform sections are one tap away.
-  const [view, setView] = useState<"kabinet" | "panel">(kabinet ? "kabinet" : "panel");
+function TeacherHome({ call, onLogout, kabinet, embedded }: { call: Call; onLogout: () => void; kabinet?: { token: () => string; keepFresh: () => Promise<unknown> }; embedded?: boolean }) {
+  // The USTOZ program is the whole workspace; the platform panel opens inside it («Platforma»).
   const [home, setHome] = useState<THome | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [gid, setGid] = useState<string | null>(null);
@@ -229,8 +228,8 @@ function TeacherHome({ call, onLogout, kabinet }: { call: Call; onLogout: () => 
         setHome(h);
         setGid((g) => g ?? h.groups[0]?.id ?? null);
       })
-      .catch((e: HttpErr) => (e.status === 401 ? onLogout() : setErr(e.message)));
-  }, [call, onLogout, hn]);
+      .catch((e: HttpErr) => (e.status === 401 && !embedded ? onLogout() : setErr(e.status === 401 ? "Sessiya tugagan. Ustoz kabinetini qayta oching." : e.message)));
+  }, [call, onLogout, hn, embedded]);
   const reloadHome = () => setHn((n) => n + 1);
   if (err) return <div className="mx-auto max-w-3xl px-4 py-10"><Alert tone="error">{err}</Alert></div>;
   if (!home) return <PageLoader />;
@@ -246,21 +245,13 @@ function TeacherHome({ call, onLogout, kabinet }: { call: Call; onLogout: () => 
             {home.me.subject ? ` · ${home.me.subject}` : ""}
           </p>
         </div>
-        <button className="btn-ghost btn-sm" onClick={onLogout}>
-          Chiqish
-        </button>
+        {!embedded && (
+          <button className="btn-ghost btn-sm" onClick={onLogout}>
+            Chiqish
+          </button>
+        )}
       </div>
-      {kabinet && (
-        <div role="tablist" className="mt-5 inline-flex gap-1 rounded-2xl bg-paper-2 p-1">
-          <button role="tab" aria-selected={view === "kabinet"} onClick={() => setView("kabinet")} className={cx("rounded-xl px-4 py-2 text-sm font-semibold", view === "kabinet" ? "bg-card shadow-sm" : "text-ink-2")}>
-            🧪 Ustoz kabineti
-          </button>
-          <button role="tab" aria-selected={view === "panel"} onClick={() => setView("panel")} className={cx("rounded-xl px-4 py-2 text-sm font-semibold", view === "panel" ? "bg-card shadow-sm" : "text-ink-2")}>
-            Guruhlar va platforma
-          </button>
-        </div>
-      )}
-      {kabinet && view === "kabinet" ? (
+      {kabinet ? (
         <KabinetFrame call={call} token={kabinet.token} keepFresh={kabinet.keepFresh} />
       ) : (
         <>
@@ -984,4 +975,37 @@ function AiAgents({ call, groups }: { call: Call; groups: TGroup[] }) {
       ))}
     </section>
   );
+}
+
+/**
+ * The platform panel shown inside the USTOZ program («Platforma» section). It borrows the program's
+ * session through the program's bridge (website or app), so there is no second sign-in.
+ */
+export function EmbeddedTeacherPanel() {
+  const [token, setToken] = useState<(() => string) | null | undefined>(undefined);
+  useEffect(() => {
+    let t: (() => string) | null = null;
+    try {
+      const b = (window.parent as Window & { BestAndroid?: { token?: () => string } }).BestAndroid;
+      if (window.parent !== window && b?.token) t = () => b.token!();
+    } catch {}
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- read once from the parent frame after mount
+    setToken(() => t);
+  }, []);
+  const call = useCallback(
+    async <T,>(path: string, opts: { method?: string; body?: unknown } = {}): Promise<T> => {
+      const t = token?.() ?? "";
+      if (!t) throw new HttpErr(401, "Ustoz kabinetiga qayta kiring.");
+      return raw<T>(path, {
+        method: opts.method ?? "GET",
+        headers: { Authorization: `Bearer ${t}`, ...(opts.body !== undefined ? { "Content-Type": "application/json" } : {}) },
+        body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+      });
+    },
+    [token],
+  );
+  const noop = useCallback(() => {}, []);
+  if (token === undefined) return <PageLoader />;
+  if (!token) return <div className="mx-auto max-w-md px-4 py-12"><Alert tone="info">Bu bo‘lim Ustoz kabineti ichida ochiladi.</Alert></div>;
+  return <TeacherHome call={call} onLogout={noop} embedded />;
 }
