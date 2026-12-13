@@ -228,8 +228,8 @@ function TeacherHome({ call, onLogout, embedded }: { call: Call; onLogout: () =>
   if (!home) return <PageLoader />;
   const g = home.groups.find((x) => x.id === gid) ?? null;
   return (
-    <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
+    <div className={embedded ? "px-1 py-2" : "mx-auto max-w-6xl px-4 py-8 sm:px-6"}>
+      <div className={cx("flex flex-wrap items-end justify-between gap-3", embedded && "hidden")}>
         <div>
           <p className="eyebrow">O‘qituvchi paneli</p>
           <h1 className="display mt-1 text-4xl">{home.me.name}</h1>
@@ -992,7 +992,37 @@ export function EmbeddedTeacherPanel() {
     [token],
   );
   const noop = useCallback(() => {}, []);
-  if (token === undefined) return <PageLoader />;
-  if (!token) return <div className="mx-auto max-w-md px-4 py-12"><Alert tone="info">Bu bo‘lim Ustoz kabineti ichida ochiladi.</Alert></div>;
-  return <TeacherHome call={call} onLogout={noop} embedded />;
+  const theme = useProgramTheme();
+  return (
+    <div className="ustoz-skin min-h-screen bg-paper text-ink" data-theme={theme}>
+      {token === undefined ? <PageLoader /> : !token ? <div className="mx-auto max-w-md px-4 py-12"><Alert tone="info">Bu bo‘lim Ustoz kabineti ichida ochiladi.</Alert></div> : <TeacherHome call={call} onLogout={noop} embedded />}
+    </div>
+  );
+}
+
+/** Follows the program's light / dark choice (its «Ko‘rinish» button), else the device setting. */
+function useProgramTheme(): "light" | "dark" {
+  const [t, setT] = useState<"light" | "dark">("light");
+  useEffect(() => {
+    // The site's own theme presets must not tint the program's look.
+    document.documentElement.removeAttribute("data-theme");
+    const mq = window.matchMedia("(prefers-color-scheme: dark)");
+    let root: HTMLElement | null = null;
+    try {
+      root = window.parent !== window ? window.parent.document.documentElement : null;
+    } catch {}
+    const pick = () => {
+      const v = root?.getAttribute("data-theme");
+      setT(v === "dark" || v === "light" ? v : mq.matches ? "dark" : "light");
+    };
+    pick();
+    const mo = root ? new MutationObserver(pick) : null;
+    if (root && mo) mo.observe(root, { attributes: true, attributeFilter: ["data-theme"] });
+    mq.addEventListener("change", pick);
+    return () => {
+      mo?.disconnect();
+      mq.removeEventListener("change", pick);
+    };
+  }, []);
+  return t;
 }
