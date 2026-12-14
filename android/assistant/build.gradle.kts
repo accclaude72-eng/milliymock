@@ -18,8 +18,8 @@ android {
         applicationId = "uz.milliymock.assistant"
         minSdk = 26
         targetSdk = 36
-        versionCode = 13
-        versionName = "1.9.0"
+        versionCode = 14
+        versionName = "1.10.0"
     }
     signingConfigs {
         create("release") {
