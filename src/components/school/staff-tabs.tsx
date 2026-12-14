@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Alert, PageLoader } from "@/components/ui";
 import { cx } from "@/lib/format-utils";
+import { renderSms, smsParts } from "@/lib/sms";
 
 /*
  * Teacher web panel tabs added in phase 13 (same API as the BA Teacher / BA Assistant apps):
@@ -436,35 +437,157 @@ export function TopicsTab({ g, call }: { g: Group; call: Call }) {
 
 /* ───────────────────────────── SMS to parents */
 
+const SMS_QUICK: [string, string][] = [
+  ["Majlis", "Hurmatli ota-ona! Ertaga soat 18:00 da ota-onalar majlisi bo'ladi. Kelishingizni so'raymiz."],
+  ["Dars bekor", "Hurmatli ota-ona! Bugungi dars bekor qilindi. {ism} keyingi darsga tayyorlanib kelsin."],
+  ["Nazorat", "Hurmatli ota-ona! Ertaga {ism} nazorat ishi topshiradi. Tayyorlanishiga yordam bering."],
+  ["To'lov", "Hurmatli ota-ona! {ism} uchun shu oylik to'lov muddati yaqinlashdi."],
+  ["Uy vazifasi", "Hurmatli ota-ona! {ism} bugungi uy vazifasini bajarishini nazorat qiling."],
+];
+
+interface SmsRow {
+  studentId: string;
+  name: string;
+  phone: string | null;
+  status: "queued" | "sending" | "sent" | "failed" | "nophone" | null;
+  sentAt: string | null;
+  error: string | null;
+}
+
+const SMS_BADGE: Record<string, [string, string]> = {
+  queued: ["⏳ navbatda", "text-muted"],
+  sending: ["📤 yuborilmoqda", "text-info"],
+  sent: ["✅ yuborildi", "text-ok"],
+  failed: ["❌ xato", "text-accent"],
+  nophone: ["raqam yo‘q", "text-muted"],
+};
+
+/**
+ * One message to the group's parents: SMS from the centre's SMS phone (queued, sent one by one — each
+ * student's row shows when it went out) and the same text in the student's and parent's apps.
+ */
 export function SmsTab({ g, call }: { g: Group; call: Call }) {
   const [text, setText] = useState("");
   const [msg, setMsg] = useState<Msg>(null);
   const [busy, setBusy] = useState(false);
-  const send = async () => {
+  const [viaSms, setViaSms] = useState(true);
+  const [viaApp, setViaApp] = useState(true);
+  const [rows, setRows] = useState<SmsRow[] | null>(null);
+  const [online, setOnline] = useState<boolean | null>(null);
+  const [off, setOff] = useState<Set<string>>(new Set());
+  const [since, setSince] = useState<string | null>(null);
+  const load = useCallback(async () => {
+    try {
+      const r = await call<{ rows: SmsRow[]; online: boolean }>(`/api/school/teacher/sms?groupId=${g.id}${since ? `&since=${encodeURIComponent(since)}` : ""}`);
+      setRows(r.rows);
+      setOnline(r.online);
+    } catch (e) {
+      setMsg({ ok: false, t: errText(e) });
+    }
+  }, [call, g.id, since]);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- load the group's numbers and statuses
+    void load();
+  }, [load]);
+  // While messages are still going out, refresh every 4 s (stops once everything is sent or failed).
+  const pending = !!rows?.some((r) => r.status === "queued" || r.status === "sending");
+  useEffect(() => {
+    if (!pending) return;
+    const t = setInterval(() => void load(), 4000);
+    return () => clearInterval(t);
+  }, [pending, load]);
+  const chosen = (rows ?? []).filter((r) => !off.has(r.studentId));
+  const send = async (only?: string[]) => {
     setBusy(true);
     setMsg(null);
     try {
-      const r = await call<{ queued: number; missing: unknown[]; parts: number }>("/api/school/teacher/sms", { method: "POST", body: { groupId: g.id, text: text.trim() } });
-      setMsg({ ok: true, t: `${r.queued} ta SMS navbatga qo‘yildi (${r.parts} qism).${r.missing.length ? ` ${r.missing.length} nafarida ota-ona raqami yo‘q.` : ""}` });
-      setText("");
+      const ids = only ?? chosen.map((r) => r.studentId);
+      const r = await call<{ queued: number; missing: unknown[]; parts: number; app: number; since: string }>("/api/school/teacher/sms", {
+        method: "POST",
+        body: { groupId: g.id, studentIds: ids.length === (rows ?? []).length ? undefined : ids, text: text.trim(), sms: viaSms, app: viaApp },
+      });
+      const bits = [viaSms ? `${r.queued} ta SMS navbatga qo‘yildi${r.parts > 1 ? ` (${r.parts} qism)` : ""}` : "", viaApp ? `${r.app} ta ilovaga yuborildi` : "", r.missing.length ? `${r.missing.length} nafarida ota-ona raqami yo‘q` : ""].filter(Boolean);
+      setMsg({ ok: true, t: bits.join(" · ") + "." });
+      setSince(r.since);
     } catch (e) {
       setMsg({ ok: false, t: errText(e) });
     } finally {
       setBusy(false);
     }
   };
+  const failed = (rows ?? []).filter((r) => r.status === "failed").map((r) => r.studentId);
+  const sent = (rows ?? []).filter((r) => r.status === "sent").length;
+  const withPhone = (rows ?? []).filter((r) => r.phone).length;
+  // Counted on the text as it goes out: {ism} filled in and Uzbek ‘ ’ made SMS-safe.
+  const parts = smsParts(renderSms(text.trim() || " ", { ism: "Mohinur", familiya: "Karimova" })).parts;
   return (
     <div className="space-y-3 rounded-2xl border border-hair bg-card p-4">
-      <h3 className="font-semibold">📩 “{g.name}” ota-onalariga SMS</h3>
-      <p className="text-xs text-ink-2">Oddiy SMS — smartfoni yo‘q ota-onalarga ham boradi. Markaz telefonidan yuboriladi.</p>
-      <textarea className="field min-h-24 w-full" maxLength={400} placeholder="Masalan: Ertaga ota-onalar majlisi soat 18:00 da." value={text} onChange={(e) => setText(e.target.value)} />
-      <div className="flex items-center justify-between text-xs text-muted">
-        <span>{text.length} / 400 belgi</span>
-        <button className="btn" disabled={busy || !text.trim()} onClick={send}>
-          SMS yuborish
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="font-semibold">📩 “{g.name}” ota-onalariga xabar</h3>
+        {online !== null && (
+          <span className={cx("rounded-full px-3 py-1 text-xs font-semibold", online ? "bg-ok-soft text-ok" : "bg-warn-soft text-warn")}>{online ? "● SMS telefoni onlayn" : "● SMS telefoni oflayn — xabarlar navbatda kutadi"}</span>
+        )}
+      </div>
+      <div className="flex flex-wrap gap-1.5">
+        {SMS_QUICK.map(([label, t]) => (
+          <button key={label} className="chip" onClick={() => setText(t)}>
+            {label}
+          </button>
+        ))}
+      </div>
+      <textarea className="field min-h-24 w-full" maxLength={400} placeholder="Masalan: Ertaga ota-onalar majlisi soat 18:00 da. {ism} o‘rniga har bir o‘quvchining ismi qo‘yiladi." value={text} onChange={(e) => setText(e.target.value)} />
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
+        <span>
+          {text.length} / 400 belgi · {parts} ta SMS qismi · <code>{"{ism}"}</code> — o‘quvchi ismi
+        </span>
+        <span className="flex gap-3">
+          <label className="flex items-center gap-1.5"><input type="checkbox" checked={viaSms} onChange={(e) => setViaSms(e.target.checked)} /> SMS (ota-ona raqamiga)</label>
+          <label className="flex items-center gap-1.5"><input type="checkbox" checked={viaApp} onChange={(e) => setViaApp(e.target.checked)} /> Ilovaga (o‘quvchi + ota-ona)</label>
+        </span>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <button className="btn" disabled={busy || !text.trim() || !chosen.length || (!viaSms && !viaApp)} onClick={() => send()}>
+          {busy ? "Yuborilmoqda…" : `Yuborish (${chosen.length} ta)`}
         </button>
+        {failed.length > 0 && (
+          <button className="btn-ghost btn-sm" disabled={busy || !text.trim()} onClick={() => send(failed)}>
+            Xato bo‘lgan {failed.length} taga qayta yuborish
+          </button>
+        )}
+        {since && <span className="text-xs text-muted">Yuborildi: {sent} / {withPhone}</span>}
       </div>
       <Note msg={msg} />
+      {rows === null ? (
+        <PageLoader />
+      ) : (
+        <div className="divide-y divide-hair rounded-xl border border-hair">
+          <div className="flex items-center justify-between px-3 py-2 text-xs text-muted">
+            <span>{chosen.length} / {rows.length} tanlangan</span>
+            <button className="underline" onClick={() => setOff(off.size ? new Set() : new Set(rows.map((r) => r.studentId)))}>
+              {off.size ? "Hammasini tanlash" : "Hech kimni"}
+            </button>
+          </div>
+          {rows.map((r) => {
+            const b = r.status ? SMS_BADGE[r.status] : null;
+            return (
+              <label key={r.studentId} className="flex cursor-pointer items-center gap-3 px-3 py-2 text-sm">
+                <input type="checkbox" checked={!off.has(r.studentId)} onChange={() => { const n = new Set(off); if (n.has(r.studentId)) n.delete(r.studentId); else n.add(r.studentId); setOff(n); }} />
+                <span className="min-w-0 flex-1">
+                  <span className="font-medium">{r.name}</span>
+                  <span className="ml-2 text-xs text-muted">{r.phone ?? ""}</span>
+                </span>
+                {b && (
+                  <span className={cx("shrink-0 text-xs font-semibold", b[1])} title={r.error ?? undefined}>
+                    {b[0]}
+                    {r.status === "sent" && r.sentAt ? ` ${new Date(r.sentAt).toLocaleTimeString("uz-UZ", { hour: "2-digit", minute: "2-digit" })}` : ""}
+                    {r.status === "failed" && r.error ? `: ${r.error}` : ""}
+                  </span>
+                )}
+              </label>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }
@@ -473,6 +596,7 @@ export function SmsTab({ g, call }: { g: Group; call: Call }) {
 
 export function NewStudentCard({ groups, defaultGroup, call, onDone }: { groups: Group[]; defaultGroup: string | null; call: Call; onDone: () => void }) {
   const [f, setF] = useState({ firstName: "", lastName: "", phone: "", parentPhone: "" });
+  const [smsLogin, setSmsLogin] = useState(true);
   const [gids, setGids] = useState<string[]>(defaultGroup ? [defaultGroup] : []);
   const [creds, setCreds] = useState<{ name: string; login: string; password: string } | null>(null);
   const [msg, setMsg] = useState<Msg>(null);
@@ -481,11 +605,12 @@ export function NewStudentCard({ groups, defaultGroup, call, onDone }: { groups:
     setBusy(true);
     setMsg(null);
     try {
-      const r = await call<{ name: string; login: string; password: string }>("/api/school/teacher/students", {
+      const r = await call<{ name: string; login: string; password: string; smsSent?: boolean }>("/api/school/teacher/students", {
         method: "POST",
-        body: { action: "create", firstName: f.firstName.trim(), lastName: f.lastName.trim(), groupIds: gids, phone: f.phone.trim() || null, parentPhone: f.parentPhone.trim() || null },
+        body: { action: "create", firstName: f.firstName.trim(), lastName: f.lastName.trim(), groupIds: gids, phone: f.phone.trim() || null, parentPhone: f.parentPhone.trim() || null, smsLogin: smsLogin && !!f.parentPhone.trim() },
       });
       setCreds(r);
+      if (r.smsSent) setMsg({ ok: true, t: "Login va parol ota-onaga SMS bilan yuborildi." });
       setF({ firstName: "", lastName: "", phone: "", parentPhone: "" });
       onDone();
     } catch (e) {
@@ -511,6 +636,9 @@ export function NewStudentCard({ groups, defaultGroup, call, onDone }: { groups:
         ))}
       </div>
       <p className="text-xs text-muted">Ota-ona raqami bo‘lsa, “Kelmadi” bosilganda unga oddiy SMS ham boradi.</p>
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" checked={smsLogin} onChange={(e) => setSmsLogin(e.target.checked)} /> Login va parolni ota-onaga SMS bilan yuborish
+      </label>
       <button className="btn" disabled={busy || !f.firstName.trim() || !f.lastName.trim() || gids.length === 0} onClick={submit}>
         Login va parol yaratish
       </button>

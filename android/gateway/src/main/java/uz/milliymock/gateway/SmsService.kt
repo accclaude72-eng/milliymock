@@ -152,10 +152,11 @@ class SmsService : Service() {
         val codes = withTimeoutOrNull(60_000) { waitsFor.map { it.await() } }
         keys.forEach { waits.remove(it) }
         return when {
-            codes == null -> "Tarmoq javob bermadi"
+            codes == null -> "Javob kelmadi (telefonda «Ruxsat berish» oynasi ochiq turgan bo‘lishi mumkin)"
             codes.all { it == android.app.Activity.RESULT_OK } -> null
             codes.any { it == SmsManager.RESULT_ERROR_NO_SERVICE } -> "Aloqa yo‘q"
             codes.any { it == SmsManager.RESULT_ERROR_RADIO_OFF } -> "Telefon parvoz rejimida"
+            codes.any { it == SmsManager.RESULT_ERROR_LIMIT_EXCEEDED } -> "Android 30 ta SMS chegarasi — telefonda «Ruxsat berish»ni bosing"
             else -> "Operator rad etdi (kod ${codes.first { it != android.app.Activity.RESULT_OK }})"
         }
     }

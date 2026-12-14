@@ -58,11 +58,18 @@ export function nameSlug(s: string): string {
  * Short login from a first name: students "dilnoza482", teachers "t.dilnoza42".
  * The digits come from `random`; callers retry with fresh bytes when the login is taken.
  */
-export function shortLogin(first: string, last: string, role: "student" | "teacher" | "assistant", random: Uint8Array): string {
+export function shortLogin(first: string, last: string, role: "student" | "teacher" | "assistant", random: Uint8Array, long = false): string {
   const a = nameSlug(first) || nameSlug(last) || "user";
+  if (role === "student") {
+    // Students type it on a phone: up to 5 letters of the first name + 2 digits ("ali27", "dilno48").
+    // `long` (after a clash) adds a third digit; very short names always get 3 so the login has 4+ chars.
+    const head = a.slice(0, 5);
+    const n = long || head.length < 2 ? 3 : 2;
+    return head + [...random.slice(0, n)].map((x) => String(x % 10)).join("");
+  }
   const b = nameSlug(last).slice(0, 1);
   const head = `${a.slice(0, 8)}${b}`;
-  const n = role === "student" ? 3 : 2;
+  const n = 2;
   const digits = [...random.slice(0, n)].map((x) => String(x % 10)).join("");
   return `${role === "teacher" ? "t." : role === "assistant" ? "a." : ""}${head}${digits}`;
 }
@@ -70,11 +77,17 @@ export function shortLogin(first: string, last: string, role: "student" | "teach
 const SHORT_LETTERS = "abcdefghjkmnpqrstuvwxyz";
 const SHORT_DIGITS = "23456789";
 
-/** Short readable password: 3 letters + 3 digits, e.g. "kmr482" (no 0/o/1/l/i). */
+/** Short readable password: 3 letters + 3 digits, e.g. "kmr482" (no 0/o/1/l/i). Teachers and assistants. */
 export function shortPassword(random: Uint8Array): string {
   if (random.length < 6) throw new Error("need 6 random bytes");
   const r = [...random];
   return r.slice(0, 3).map((b) => SHORT_LETTERS[b % SHORT_LETTERS.length]).join("") + r.slice(3, 6).map((b) => SHORT_DIGITS[b % SHORT_DIGITS.length]).join("");
+}
+
+/** Student password: 6 digits — quickest to type on a phone keypad (6 is the sign-in minimum). */
+export function studentPassword(random: Uint8Array): string {
+  if (random.length < 6) throw new Error("need 6 random bytes");
+  return [...random.slice(0, 6)].map((b) => String(b % 10)).join("");
 }
 
 /** Synthetic auth e-mail behind a generated student login (never shown, no mail is sent to it). */

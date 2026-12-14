@@ -125,6 +125,7 @@ private fun Dashboard(onUnlink: () -> Unit) {
                     }
                 }
             }
+            item { SmsLimitCard() }
             item { Text("Oxirgi amallar", fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(16.dp)) }
             items(s.log) { Text(it, fontFamily = FontFamily.Monospace, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp)) }
             item {
@@ -142,5 +143,27 @@ private fun Check(ok: Boolean, label: String, fix: () -> Unit) {
         Text(if (ok) "✅" else "⚠️", modifier = Modifier.padding(end = 8.dp))
         Text(label, Modifier.weight(1f), fontSize = 14.sp)
         if (!ok) TextButton(onClick = fix) { Text("Yoqish") }
+    }
+}
+
+/**
+ * Android asks "this app is sending a large number of SMS" after 30 SMS in 30 minutes. An app cannot
+ * switch that off; it is a phone setting that can be raised once over USB (ADB). This card shows the
+ * phone's current limit and the exact commands.
+ */
+@androidx.compose.runtime.Composable
+private fun SmsLimitCard() {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val max = remember { runCatching { Settings.Global.getString(ctx.contentResolver, "sms_outgoing_check_max_count") }.getOrNull()?.toIntOrNull() ?: 30 }
+    val raised = max >= 1000
+    AppCard(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp)) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(if (raised) "✅ Android SMS chegarasi olib tashlangan ($max ta / 30 daqiqa)" else "⚠️ Android chegarasi: $max ta SMS / 30 daqiqa", fontWeight = FontWeight.SemiBold, color = if (raised) Good else Low)
+            if (!raised) {
+                Text("Undan ko‘p yuborilganda telefon «Ruxsat berish»ni so‘raydi — ekranda chiqqan oynada «Ruxsat berish»ni bosing. Chegarani butunlay olib tashlash uchun telefonni kompyuterga USB bilan ulab (USB debugging yoqilgan), bir marta quyidagilarni bajaring:", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("adb shell settings put global sms_outgoing_check_max_count 100000\nadb shell settings put global sms_outgoing_check_interval_ms 60000", fontFamily = FontFamily.Monospace, fontSize = 11.sp)
+                Text("Sozlama telefon zavod holatiga qaytarilmaguncha saqlanadi. Operator ham juda tez yuborilgan SMSlarni to‘sishi mumkin, shuning uchun ilova har SMS orasida 1,5 soniya kutadi.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
     }
 }

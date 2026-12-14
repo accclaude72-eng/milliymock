@@ -320,7 +320,7 @@ function GroupWork({ g, call, onMembers, groups, teacher, initialTab, single }: 
   const reload = () => setNonce((n) => n + 1);
   return (
     <div className="mt-6 space-y-5">
-      <div role="tablist" className={cx("no-scrollbar flex gap-1 overflow-x-auto rounded-2xl bg-paper-2 p-1 sm:inline-flex", single && "hidden")}>
+      <div role="tablist" className={single ? "hidden" : "no-scrollbar flex gap-1 overflow-x-auto rounded-2xl bg-paper-2 p-1 sm:inline-flex"}>
         {(
           [
             ["attendance", "🙋 Yo‘qlama"],

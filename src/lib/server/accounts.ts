@@ -3,7 +3,7 @@ import { randomBytes } from "node:crypto";
 import { ApiError } from "@/lib/server/http";
 import { audit, createProfile } from "@/lib/server/repo";
 import { must, sb } from "@/lib/server/supabase";
-import { assistantEmail, shortLogin, shortPassword, studentEmail, teacherEmail } from "@/lib/school";
+import { assistantEmail, shortLogin, shortPassword, studentEmail, studentPassword, teacherEmail } from "@/lib/school";
 import { normalizePhone } from "@/lib/sms";
 
 /**
@@ -17,6 +17,8 @@ export interface NewAccount {
 }
 
 export const newShortPassword = () => shortPassword(randomBytes(6));
+/** Students get a 6-digit password (typed on a phone keypad). */
+export const newStudentPassword = () => studentPassword(randomBytes(6));
 
 async function loginFree(login: string): Promise<boolean> {
   const [a, t] = await Promise.all([
@@ -29,9 +31,9 @@ async function loginFree(login: string): Promise<boolean> {
 /** Creates the auth user under a fresh short login (retries on any clash). */
 export async function reserve(firstName: string, lastName: string, role: "student" | "teacher" | "assistant", by: string): Promise<NewAccount> {
   for (let attempt = 0; attempt < 8; attempt++) {
-    const login = shortLogin(firstName, lastName, role, randomBytes(3));
+    const login = shortLogin(firstName, lastName, role, randomBytes(3), attempt >= 4);
     if (!(await loginFree(login))) continue;
-    const password = newShortPassword();
+    const password = role === "student" ? newStudentPassword() : newShortPassword();
     const { data, error } = await sb().auth.admin.createUser({
       email: role === "teacher" ? teacherEmail(login) : role === "assistant" ? assistantEmail(login) : studentEmail(login),
       password,
@@ -110,7 +112,7 @@ export async function createTeacher(firstName: string, lastName: string, subject
 export async function resetStudent(userId: string, by: string): Promise<{ login: string; password: string }> {
   const row = must(await sb().from("app_logins").select("login, role").eq("user_id", userId).maybeSingle(), "login") as { login: string; role: string } | null;
   if (!row || row.role !== "student") throw new ApiError(404, "not_found", "Bu o‘quvchining generatsiya qilingan logini yo‘q.");
-  const password = newShortPassword();
+  const password = newStudentPassword();
   const { error } = await sb().auth.admin.updateUserById(userId, { password });
   if (error) throw new ApiError(500, "reset_failed", "Parolni yangilab bo‘lmadi.");
   await audit("student.reset_password", `users/${userId}`, { login: row.login }, by);
