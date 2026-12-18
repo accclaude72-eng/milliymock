@@ -1,5 +1,7 @@
 "use client";
 
+import { ModeToggle } from "@/components/fx/mode-toggle";
+import { SnowToggle } from "@/components/fx/snow";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
@@ -136,6 +138,8 @@ export function SiteHeader() {
           <DesktopNavWithPath />
         </Suspense>
         <div className="ml-auto hidden items-center gap-2 xl:flex">
+          <SnowToggle />
+          <ModeToggle />
           {loading ? (
             <span className="skeleton h-9 w-40" />
           ) : authed ? (
@@ -159,9 +163,13 @@ export function SiteHeader() {
             </>
           )}
         </div>
+        <div className="ml-auto flex items-center gap-1 xl:hidden">
+          <SnowToggle />
+          <ModeToggle />
+        </div>
         <button
           type="button"
-          className="btn btn-sm ml-auto xl:hidden"
+          className="btn btn-sm xl:hidden"
           aria-expanded={open}
           aria-controls="mobile-nav"
           onClick={() => setOpen((v) => !v)}

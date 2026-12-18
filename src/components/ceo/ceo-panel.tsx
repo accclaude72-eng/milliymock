@@ -424,6 +424,9 @@ function DesignTab() {
               <option value="glass">Shishasimon</option>
             </select>
           </label>
+          <label className="flex items-center gap-2 self-end text-sm">
+            <input type="checkbox" checked={draft.snow} onChange={(e) => setDraft({ ...draft, snow: e.target.checked, preset: "custom" })} /> Qor animatsiyasi (teginsa to‘kiladi)
+          </label>
           <label className="text-sm">
             <span className="label">Burchaklar</span>
             <select className="field" value={draft.corners} onChange={(e) => setDraft({ ...draft, corners: e.target.value as AppDesign["corners"], preset: "custom" })}>

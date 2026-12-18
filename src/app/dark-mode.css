@@ -1,0 +1,79 @@
+/*
+ * Personal dark mode (data-mode="dark", chosen by each visitor — see the moon/sun button in the header).
+ * The site-wide theme is picked by the admin; light themes get a dark palette here, themes that are
+ * already dark keep their own look. Loaded after the theme files so it wins over their tokens.
+ */
+html[data-mode="dark"]:is([data-theme="default"], [data-theme="minimal"], [data-theme="konfet"], [data-theme="brutal"], [data-theme="sahro"], [data-theme="bahor"], [data-theme="atlas"]) {
+  color-scheme: dark;
+  --color-paper: #0f1218;
+  --color-paper-2: #161a22;
+  --color-card: #1a1f29;
+  --color-ink: #eef1f6;
+  --color-ink-2: #c9cfda;
+  --color-muted: #8f98a9;
+  --color-hair: #2e3541;
+  --color-hair-2: #252b35;
+  --color-accent: #ff8a5c;
+  --color-accent-ink: #ffb08f;
+  --color-accent-soft: #3a2218;
+  --color-ok: #5cd69b;
+  --color-ok-soft: #133526;
+  --color-warn: #f2c35b;
+  --color-warn-soft: #3a2f12;
+  --color-info: #7fb2ff;
+  --color-info-soft: #172a45;
+}
+html[data-mode="dark"]:is([data-theme="default"], [data-theme="minimal"], [data-theme="konfet"], [data-theme="brutal"], [data-theme="sahro"], [data-theme="bahor"], [data-theme="atlas"]) body {
+  background: var(--color-paper);
+  color: var(--color-ink);
+}
+html[data-mode="dark"]:is([data-theme="default"], [data-theme="minimal"], [data-theme="konfet"], [data-theme="brutal"], [data-theme="sahro"], [data-theme="bahor"], [data-theme="atlas"]) body::before,
+html[data-mode="dark"]:is([data-theme="default"], [data-theme="minimal"], [data-theme="konfet"], [data-theme="brutal"], [data-theme="sahro"], [data-theme="bahor"], [data-theme="atlas"]) body::after {
+  opacity: 0.12;
+}
+html[data-mode="dark"]:is([data-theme="default"], [data-theme="minimal"], [data-theme="konfet"], [data-theme="brutal"], [data-theme="sahro"], [data-theme="bahor"], [data-theme="atlas"]) .bg-white {
+  background-color: var(--color-card);
+}
+html[data-mode="dark"]:is([data-theme="default"], [data-theme="minimal"], [data-theme="konfet"], [data-theme="brutal"], [data-theme="sahro"], [data-theme="bahor"], [data-theme="atlas"]) .graph-paper {
+  background-color: var(--color-paper);
+  background-image: linear-gradient(var(--color-hair-2) 1px, transparent 1px), linear-gradient(90deg, var(--color-hair-2) 1px, transparent 1px);
+}
+/* Light themes paint some components with fixed colours — re-point them in dark mode. */
+html[data-mode="dark"]:is([data-theme="default"], [data-theme="minimal"], [data-theme="konfet"], [data-theme="brutal"], [data-theme="sahro"], [data-theme="bahor"], [data-theme="atlas"]) :is(.sheet, .sheet-hard) {
+  background: var(--color-card) !important;
+  color: var(--color-ink);
+  border-color: var(--color-hair) !important;
+}
+html[data-mode="dark"]:is([data-theme="default"], [data-theme="minimal"], [data-theme="konfet"], [data-theme="brutal"], [data-theme="sahro"], [data-theme="bahor"], [data-theme="atlas"]) .btn:not(.btn-primary):not(.btn-ink):not(.btn-ghost) {
+  background: var(--color-paper-2) !important;
+  color: var(--color-ink) !important;
+  border-color: var(--color-hair) !important;
+}
+html[data-mode="dark"]:is([data-theme="default"], [data-theme="minimal"], [data-theme="konfet"], [data-theme="brutal"], [data-theme="sahro"], [data-theme="bahor"], [data-theme="atlas"]) .btn-ghost {
+  background: transparent !important;
+  color: var(--color-ink) !important;
+}
+html[data-mode="dark"]:is([data-theme="default"], [data-theme="minimal"], [data-theme="konfet"], [data-theme="brutal"], [data-theme="sahro"], [data-theme="bahor"], [data-theme="atlas"]) :is(.btn-ink, .bg-ink) {
+  background: var(--color-ink) !important;
+  color: var(--color-paper) !important;
+}
+html[data-mode="dark"]:is([data-theme="default"], [data-theme="minimal"], [data-theme="konfet"], [data-theme="brutal"], [data-theme="sahro"], [data-theme="bahor"], [data-theme="atlas"]) :is(.field, .chip, .bubble) {
+  background-color: var(--color-paper-2) !important;
+  color: var(--color-ink) !important;
+  border-color: var(--color-hair) !important;
+}
+html[data-mode="dark"]:is([data-theme="default"], [data-theme="minimal"], [data-theme="konfet"], [data-theme="brutal"], [data-theme="sahro"], [data-theme="bahor"], [data-theme="atlas"]) .table th {
+  background: var(--color-paper-2) !important;
+  color: var(--color-muted) !important;
+}
+/* Smooth switch between light and dark (not on first paint). */
+html.mode-anim,
+html.mode-anim * {
+  transition: background-color 0.35s ease, border-color 0.35s ease, color 0.35s ease !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  html.mode-anim,
+  html.mode-anim * {
+    transition: none !important;
+  }
+}

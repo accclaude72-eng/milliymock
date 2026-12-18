@@ -23,7 +23,7 @@ import org.json.JSONObject
  * and applied live. No design on the server = the app's built-in look.
  */
 
-data class AppLookSpec(val primary: Color, val deep: Color, val glow: Color, val mode: String, val header: String, val corners: String)
+data class AppLookSpec(val primary: Color, val deep: Color, val glow: Color, val mode: String, val header: String, val corners: String, val snow: Boolean = true)
 
 object AppLook {
     /** "gradient" | "flat" | "glass" */
@@ -48,7 +48,7 @@ private fun parse(o: JSONObject?): AppLookSpec? {
     val p = c("primary") ?: return null
     val d = c("deep") ?: return null
     val g = c("glow") ?: return null
-    return AppLookSpec(p, d, g, o.optString("mode", "system"), o.optString("header", "gradient"), o.optString("corners", "round"))
+    return AppLookSpec(p, d, g, o.optString("mode", "system"), o.optString("header", "gradient"), o.optString("corners", "round"), o.optBoolean("snow", true))
 }
 
 private fun prefs(ctx: Context) = ctx.applicationContext.getSharedPreferences("mm_design", Context.MODE_PRIVATE)
@@ -72,5 +72,5 @@ fun DesignedTheme(app: String, base: Brand, content: @Composable () -> Unit) {
     AppLook.cornerScale = when (s?.corners) { "soft" -> 0.6f; "sharp" -> 0.25f; else -> 1f }
     val brand = if (s == null) base else Brand(s.primary, s.deep, s.glow, base.hero)
     val dark = when (s?.mode) { "dark" -> true; "light" -> false; else -> isSystemInDarkTheme() }
-    MilliyTheme(brand, dark, content)
+    MilliyTheme(brand, dark) { SnowOverlay(enabled = s?.snow ?: true, dark = dark, content = content) }
 }

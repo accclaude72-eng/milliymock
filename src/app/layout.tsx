@@ -9,6 +9,7 @@ import "./themes.css";
 import "./themes-2.css";
 import "./themes-3.css";
 import "./themes-4.css";
+import "./dark-mode.css";
 
 const serif = Newsreader({ variable: "--font-newsreader", subsets: ["latin", "latin-ext"], style: ["normal", "italic"], display: "swap" });
 const sans = IBM_Plex_Sans({ variable: "--font-plex-sans", subsets: ["latin", "latin-ext"], weight: ["400", "500", "600", "700"], display: "swap" });
@@ -42,7 +43,7 @@ export async function generateViewport(): Promise<Viewport> {
 
 // Runs before first paint: enables scroll-reveal styles, and applies an admin's
 // "preview on this device only" theme (stored locally, never affects other visitors).
-const BOOT = `(function(){var d=document.documentElement;d.classList.add('js');try{var p=localStorage.getItem(${JSON.stringify(THEME_PREVIEW_KEY)});if(p&&${JSON.stringify(THEME_IDS)}.indexOf(p)>=0){d.setAttribute('data-theme',p);d.setAttribute('data-theme-preview','')}}catch(e){}})();`;
+const BOOT = `(function(){var d=document.documentElement;d.classList.add('js');try{var p=localStorage.getItem(${JSON.stringify(THEME_PREVIEW_KEY)});if(p&&${JSON.stringify(THEME_IDS)}.indexOf(p)>=0){d.setAttribute('data-theme',p);d.setAttribute('data-theme-preview','')}}catch(e){}var m=null;try{m=localStorage.getItem('mm-mode')}catch(e){}if(m!=='light'&&m!=='dark'){m=window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'}d.setAttribute('data-mode',m);})();`;
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const theme = await getSiteTheme();

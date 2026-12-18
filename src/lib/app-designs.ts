@@ -25,9 +25,11 @@ export interface AppDesign {
   mode: "system" | "light" | "dark";
   header: "gradient" | "flat" | "glass";
   corners: "round" | "soft" | "sharp";
+  /** Interactive snow over the app. */
+  snow: boolean;
 }
 
-const D = (preset: string, primary: string, deep: string, glow: string, mode: AppDesign["mode"] = "system", header: AppDesign["header"] = "gradient", corners: AppDesign["corners"] = "round"): AppDesign => ({ preset, primary, deep, glow, mode, header, corners });
+const D = (preset: string, primary: string, deep: string, glow: string, mode: AppDesign["mode"] = "system", header: AppDesign["header"] = "gradient", corners: AppDesign["corners"] = "round"): AppDesign => ({ preset, primary, deep, glow, mode, header, corners, snow: true });
 
 /** Ten ready designs. */
 export const PRESETS: { id: string; name: string; note: string; d: AppDesign }[] = [
@@ -59,5 +61,6 @@ export function parseDesign(x: unknown): AppDesign | null {
     mode: pick(o.mode, ["system", "light", "dark"] as const, "system"),
     header: pick(o.header, ["gradient", "flat", "glass"] as const, "gradient"),
     corners: pick(o.corners, ["round", "soft", "sharp"] as const, "round"),
+    snow: o.snow !== false,
   };
 }
