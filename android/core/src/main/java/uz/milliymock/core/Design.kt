@@ -112,9 +112,9 @@ fun BentoCard(
     Surface(
         modifier = modifier
             .pressScale(src)
-            .clip(RoundedCornerShape(BA.RCard))
+            .clip(RoundedCornerShape(corner(BA.RCard)))
             .then(if (onClick != null) Modifier.clickable(interactionSource = src, indication = androidx.compose.foundation.LocalIndication.current) { tick(); onClick() } else Modifier),
-        shape = RoundedCornerShape(BA.RCard),
+        shape = RoundedCornerShape(corner(BA.RCard)),
         color = container,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         shadowElevation = 0.dp,

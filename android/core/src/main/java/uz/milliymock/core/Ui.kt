@@ -103,8 +103,7 @@ val Low = Color(0xFFD64545)
 fun scoreColor(p: Double) = if (p >= 85) Good else if (p >= 60) Mid else Low
 
 @Composable
-fun MilliyTheme(brand: Brand, content: @Composable () -> Unit) {
-    val dark = isSystemInDarkTheme()
+fun MilliyTheme(brand: Brand, dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
     val scheme: ColorScheme = if (dark) {
         val p = androidx.compose.ui.graphics.lerp(brand.primary, Color.White, 0.22f)
         darkColorScheme(
@@ -159,8 +158,8 @@ fun HeroHeader(eyebrow: String, title: String, subtitle: String? = null, trailin
     Box(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(bottomStart = 30.dp, bottomEnd = 30.dp))
-            .background(Brush.linearGradient(listOf(b.deep, androidx.compose.ui.graphics.lerp(b.deep, b.primary, 0.62f)), start = Offset.Zero, end = Offset(1400f, 900f)))
+            .clip(RoundedCornerShape(bottomStart = corner(30.dp), bottomEnd = corner(30.dp)))
+            .background(headerBrush(listOf(b.deep, androidx.compose.ui.graphics.lerp(b.deep, b.primary, 0.62f)), Offset.Zero, Offset(1400f, 900f)))
             .drawBehind { drawCircle(Brush.radialGradient(listOf(b.glow.copy(alpha = 0.18f), Color.Transparent), Offset(size.width, 0f), size.width * 0.75f), size.width * 0.75f, Offset(size.width, 0f)) }
             .statusBarsPadding()
             .padding(start = 20.dp, end = 12.dp, top = 16.dp, bottom = 22.dp),
@@ -191,7 +190,7 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier) {
 fun AppCard(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     Card(
         modifier = modifier.fillMaxWidth().enterAnim(),
-        shape = RoundedCornerShape(BA.RCard),
+        shape = RoundedCornerShape(corner(BA.RCard)),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
@@ -382,7 +381,7 @@ fun LoginScreen(appName: String, emoji: String, intro: String, loginLabel: Strin
                 Modifier
                     .fillMaxWidth()
                     .height(360.dp)
-                    .background(Brush.linearGradient(listOf(b.deep, androidx.compose.ui.graphics.lerp(b.deep, b.primary, 0.7f)), start = Offset.Zero, end = Offset(900f, 1300f)))
+                    .background(headerBrush(listOf(b.deep, androidx.compose.ui.graphics.lerp(b.deep, b.primary, 0.7f)), Offset.Zero, Offset(900f, 1300f)))
                     .drawBehind {
                         drawCircle(Brush.radialGradient(listOf(b.glow.copy(alpha = 0.22f), Color.Transparent), Offset(size.width * (0.75f + 0.1f * shift), size.height * 0.15f), size.width * 0.7f), size.width * 0.7f, Offset(size.width * (0.75f + 0.1f * shift), size.height * 0.15f))
                     },

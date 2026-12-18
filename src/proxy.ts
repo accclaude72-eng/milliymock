@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { ADMIN_COOKIE, verifyAdminToken } from "@/lib/server/admin-session";
+import { ADMIN_COOKIE, parseAdminToken, signPath } from "@/lib/server/admin-session";
 
 /** Session cookie: the intro is shown once per browser session (when the site is opened). */
 export const INTRO_COOKIE = "mm_intro";
@@ -23,7 +23,29 @@ export function proxy(req: NextRequest) {
     return res;
   }
 
-  const valid = verifyAdminToken(req.cookies.get(ADMIN_COOKIE)?.value);
+  // Admin API: pass the route on (signed) so requireAdmin() can check a limited admin's permission.
+  if (pathname.startsWith("/api/admin")) {
+    const h = new Headers(req.headers);
+    h.set("x-mm-path", pathname);
+    h.set("x-mm-sig", signPath(pathname));
+    return NextResponse.next({ request: { headers: h } });
+  }
+
+  const who = parseAdminToken(req.cookies.get(ADMIN_COOKIE)?.value);
+  const valid = who !== null;
+
+  // CEO panel: the CEO's session only.
+  if (pathname === "/ceo/kirish") {
+    if (who?.role === "ceo") return NextResponse.redirect(new URL("/ceo", req.url));
+    return NextResponse.next();
+  }
+  if (pathname === "/ceo" || pathname.startsWith("/ceo/")) {
+    if (who?.role !== "ceo") return NextResponse.redirect(new URL("/ceo/kirish", req.url));
+    const res = NextResponse.next();
+    res.headers.set("X-Robots-Tag", "noindex, nofollow");
+    return res;
+  }
+
   if (pathname === "/admin/kirish") {
     if (valid) return NextResponse.redirect(new URL("/admin", req.url));
     return NextResponse.next();
@@ -38,5 +60,5 @@ export function proxy(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/", "/admin", "/admin/:path*"],
+  matcher: ["/", "/admin", "/admin/:path*", "/ceo", "/ceo/:path*", "/api/admin/:path*"],
 };

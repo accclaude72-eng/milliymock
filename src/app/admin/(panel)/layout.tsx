@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
+import { permForPage } from "@/lib/admin-perms";
 import { Logo, Spinner } from "@/components/ui";
 import { api } from "@/lib/api";
 import { cx } from "@/lib/format-utils";
@@ -40,10 +41,24 @@ function isActive(pathname: string | null, href: string): boolean {
   return pathname.startsWith(href + "/") && !NAV.some((n) => n.href !== href && n.href.startsWith(href) && pathname.startsWith(n.href));
 }
 
-function AdminNav({ pathname }: { pathname: string | null }) {
+interface Me {
+  role: "ceo" | "admin";
+  n: number;
+  name: string;
+  perms: string[] | null;
+}
+
+/** A limited admin sees only the sections the CEO allowed. */
+const allowed = (me: Me | null, href: string) => {
+  if (!me || me.perms === null) return true;
+  const need = permForPage(href);
+  return need === "" || (!!need && me.perms.includes(need));
+};
+
+function AdminNav({ pathname, me }: { pathname: string | null; me: Me | null }) {
   return (
     <nav aria-label="Admin menyusi" className="no-scrollbar flex gap-1 overflow-x-auto px-3 pb-3 lg:min-h-0 lg:flex-1 lg:flex-col lg:overflow-x-hidden lg:overflow-y-auto lg:px-3 lg:pb-3">
-      {NAV.map((n) => {
+      {NAV.filter((n) => allowed(me, n.href)).map((n) => {
         const on = isActive(pathname, n.href);
         return (
           <Link
@@ -61,13 +76,17 @@ function AdminNav({ pathname }: { pathname: string | null }) {
   );
 }
 
-function AdminNavWithPath() {
-  return <AdminNav pathname={usePathname()} />;
+function AdminNavWithPath({ me }: { me: Me | null }) {
+  return <AdminNav pathname={usePathname()} me={me} />;
 }
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const [out, setOut] = useState(false);
+  const [me, setMe] = useState<Me | null>(null);
+  useEffect(() => {
+    api<Me>("/api/admin/me", { auth: false }).then(setMe, () => undefined);
+  }, []);
   const logout = async () => {
     setOut(true);
     await api("/api/admin/logout", { method: "POST", auth: false }).catch(() => undefined);
@@ -81,7 +100,14 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           <Link href="/admin" className="text-sm [&_*]:!text-paper [&_.ring-ink]:ring-paper">
             <Logo />
           </Link>
-          <p className="hidden font-mono text-[0.62rem] uppercase tracking-[0.16em] text-paper/50 lg:mt-2 lg:block">CEO paneli</p>
+          <p className="hidden font-mono text-[0.62rem] uppercase tracking-[0.16em] text-paper/50 lg:mt-2 lg:block">
+            {me ? (me.role === "ceo" ? "CEO" : `Admin ${me.n} · ${me.name}`) : "Boshqaruv paneli"}
+          </p>
+          {me?.role === "ceo" && (
+            <Link href="/ceo" className="hidden font-mono text-[0.65rem] text-paper/70 underline hover:text-paper lg:mt-1 lg:block">
+              ← CEO paneli
+            </Link>
+          )}
           <button
             type="button"
             className="btn btn-sm !border-paper/40 !bg-transparent !text-paper !shadow-none lg:hidden"
@@ -91,8 +117,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             Chiqish
           </button>
         </div>
-        <Suspense fallback={<AdminNav pathname={null} />}>
-          <AdminNavWithPath />
+        <Suspense fallback={<AdminNav pathname={null} me={me} />}>
+          <AdminNavWithPath me={me} />
         </Suspense>
         <div className="hidden shrink-0 border-t border-paper/15 bg-ink p-4 lg:block">
           <Link href="/" className="block font-mono text-xs text-paper/60 hover:text-paper">

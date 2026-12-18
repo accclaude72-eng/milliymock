@@ -76,7 +76,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         val store = SessionStore(this)
         setContent {
-            MilliyTheme(Brands.Assistant) {
+            uz.milliymock.core.DesignedTheme("assistant", Brands.Assistant) {
                 var signedIn by remember { mutableStateOf(store.signedIn) }
                 if (!signedIn) {
                     LoginScreen(

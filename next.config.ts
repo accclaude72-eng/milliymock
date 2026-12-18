@@ -17,6 +17,10 @@ const nextConfig: NextConfig = {
   async redirects() {
     return ["oquvchi", "ota-ona", "oqituvchi"].map((s) => ({ source: `/ilovalar/milliy-mock-${s}.apk`, destination: `/ilovalar/best-academy-${s}.apk`, permanent: true }));
   },
+  // /admin2, /admin3 … — the sign-in of an admin the CEO generated (each with their own code).
+  async rewrites() {
+    return [{ source: "/admin:n(\\d+)", destination: "/admin/kirish?n=:n" }];
+  },
   async headers() {
     return [
       {

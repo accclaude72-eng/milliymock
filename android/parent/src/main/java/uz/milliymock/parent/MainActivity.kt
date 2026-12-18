@@ -76,7 +76,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         val store = SessionStore(this)
         setContent {
-            MilliyTheme(Brands.Parent) {
+            uz.milliymock.core.DesignedTheme("parent", Brands.Parent) {
                 var token by remember { mutableStateOf(store.parentToken) }
                 val t = token
                 if (t == null) {

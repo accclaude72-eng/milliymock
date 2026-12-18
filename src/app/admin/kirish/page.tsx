@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Alert, Logo, Spinner } from "@/components/ui";
 import { api, errorText } from "@/lib/api";
 
@@ -10,6 +10,14 @@ export default function AdminLogin() {
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  // /admin2, /admin3 … open this page with ?n=2 (each admin has their own code).
+  const [n, setN] = useState(1);
+  useEffect(() => {
+    const fromPath = /^\/admin(\d+)\/?$/.exec(window.location.pathname)?.[1];
+    const v = Number(fromPath ?? new URLSearchParams(window.location.search).get("n"));
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- read once from the URL after mount
+    if (Number.isInteger(v) && v >= 1 && v <= 99) setN(v);
+  }, []);
 
   return (
     <main id="asosiy" className="graph-paper flex min-h-dvh items-center justify-center px-4 py-10">
@@ -22,7 +30,7 @@ export default function AdminLogin() {
           setBusy(true);
           setErr(null);
           try {
-            await api("/api/admin/login", { method: "POST", body: { code }, auth: false });
+            await api("/api/admin/login", { method: "POST", body: { code, n }, auth: false });
             setCode("");
             router.replace("/admin");
             router.refresh();
@@ -34,7 +42,7 @@ export default function AdminLogin() {
         }}
       >
         <Logo className="text-sm" />
-        <h1 className="display mt-6 text-4xl">Boshqaruv paneli</h1>
+        <h1 className="display mt-6 text-4xl">{n > 1 ? `Admin ${n}` : "Boshqaruv paneli"}</h1>
         <p className="mt-2 text-sm text-ink-2">Davom etish uchun kirish kodini kiriting.</p>
         {err && (
           <Alert tone="error" className="mt-4">

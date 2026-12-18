@@ -93,7 +93,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         val prefs = getSharedPreferences("mm_admin", Context.MODE_PRIVATE)
         setContent {
-            MilliyTheme(Brands.Admin) {
+            uz.milliymock.core.DesignedTheme("admin", Brands.Admin) {
                 var token by remember { mutableStateOf(prefs.getString("token", null)?.takeIf { prefs.getLong("exp", 0) > System.currentTimeMillis() }) }
                 val t = token
                 if (t == null) {

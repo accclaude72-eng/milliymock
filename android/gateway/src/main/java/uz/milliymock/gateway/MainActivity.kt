@@ -60,7 +60,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            MilliyTheme(Brands.Sms) {
+            uz.milliymock.core.DesignedTheme("sms", Brands.Sms) {
                 var linked by remember { mutableStateOf(Gateway.token(this) != null) }
                 var deviceName by remember { mutableStateOf("${Build.MANUFACTURER} ${Build.MODEL}".take(60)) }
                 if (!linked) {

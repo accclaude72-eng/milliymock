@@ -204,7 +204,7 @@ export async function adminActingTeacher(req: Request): Promise<TeacherRow | nul
   const id = new URL(req.url).searchParams.get("asTeacher");
   if (!id) return null;
   if (!/^[0-9a-f-]{36}$/i.test(id)) throw new ApiError(400, "invalid_input", "O‘qituvchi noto‘g‘ri.");
-  await requireAdmin();
+  await requireAdmin("oqituvchilar");
   const row = must(await sb().from("teachers").select("*").eq("user_id", id).maybeSingle(), "teacher") as TeacherRow | null;
   if (!row) throw new ApiError(404, "not_found", "O‘qituvchi topilmadi.");
   return row;

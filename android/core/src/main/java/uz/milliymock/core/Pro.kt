@@ -83,8 +83,8 @@ fun ProHeader(name: String, role: String, stats: List<ProStat>, actions: @Compos
     Box(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(bottomStart = 34.dp, bottomEnd = 34.dp))
-            .background(Brush.linearGradient(listOf(b.deep, lerp(b.deep, b.primary, 0.7f), b.primary), start = Offset.Zero, end = Offset(1200f, 1400f)))
+            .clip(RoundedCornerShape(bottomStart = corner(34.dp), bottomEnd = corner(34.dp)))
+            .background(headerBrush(listOf(b.deep, lerp(b.deep, b.primary, 0.7f), b.primary), Offset.Zero, Offset(1200f, 1400f)))
             .drawBehind {
                 drawCircle(Brush.radialGradient(listOf(b.glow.copy(alpha = 0.28f), Color.Transparent), Offset(size.width * 0.9f, 0f), size.width * 0.7f), size.width * 0.7f, Offset(size.width * 0.9f, 0f))
                 drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.07f), Color.Transparent), Offset(0f, size.height), size.width * 0.6f), size.width * 0.6f, Offset(0f, size.height))
@@ -132,8 +132,8 @@ fun ProTopBar(title: String, subtitle: String? = null, onBack: (() -> Unit)?, ac
     val b = CompositionLocalBrand.brand
     Box(
         Modifier.fillMaxWidth()
-            .clip(RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp))
-            .background(Brush.linearGradient(listOf(b.deep, b.primary), start = Offset.Zero, end = Offset(1400f, 600f)))
+            .clip(RoundedCornerShape(bottomStart = corner(28.dp), bottomEnd = corner(28.dp)))
+            .background(headerBrush(listOf(b.deep, b.primary), Offset.Zero, Offset(1400f, 600f)))
             .statusBarsPadding()
             .padding(start = 6.dp, end = 10.dp, top = 6.dp, bottom = 16.dp),
     ) {
@@ -167,8 +167,8 @@ fun ActionTile(icon: String, title: String, hint: String, tint: Color, modifier:
     val src = remember { MutableInteractionSource() }
     val tick = rememberTick()
     Surface(
-        modifier = modifier.pressScale(src).clip(RoundedCornerShape(22.dp)).clickable(interactionSource = src, indication = androidx.compose.foundation.LocalIndication.current) { tick(); onClick() },
-        shape = RoundedCornerShape(22.dp),
+        modifier = modifier.pressScale(src).clip(RoundedCornerShape(corner(22.dp))).clickable(interactionSource = src, indication = androidx.compose.foundation.LocalIndication.current) { tick(); onClick() },
+        shape = RoundedCornerShape(corner(22.dp)),
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
@@ -231,8 +231,8 @@ fun ProRow(title: String, subtitle: String, avatar: String, modifier: Modifier =
     val c = tint ?: MaterialTheme.colorScheme.primary
     val tick = rememberTick()
     Surface(
-        modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp).clip(RoundedCornerShape(20.dp)).clickable { tick(); onClick() },
-        shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surface,
+        modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp).clip(RoundedCornerShape(corner(20.dp))).clickable { tick(); onClick() },
+        shape = RoundedCornerShape(corner(20.dp)), color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
